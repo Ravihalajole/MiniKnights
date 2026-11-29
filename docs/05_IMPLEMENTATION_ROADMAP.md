@@ -707,7 +707,7 @@ npm run build && npm run start
 - [ ] Pool audit: zero steady-state allocations in bullets/particles/numbers/casings.
 - [x] Lighting degrade path verified (full → reduced → off).
 - [ ] Texture atlas consolidation; draw call count ≤120.
-- [x] Low-perf mode: disable shadows, halve particles, 15 Hz lighting.
+- [x] Low-perf mode: disable shadows, cut particles, cheaper lighting.
 
 **DoD**
 
@@ -741,7 +741,7 @@ npm run build && npm run start
 - [x] Network security config allowing cleartext to local subnets (documented).
 - [x] Wake lock during gameplay (`@capacitor-community/keep-awake` or Screen Wake Lock API).
 - [x] Back button → pause menu, not instant exit.
-- [x] Host address screen with recent hosts, stored via Preferences.
+- [x] Host address screen with recent hosts, stored in WebView storage.
 
 **DoD**
 
@@ -826,8 +826,8 @@ cd android && ./gradlew assembleDebug
   on weak GPUs; the other low-tier cuts (shadows, casings, torch glow, lava lights, particles)
   follow the plan.
 - Recent host addresses use WebView `localStorage`, not `@capacitor/preferences`. Both persist
-  across launches and localStorage also works in the browser build; the Preferences plugin is
-  installed but unused and can be dropped.
+  across launches and localStorage also works in the browser build, so the Preferences plugin
+  was removed to keep the APK lean.
 - The pause menu freezes the local client only. The server stays authoritative and keeps the
   match running, because pausing a live LAN match for one player would desync the others.
 - The 60-minute soak and the on-device performance/airplane tests are still pending real
