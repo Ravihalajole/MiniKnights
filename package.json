@@ -19,7 +19,7 @@
     "verify": "npm run typecheck && npm run test",
     "gen:brand": "node tools/run.mjs tsx tools/brand.ts",
     "cap:sync": "node node_modules/@capacitor/cli/bin/capacitor sync android",
-    "android:apk": "npm run build && npm run cap:sync && cd android && ./gradlew assembleDebug"
+    "android:apk": "npm run build && npm run cap:sync && cd android && sh gradlew assembleDebug"
   },
   "dependencies": {
     "@capacitor-community/keep-awake": "^8.0.1",

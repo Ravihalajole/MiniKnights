@@ -804,7 +804,7 @@ cd android && ./gradlew assembleDebug
 
 | Check | Result |
 |---|---|
-| `npm run verify` | 106 tests pass (14 files), typecheck clean |
+| `npm run verify` | 108 tests pass (15 files), typecheck clean |
 | `npm run build` | 1.44 MB JS (407 KB gzip) + 4 lazy Capacitor chunks |
 | `npm run gen:brand` | 15 launcher PNGs (legacy + adaptive foreground, 5 densities) and 11 splash screens |
 | `npm run cap:sync` | copies `dist/`, registers the App and Keep Awake plugins |

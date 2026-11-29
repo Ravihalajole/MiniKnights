@@ -56,10 +56,10 @@ Prerequisites: Node 22+, JDK 21, Android SDK with platform 36 and build-tools
 
 ```bash
 npm ci
-npm run verify          # typecheck + 106 unit tests
+npm run verify          # typecheck + 108 unit tests
 npm run build           # client/dist
 npm run cap:sync        # copies dist + plugins into android/
-cd android && ./gradlew assembleDebug
+cd android && sh gradlew assembleDebug
 ```
 
 The APK lands in `android/app/build/outputs/apk/debug/app-debug.apk`.
