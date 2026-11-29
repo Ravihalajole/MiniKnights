@@ -1,0 +1,99 @@
+import Phaser from 'phaser';
+import { VIEW_W } from '@shared';
+
+export interface FieldOpts {
+  maxLength?: number;
+  numeric?: boolean;
+  upper?: boolean;
+  placeholder?: string;
+  align?: 'left' | 'center';
+}
+
+/**
+ * A real HTML <input> laid over the scaled canvas. Native mobile keyboards are
+ * the only reliable text entry inside a WebView, so the lobby uses this.
+ */
+export class HtmlField {
+  readonly el: HTMLInputElement;
+  private scene: Phaser.Scene;
+  private x: number;
+  private y: number;
+  private w: number;
+  private h: number;
+  private onResize = (): void => this.place();
+
+  constructor(scene: Phaser.Scene, x: number, y: number, w: number, h: number, opts: FieldOpts = {}) {
+    this.scene = scene;
+    this.x = x;
+    this.y = y;
+    this.w = w;
+    this.h = h;
+    const el = document.createElement('input');
+    el.type = 'text';
+    el.autocomplete = 'off';
+    el.autocapitalize = opts.upper ? 'characters' : 'off';
+    el.spellcheck = false;
+    el.maxLength = opts.maxLength ?? 24;
+    el.placeholder = opts.placeholder ?? '';
+    el.inputMode = opts.numeric ? 'numeric' : 'text';
+    el.style.cssText = [
+      'position:fixed',
+      'z-index:30',
+      'box-sizing:border-box',
+      'background:#151a24',
+      'color:#e8e2d4',
+      'border:2px solid #b8933f',
+      'outline:none',
+      'padding:0 10px',
+      'font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace',
+      'font-weight:bold',
+      'letter-spacing:2px',
+      opts.align === 'center' ? 'text-align:center' : 'text-align:left',
+    ].join(';');
+    if (opts.upper) {
+      el.addEventListener('input', () => {
+        const at = el.selectionStart ?? el.value.length;
+        el.value = el.value.toUpperCase();
+        el.setSelectionRange(at, at);
+      });
+    }
+    el.addEventListener('keydown', (event) => {
+      event.stopPropagation();
+      if (event.key === 'Enter' || event.key === 'Escape') el.blur();
+    });
+    document.body.appendChild(el);
+    this.el = el;
+    this.place();
+    window.addEventListener('resize', this.onResize);
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.destroy());
+  }
+
+  private place(): void {
+    if (!this.el.isConnected) return;
+    const rect = this.scene.game.canvas.getBoundingClientRect();
+    const sx = rect.width / VIEW_W;
+    const sy = rect.height / (VIEW_W * 0.5625);
+    this.el.style.left = `${rect.left + this.x * sx}px`;
+    this.el.style.top = `${rect.top + this.y * sy}px`;
+    this.el.style.width = `${this.w * sx}px`;
+    this.el.style.height = `${this.h * sy}px`;
+    this.el.style.fontSize = `${Math.max(12, this.h * sy * 0.52)}px`;
+  }
+
+  get value(): string {
+    return this.el.value.trim();
+  }
+
+  set value(next: string) {
+    this.el.value = next;
+  }
+
+  focus(): void {
+    this.el.focus();
+  }
+
+  destroy(): void {
+    window.removeEventListener('resize', this.onResize);
+    this.el.remove();
+  }
+}

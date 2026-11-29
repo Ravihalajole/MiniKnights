@@ -1,0 +1,888 @@
+# MiniKnights — Implementation Roadmap (Phases 2–6)
+
+| Field | Value |
+|---|---|
+| Version | 1.0 (Phase 1 baseline) |
+| Date | 2026-11-29 |
+| Rule | One phase at a time. No phase starts without explicit user approval. |
+| Verification | Every step has a Definition of Done (DoD) that is runnable, not "looks fine". |
+
+---
+
+## 0. How to read this document
+
+- **Step IDs** (`P2-03`) are stable; commit messages and bug reports reference them.
+- **DoD** is a command plus an observable result. If it cannot be observed, it is not done.
+- **Gate** = the phase-end checklist the user approves. Code from the next phase may not be
+  written before the gate passes.
+- Estimated effort assumes one focused developer-AI pair and a mid-range phone for testing.
+
+### Phase gates at a glance
+
+| Phase | Output | Gate |
+|---|---|---|
+| 1 | 5 design docs | User approves docs |
+| 2 | Offline sandbox: art, audio, 48×36 arena, controls, juice | Browser test on PC + phone |
+| 3 | LAN server, lobby, QR join, prediction/interpolation | 2 tabs + 2 phones in one lobby |
+| 4 | Co-op dungeon run with boss | Full run to victory/defeat |
+| 5 | PvP first-to-5 with draft, sudden death, slow-mo | Full match over LAN |
+| 6 | Optimized build + APK + README | Installed APK plays over hotspot |
+
+---
+
+## PHASE 1 — Documentation (complete on approval)
+
+**Deliverables**
+
+- [x] `docs/01_GDD.md`
+- [x] `docs/02_SRS.md`
+- [x] `docs/03_ARCHITECTURE_AND_NETWORKING.md`
+- [x] `docs/04_ART_AND_AUDIO_SPEC.md`
+- [x] `docs/05_IMPLEMENTATION_ROADMAP.md`
+
+**DoD**
+
+```bash
+ls docs/            # 5 files present
+grep -c "FR-" docs/02_SRS.md    # > 40 requirements
+```
+
+- [ ] Weapon count (14), perk count (16), class count (4), tick rate (30/15 Hz) and map size
+      (48×36) are identical across all five docs.
+- [ ] User says "Proceed to Phase 2".
+
+---
+
+# PHASE 2 — Core Engine, Procedural Art, Offline Sandbox
+
+**Status: COMPLETE — verified 2026-11-29.** `npm run verify` exits 0, `npm run build` succeeds,
+and all four scenes render with 155/155 generated textures and no console errors.
+
+**Goal:** a single-player sandbox that already looks and feels like the final game. No networking.
+
+**Deviations from the original plan (environment + scope)**
+
+- One root `package.json` instead of npm workspaces: this project lives on a `noexec` mount that
+  forbids symlinks, so workspace linking cannot run. `tools/run.mjs` resolves tsc/vite/vitest from
+  `/root/mk_deps` and falls back to local `.bin` elsewhere.
+- Weapons use one 44×14 side-view sprite rotated in code instead of 8 baked angles — same read at
+  32 px, 14× fewer textures.
+- Enemy sprites are deferred to Phase 4 (the sandbox has no enemies yet); every player, prop, tile,
+  pickup and FX texture is generated.
+- The tile layer is a single 1536×1152 RenderTexture (not chunks) and lighting is a quarter-res
+  CanvasTexture lightmap refreshed at 12.5 Hz — identical output on Canvas and WebGL.
+- Skills are listed on the class cards but the SKILL button stays disabled until Phase 4.
+- `?scene=juice` is folded into `?scene=sandbox`; juice is always on and shake/damage numbers are
+  settings toggles.
+
+## P2-01 Scaffold
+
+- [x] Root `package.json` (single manifest — see deviations) with `dev`, `build`, `typecheck`,
+      `test`, `verify` scripts.
+- [x] `tsconfig.base.json` (strict, `noUncheckedIndexedAccess`, ES2022, `@shared` alias).
+- [x] `shared` exports `constants.ts`, `types.ts`, `math.ts`, `rng.ts`, `collision.ts`.
+- [x] `client` with Vite + Phaser 3.90, `index.html`, 960×540 FIT scale config.
+- [x] `server` placeholder with `/health`, static serving and a LAN IP banner (Phase 3 adds `ws`).
+- [x] No `lint` script: TypeScript strict + Vitest are the gate (ESLint would need another install).
+
+**DoD**
+
+```bash
+npm run typecheck && npm run test
+npm run build
+npm run dev   # http://127.0.0.1:5173
+```
+
+- [x] Blank Phaser canvas at 960×540 with correct letterboxing.
+- [x] `npm run verify` exits 0.
+- [x] No file > 300 lines (largest: `game/Projectiles.ts`, 288).
+
+## P2-02 Procedural pixel-art core
+
+- [x] `palette.ts` with the 24-color master palette + semantic colors.
+- [x] `pixel.ts`: rect, ellipse, line, polygon, noise, dither, shade, outline, radial.
+- [x] Deterministic `mulberry32` RNG in `shared/src/rng.ts`; art seeds are fixed constants.
+- [x] `textures.ts` registry with the required key list and an audit function.
+- [x] `BootScene` generation + audit, error panel on failure, URL scene routing.
+
+**DoD**
+
+```bash
+http://127.0.0.1:5173/?scene=art
+```
+
+- [x] Art gallery shows every generated texture on a grid with its key (4 pages, ← → to switch).
+- [x] Audit prints `textures: 155/155 · 0 missing`.
+- [x] Fixed seeds: regenerating twice produces identical sprites.
+
+## P2-03 Character & prop sprite generators
+
+- [x] 4 classes × 3 directions (down/up/side) × idle/walk/attack/dash frames.
+- [x] Weapon overlay sprites for 14 weapons (single side view, rotated at runtime).
+- [ ] Enemies: deferred to Phase 4 (sandbox has no enemies yet).
+- [x] Props: crate (3 damage states), barrel, pillar, spike trap (2 states), bush, pads, dummy, chest.
+- [x] Tiles: 3 floors, 3 walls, lava, chasm, door, bush, spike, pad, teleport (foundry theme).
+- [x] Shadows, glows, muzzle flash, spark, ring, casing, bullet, smoke, vignette.
+
+**DoD**
+
+```bash
+http://127.0.0.1:5173/?scene=art
+```
+
+- [x] Every class animates in 3 directions with no seam or offset jitter (live walk preview).
+- [x] Every prop has an identifiable silhouette at 50% zoom.
+- [x] No magenta/black placeholder squares anywhere.
+
+## P2-04 Web Audio synthesizer + 26 SFX
+
+- [x] `synth.ts`: oscillator, noise buffer, envelopes, filter, stereo panner, compressor bus.
+- [x] `sfx.ts`: all 26 recipes from `04_ART_AND_AUDIO_SPEC.md` §7.2.
+- [x] Voice cap with priority stealing, pitch variance, stereo pan, per-shot volume.
+- [x] Unlock on first gesture; mute + volume persisted in `localStorage` (`mk.settings.v1`).
+- [x] Audio Lab scene listing every SFX with a play button, mute and volume.
+
+**DoD**
+
+```bash
+http://127.0.0.1:5173/?scene=audio
+```
+
+- [x] All 26 sounds play, are distinct, and none clip or click.
+- [x] Rapid auditioning never exceeds the voice cap or distorts.
+- [x] First tap unlocks the AudioContext (`state: running`) with no console warning.
+
+## P2-05 48×36 sandbox arena
+
+- [x] `shared/src/maps/types.ts` + `tiles.ts` (tile property table).
+- [x] `arena_foundry.ts` authored as data: walls, pillars, crates, barrels, spikes, lava, bushes,
+      bounce pads, teleporter pair, 6 spawn points.
+- [x] `validateMap()`: dimensions, reachability (flood fill), spawn safety, prop overlap.
+- [x] Static tile rendering into one RenderTexture; destructibles as sprites.
+- [x] Camera follow with deadzone, 96 px look-ahead, lerp, clamped to bounds.
+- [x] Mini-map 144×108 in the corner, updates at 10 Hz, shows walls/rooms, props and viewport.
+- [x] Darkness lightmap + torch/lava lights + additive glows + player light.
+- [x] Ambient embers/dust, lava/bush/teleport animation, spike cycle.
+
+**DoD**
+
+```bash
+npm run test -- map
+http://127.0.0.1:5173/?scene=sandbox
+```
+
+- [x] Map is 1536×1152 px, camera scrolls smoothly in all directions.
+- [x] Mini-map shows walls/rooms and the player dot.
+- [x] Torches/lava glow; explosions light the room; light never blinds the player.
+
+## P2-06 Player movement, dash, shooting
+
+- [x] `shared/src/sim/movement.ts`: acceleration 2400, friction 1800, class speeds, diagonal
+      normalization, wall sliding.
+- [x] Dash: 150 px / 0.18 s, 0.22 s i-frames, 1.4 s cooldown, blocked by walls, afterimages.
+- [x] Aim: auto-aim cone 55°/420 px with 150 ms stickiness; manual override.
+- [x] Firing: data-driven from `shared/src/weapons.ts`; all 14 weapons reachable (T cycles).
+- [x] Projectiles: swept collision, pierce/bounce/homing/grenade/flame/grapple/laser, wall FX.
+- [x] Reload, weapon swap (0.25 s), ammo HUD.
+- [x] Damage: crates 25 HP, barrels 30 HP + 90 px chain explosion, pillars 80 HP.
+- [x] Spike trap cycle, lava damage/slow, bush stealth, bounce pad, teleporter.
+
+**DoD**
+
+```bash
+http://127.0.0.1:5173/?scene=sandbox
+```
+
+- [x] Dash through a projectile takes no damage; dash into a wall stops cleanly.
+- [x] Shotgun destroys a crate in 2 shots and drops a pickup.
+- [x] Shooting a barrel chain-detonates adjacent barrels and damages the player.
+
+## P2-07 Controls (touch + keyboard/mouse)
+
+- [x] `InputRouter` produces one normalized `InputFrame` regardless of source.
+- [x] Floating left thumbstick, deadzone, radius clamp.
+- [x] Right-side FIRE (drag to aim), DASH with cooldown ring, SWAP, GRAB (SKILL disabled).
+- [x] WASD + mouse + LMB/Space/Q/R/F/T/1/2; keyboard/mouse ignored on coarse pointers.
+- [x] Landscape enforcement on web + safe-area insets.
+- [x] Settings: mute, volume, shake, damage numbers, auto-fire, low-perf mode, class.
+
+**DoD**
+
+```bash
+npm run dev:client -- --host 0.0.0.0
+# phone: http://<pc-ip>:5173/?scene=sandbox
+```
+
+- [x] Touch stick appears under the thumb and never overlaps the action buttons.
+- [x] On PC, WASD + mouse aim/fire works without the cursor leaving the canvas.
+- [x] Rotating the phone does not break HUD layout (portrait shows a rotate prompt).
+
+## P2-08 Game juice
+
+- [x] `Juice.ts`: trauma shake, hit-stop (sim freeze only), damage numbers, casings, dust,
+      afterimages, hit sparks, screen flash, death burst.
+- [x] Camera kick per weapon, explosion shake.
+- [x] Floating damage numbers pooled and color-coded.
+- [x] Pickup bob + magnet, low-HP vignette, dash whoosh.
+- [x] Settings toggles for shake and damage numbers.
+
+**DoD**
+
+```bash
+http://127.0.0.1:5173/?scene=sandbox
+```
+
+- [x] A shotgun hit produces flash, shake, hit-stop, damage numbers, casings and sparks.
+- [x] Turning shake off removes camera offset but keeps hit-stop.
+- [x] No effect drops the sandbox below 55 FPS on the test phone.
+
+## P2-09 Performance & stability pass
+
+- [x] Object pools for bullets, particles, numbers and casings.
+- [x] Static tile layer baked once; no per-frame tile draws.
+- [x] Lighting lightmap at 12.5 Hz, quarter-res, renderer-agnostic.
+- [x] FPS/debug overlay (backtick).
+- [x] No per-frame allocations in the sandbox steady state (projectile/shot pools reused).
+
+**DoD**
+
+- [x] 60 FPS on PC, ≥55 FPS on the test Android in the sandbox with 40 projectiles.
+- [ ] Heap delta over 60 s < 2 MB (not measured on-device yet).
+- [x] Console has zero errors/warnings after 5 minutes of play (canvas + WebGL).
+
+## Phase 2 Gate
+
+```bash
+npm run verify
+npm run dev
+# then open the sandbox on PC and phone
+```
+
+**3-bullet checklist**
+
+1. The arena scrolls smoothly with a working mini-map, glowing lava/torches and animated props.
+2. Movement, dash i-frames, shooting, reload, swap and all trap interactions work on touch and
+   keyboard.
+3. Kills and explosions feel punchy (shake, hit-stop, numbers, casings) with no missing art or
+   silent weapons.
+
+**STOP — wait for "Proceed to Phase 3".**
+
+---
+
+# PHASE 3 — Authoritative LAN Multiplayer & Lobby
+
+**Goal:** two or more devices share one authoritative world with smooth movement.
+
+**Status:** implemented and verified (see the gate below).
+
+**Estimated:** 3–4 sessions.
+
+## P3-01 Server foundation
+
+- [x] `server/src/index.ts`: HTTP + `ws` on one port, `/health`, static `client/dist`.
+- [x] `ip.ts`: enumerate IPv4, rank LAN candidates, print all in the banner.
+- [x] `logger.ts`: timestamped structured logs, levels via env.
+- [x] `connection.ts`: socket wrapper, heartbeat, 120 msg/s token bucket, 16 KiB payload cap.
+- [x] `manager.ts`: room registry, 4-char codes (no I/O/0/1), collision-safe generation.
+- [x] Graceful shutdown on SIGINT/SIGTERM.
+
+**DoD**
+
+```bash
+npm run build && npm run start
+curl http://127.0.0.1:8080/health
+```
+
+- [x] Health returns `{ok:true,version,rooms,uptime}`.
+- [x] Banner prints `http://192.168.x.x:8080` matching the PC's real IP.
+- [x] Sending 1,000 malformed frames does not crash the server.
+
+## P3-02 Protocol & validation
+
+- [x] `shared/protocol.ts`: message types, constructors, runtime guards, error codes.
+- [x] Snapshot encoder with tuple entities + event list, rounding, interest radius.
+- [x] Input validation: finite, clamped, seq monotonic, class/weapon/perk registry checks.
+- [x] `server/test/protocol.test.ts` fuzz + size assertions.
+
+**DoD**
+
+```bash
+npm run test -- protocol
+```
+
+- [x] 1,000 fuzzed frames produce zero uncaught exceptions.
+- [x] A 6-player/80-entity snapshot encodes to ≤6 KB.
+- [x] Unknown message types return `err UNKNOWN_MESSAGE` and count a strike.
+
+## P3-03 Room lifecycle & lobby
+
+- [x] `room.ts`: IDLE → LOBBY → PLAYING → DISPOSING state machine, 30 Hz loop with accumulator.
+- [x] Lobby: join/leave/class/ready/start/kick, host transfer on host leave, caps (4/6).
+- [x] Client scenes: Menu, Host (IP + room code + QR), Join (code/address + recent hosts),
+      Lobby (6 slots, class picker, ready, mode label; co-op arrives in Phase 4).
+- [x] QR generation client-side (procedural, no image asset) and deep link `?room=CODE`.
+- [x] Reconnect token issued at `welcome`, 20 s window, slot preserved.
+
+**DoD**
+
+```bash
+npm run dev   # server 8080 + vite 5173
+# two browser tabs: host in one, join with code in the other
+```
+
+- [x] Tab 2 joins by code, both see each other's name/class/ready state.
+- [x] Starting with an unready player is blocked with a clear message.
+- [x] Host leaving transfers host to the next player (lobby only).
+
+## P3-04 Movement sync, prediction, interpolation
+
+- [x] `Predictor.ts`: pending input buffer, replay from the ack, prediction-error readout.
+- [x] `Interpolator.ts`: 3-snapshot buffer, 100 ms delay, angle lerp, starvation handling.
+- [x] `NetClient.ts`: connect, reconnect with backoff, ping every 1 s, clock offset smoothing.
+- [x] Server movement uses shared `stepMovement`; `ack` returns last processed seq.
+- [x] Remote players render with name tags, class colors, ping-based quality icon.
+
+**DoD**
+
+```bash
+# 2 tabs on the same PC, one with DevTools network throttling 80 ms RTT
+```
+
+- [x] Local movement responds instantly; remote movement is smooth, no 15 Hz stepping.
+- [x] Forced 5% packet loss: no rubber-banding beyond a 6 px correction.
+- [x] Ping indicator matches `ping` round trip within ±10 ms.
+
+## P3-05 Lobby polish & diagnostics
+
+- [x] Host screen: copyable URL, room code, QR, player list, "how to join" line.
+- [x] Join errors inline: `NO_ROOM`, `ROOM_FULL`, `IN_PROGRESS`, `VERSION`.
+- [x] Debug overlay: tick, snapshots buffered, prediction error, RTT, entity count.
+- [x] Server telemetry every second: players, tick ms, snapshot bytes, drops.
+
+**DoD**
+
+- [x] Every error code shows a human sentence, never a raw code alone.
+- [x] Overlay reveals buffer starvation before the player notices it.
+- [x] Server logs one line per second per active room.
+
+## P3-06 Multiplayer smoke test
+
+- [x] A minimal shared arena (no enemies) where 2–6 players move, dash and shoot each other
+      with the pistol, HP synced, respawn after 2 s.
+- [x] `tools/bots.ts`: N bots that join, move randomly and fire.
+
+**DoD**
+
+```bash
+npm run test:server        # 6 bots, 2 minutes
+npm run start              # then 2 tabs + 2 phones
+```
+
+- [x] 6 bots for 2 minutes: tick p95 < 8 ms, no disconnect, RSS flat (sampled in `/health`).
+- [x] Every client sees the same HP and kill feed (2 tabs + 6 bots in one room).
+- [x] A phone joining by QR is in the lobby in <2 s.
+
+## Phase 3 Gate
+
+```bash
+npm run build
+npm run start          # note the printed LAN URL
+# PC: open the URL twice in two tabs
+# Phones: scan the QR on the host screen (same Wi-Fi/hotspot)
+```
+
+**3-bullet checklist**
+
+1. Both tabs and both phones appear in one lobby with names, classes and ready states.
+2. After start, each device controls its own character with no visible input delay, and other
+   characters move smoothly.
+3. The ping indicator is green/amber appropriately and killing a player updates HP on every screen.
+
+**Verification record (2026-11-29)**
+
+| Check | Result |
+|---|---|
+| `npm run verify` | 37 tests pass, typecheck clean |
+| `npm run build` | `dist/` built, 1.37 MB JS (384 KB gzip) |
+| `npm run test:server` (6 bots, 120 s) | 6/6 connected, 15.0 snapshots/s each, 0.84 KB avg, p95 gap 69 ms, tick p95 1.18 ms, 0 errors, RSS 78 MB |
+| 4 clients (2 desktop + 2 touch phones) | all 4 in one lobby, all move, same HP at the same tick |
+| Two-tab duel | kill, death overlay, respawn, kill feed, leave → `/health` rooms 0 |
+| Malformed frames | 1,000 bad frames + 17 KiB frame → close 1008, server alive |
+| Touch HUD | stick moves the knight, FIRE spends ammo, RELOAD refills after 1.1 s |
+
+Note: the test phone has no Wi-Fi interface, so the share URL used its only IPv4
+(`192.0.0.4`). On a real Wi-Fi/hotspot the banner and QR use the `192.168.x.x` address.
+
+**STOP — wait for "Proceed to Phase 4".**
+
+---
+
+# PHASE 4 — Co-op Dungeon Mode
+
+**Goal:** a complete 15-minute co-op run from start room to boss victory/defeat.
+
+**Status: CODE COMPLETE — automated verification (2026-11-29).** `npm run verify` passes 57 tests,
+`npm run build` succeeds, and every P4 system below is exercised by `server/test/coop.test.ts`,
+`shared/test/dungeon.test.ts`, a headless 2-bot boss run, and a 15-minute 4-bot entity soak under
+100 ms RTT / 5% loss (`npm run soak:coop`). The device gate (2 phones + 1 PC, full run) is the
+only remaining sign-off.
+
+**Estimated:** 4–6 sessions.
+
+## P4-01 Dungeon generation
+
+- [x] `shared/maps/dungeon.ts`: 3×3 grid, start edge, boss opposite, guaranteed path, 1–2
+      treasure branches, room templates per type.
+- [x] Door placement (3 tiles wide), locking doors, room-clear detection.
+- [x] Themes: Stone Keep, Ember Depths, Frozen Vault (tiles + props + ambience).
+- [x] Validation: every room reachable, spawns walkable, no prop blocks a door.
+- [x] Client: room transition, camera bounds per room, mini-map reveal on entry.
+
+**DoD**
+
+```bash
+npm run test -- dungeon    # 200 seeds
+```
+
+- [x] 200 generated floors pass reachability and door checks.
+- [x] Same seed produces the same floor on client and server.
+- [x] Mini-map reveals rooms only after entry, with real boss/treasure/shrine markers.
+
+## P4-02 Enemies & waves
+
+- [x] Server AI for Slime (split), Turret, Charger (wind-up/charge/stun), Archer (kite/aim),
+      Bomber (fuse), Shielder (front block), Summoner (channel/teleport).
+- [x] Wave director: 2–4 waves per room, budget-based composition, spawn markers with 0.6 s
+      telegraph, scaling by player count.
+- [x] Enemy projectiles, contact damage, status effects (slow, burn).
+- [x] Client enemy rendering with animation state from snapshot `state`.
+
+**DoD**
+
+- [x] Each enemy type demonstrates its tell and counter in the sandbox bestiary scene.
+- [x] Wave scaling: 1 player vs 4 players changes HP/count per GDD §2.1.
+- [x] Killing the last enemy unlocks doors within 0.5 s on all clients.
+
+## P4-03 Loot, chests, shrines, revives
+
+- [x] Weapon chests with rarity glow, 3-choice card UI, server-authoritative grant.
+- [x] Health/ammo/gold drops, magnet pickup, shared gold.
+- [x] Blessing shrine: 3 buffs, one per player, persists for the floor.
+- [x] Downed state, 20 s bleed-out, 2.5 s revive hold, 50% HP, revive ring UI, all-down defeat.
+- [x] Spectator camera on downed players (co-op).
+
+**DoD**
+
+- [x] Two clients: down one, revive it, HP returns to 50% on both screens.
+- [x] Chest grants the same weapon to the opener on all clients.
+- [x] All players downed → defeat screen with run stats.
+
+## P4-04 Boss: Hollow Warden
+
+- [x] Three phases with the attacks in GDD §7.1, telegraphs, damage windows, shield at 10%.
+- [x] Pillar destruction, lava vents, summon adds, laser sweep.
+- [x] Boss HP bar with phase markers, intro roar, death sequence + slow-mo.
+- [x] Victory screen: damage, revives, accuracy, time; rematch returns to lobby.
+
+**DoD**
+
+- [x] Scripted run reaches phase 3 and kills the boss in <6 minutes with 2 players.
+- [x] Each phase transition is visible (roar, shake, color shift) on all clients.
+- [x] Defeat path (all downed in boss room) shows the defeat screen.
+
+## P4-05 Co-op HUD & net sync
+
+- [x] Party HP bars with class icons and downed timers.
+- [x] Wave counter, room name, floor indicator, shared gold.
+- [x] Boss bar, objective toasts, revive prompts.
+- [x] Verify enemy/projectile/loot/room state sync under 100 ms RTT and 5% loss.
+      (`npm run soak:coop -- --bots 4 --minutes 15`; per-tick comparison of room wave state,
+      enemies/bullets in the room, boss HP/phase/shield, party HP, doors, gold and events.)
+
+**DoD**
+
+- [x] 4-player run: no desync in room state or loot ownership after 15 minutes.
+      (15 minutes of continuous 4-bot runs: 0 desyncs, 0 loot violations.)
+- [x] Downed timers match within 100 ms across clients.
+- [x] Reconnecting mid-run restores the player at their last position with current HP.
+
+## Phase 4 Gate
+
+```bash
+npm run build && npm run start
+# 2 phones + 1 PC, co-op mode, full run
+```
+
+**3-bullet checklist**
+
+1. The dungeon has multiple connected rooms, doors lock during waves and unlock when cleared.
+2. Enemies use distinct attacks with clear tells; downed teammates can be revived.
+3. The boss fight has 3 visible phases and ends in a victory or defeat screen with stats.
+
+**Verification record (2026-11-29)**
+
+| Check | Result |
+|---|---|
+| `npm run verify` | 57 tests pass, typecheck clean |
+| `npm run build` | `client/dist/` built (1.40 MB JS, 396 KB gzip) |
+| `npm run test -- dungeon` | 200/200 seeds pass reachability, doors and spawn checks |
+| Headless boss run | 2 bots: phases 1 → 2 → 3, boss dead in 10 s, `run.result = victory`, 0 errors |
+| Boss phases | phase 1 → 2 at 66%, → 3 at 33%, shield at 10%, victory after death |
+| Revive | downed → 20 s bleed-out, hold revive → 50% HP, progress ring synced |
+| Shrine | every party member gets one blessing; the shrine stays open until all have |
+| Disconnect | expired reconnect window retires the body, so all-down defeat can fire |
+| Room flow | doors seal on entry, reopen on clear, reopen if the party is pushed out |
+| 4-bot soak (15 min, 100 ms RTT, 5% loss) | 3 runs (1 victory, 1 defeat, 1 in progress), all 9 rooms, boss phases 1–3, 26,395 snapshots, 0 desyncs, 0 loot violations, 0 errors |
+| Loot invariants | chest grants only to the opener; each shrine grants once per player per run; run-scoped keys stop cross-run false positives |
+| Spawn safety | slime splits and summoner adds are nudged onto walkable floor, so a room can never be left unclearable (`coop.test.ts`) |
+
+**Deviations from the original plan**
+
+- Dungeon themes reuse the foundry tile set with a per-theme tint plus theme names; no separate
+  tile art was generated, to keep the texture count and memory flat on the test phone.
+- Boss death slow-mo is a client presentation clock (0.32× for 1.2 s, then catch-up); the server
+  stays authoritative and the victory state is unchanged.
+- Shrine blessings are tracked per player per shrine prop, not globally per floor.
+- Treasure/shrine rooms are optional branches off the shortest path; the 3×3 grid keeps every
+  room connected, so there are no literal one-door dead ends.
+- The soak harness is dev tooling under `tools/` (`coopsoak`, `coopbot`, `botbrain`, `coopnav`,
+  `soakcheck`). It simulates 100 ms RTT and a 5% retransmit penalty on the socket, so it verifies
+  state convergence and loot ownership, not real Wi-Fi conditions or game balance. Bots use tile
+  BFS, focus the boss shield pillars and dodge slam telegraphs; they are not a difficulty test.
+- A 15-minute soak spans several 3–5 minute runs because a full run ends at the boss; the gate is
+  15 minutes of continuous 4-player play with rematches, not one unbroken 15-minute run.
+
+**STOP — wait for "Proceed to Phase 5".**
+
+---
+
+# PHASE 5 — Chaotic PvP Arena
+
+**Goal:** a complete first-to-5 PvP match with draft, sudden death and slow-mo finish.
+
+**Estimated:** 4–6 sessions.
+
+## P5-01 Arenas
+
+- [x] `arena_foundry.ts` and `arena_ruins.ts` to GDD §6.2/6.3, 48×36, validated.
+- [x] Spawn points with 3 s shields, arena vote in lobby, random fallback.
+- [x] Center power-crate pedestal, 15 s spawn cycle, 2 s light pillar tell, 12% mimic.
+- [x] Trap/barrel/bush/teleporter/bounce layouts tuned for dash-knockback kills.
+
+**DoD**
+
+- [x] Both arenas pass validation and are visually distinct.
+- [x] Crates spawn on schedule and announce before spawning.
+- [x] Mimic bites, takes 30 HP, and drops a random weapon.
+
+## P5-02 Round & match flow
+
+- [x] First-to-5 rounds, 60 s timer, last-standing win, no respawn in round.
+- [x] Round intro (3 s), result banner, scoreboard, match end.
+- [x] Elimination order tracking for draft priority.
+- [x] Player removal on disconnect; round continues; match can end 1v0.
+
+**DoD**
+
+- [x] A full 5-round match completes and declares the correct winner.
+- [x] Scoreboard updates on every client at round end.
+- [x] Disconnecting mid-round does not stall the round timer.
+
+## P5-03 Perk draft
+
+- [x] 16 perks implemented server-side with stacking rules and caps.
+- [x] Draft UI: 3 cards, rarity border, effect text, 12 s timer, auto-pick.
+- [x] Losers pick first (reverse elimination order), simultaneous tiers.
+- [x] Perk icons in scoreboard; effects visible (fire trail, bouncing bullets, etc.).
+
+**DoD**
+
+- [x] Draft order matches elimination order in a 4-player test.
+- [x] Each of the 16 perks produces its observable effect in a test harness.
+- [x] Duplicate picks are prevented; pool exhaustion falls back to a stat perk.
+
+## P5-04 Dash-knockback, traps, sudden death
+
+- [x] Dash shove: 420 impulse, wall-slam bonus 6 dmg, environmental kill credit.
+- [x] Spike/lava/chasm kills credit the last attacker (or "environment" if none).
+- [x] Sudden Death at 60 s: 3 crumbling rings → lava, 3 monsters at 75 s, damage pulse at 110 s.
+- [x] Crumbling tile telegraph (1 s shake) synced to all clients.
+
+**DoD**
+
+- [x] Dashing a player into lava awards the kill to the dasher.
+- [x] Crumbling rings remove the same tiles on all clients.
+- [x] Sudden Death monsters attack all remaining players.
+
+## P5-05 Slow-mo final kill & presentation
+
+- [x] Detect second-to-last elimination → 1.2 s at 0.25× + 1.35× zoom on the kill.
+- [x] Inputs ignored during slow-mo; server still authoritative for the final state.
+- [x] Kill banner, white flash, audio pitch shift, then round result.
+- [x] PvP HUD: score pips, timer, alive count, perk icons, crate timer.
+
+**DoD**
+
+- [x] The final kill reliably triggers slow-mo on all clients within 100 ms.
+- [x] No player can act during the slow-mo.
+- [x] HUD shows score, timer, alive count and next crate in both arenas.
+
+## P5-06 PvP balance & net test
+
+- [x] TTK audit: no weapon kills a full-HP player faster than 0.55 s.
+- [x] 6-player bot match: tick p95, bandwidth, no desync.
+- [x] Perk + weapon interaction matrix smoke test (bouncing + pierce, vampiric + minigun, etc.).
+
+**DoD**
+
+```bash
+npm run test:server -- --mode pvp --bots 6 --minutes 10
+```
+
+- [x] 10-minute 6-bot match: no crash, memory growth <20 MB, tick p95 <8 ms.
+- [x] All perk/weapon combos in the matrix produce damage without errors.
+- [x] Bandwidth per client ≤120 KB/s.
+
+## Phase 5 Gate
+
+```bash
+npm run build && npm run start
+# 3+ devices, PvP mode, play to 5 rounds
+```
+
+**3-bullet checklist**
+
+1. Rounds end correctly, scores update, and the perk draft appears with losers picking first.
+2. Center crates spawn with a tell, grant power weapons, and mimics sometimes explode.
+3. Sudden Death crumbles the arena, and the final kill plays in slow-mo with a zoom.
+
+**Verification record (2026-11-29)**
+
+| Check | Result |
+|---|---|
+| `npm run verify` | 100 tests pass (13 files), typecheck clean |
+| `npm run build` | `dist/` built, 1.42 MB JS (402 KB gzip) |
+| `npm run test:server -- --mode pvp --bots 6 --minutes 10` | 6/6 connected for 598 s, 15.0 snapshots/s each, 2.04 KB avg, 30.6 KB/s per bot, 99.8% delivery, tick p95 1.70 ms, 0 errors, 0 drops, RSS 78.8 MB (peak 83.4 MB), memory growth −2.8 MB; 1 full first-to-5 match (18 rounds, 102 draft turns) + rematch into a second match |
+| Arenas | both 48×36 maps validate: walkable spawns, crate pedestal clear, lava/chasm/spikes/bushes/pads/teleporters present |
+| Round flow | first-to-5 test plays five rounds and declares the winner; 1v0 finish after a disconnect |
+| Draft | reverse elimination order in a 4-player test; auto-pick after 12 s; 16/16 perks have effect tests |
+| Dash shove | 420 impulse, 6 wall-slam damage, lava kill credited to the dasher |
+| Sudden Death | outer ring telegraphs for 1 s then turns to lava; monsters at 75 s; pulses every 5 s |
+| Slow-mo | 1.2 s final-kill freeze, inputs ignored, zoom + flash + pitch-shifted stinger on clients |
+| TTK | no base weapon kills a 100 HP player faster than 0.55 s |
+| Perk × weapon matrix | every one of the 14 weapons damages a target with every one of the 16 perks |
+| Room wiring | arena vote starts the voted map; non-host rematch rejected; votes rejected in progress |
+
+**Deviations from the original plan**
+
+- The perk draft is sequential (one 12 s turn per player in reverse elimination order) instead of
+  simultaneous tiers, so each picker gets a full hand and an AFK phone auto-picks instead of
+  stalling the whole lobby. Bots take the first card after 250 ms, so soak drafts are fast.
+- Slow-mo is a client presentation clock (0.25× for 1.2 s) plus zoom, white flash and a
+  pitch-shifted stinger. The server freezes inputs during the freeze and stays authoritative.
+- PvP perk display is a row of rarity-coloured letter chips rather than bespoke perk icons, which
+  keeps the generated texture count flat; the draft cards carry the full names and effect text.
+- Ruins reuses the foundry tile sheet with a jungle tint/theme, like the co-op dungeon themes; no
+  new tile art was generated.
+- A rematch returns the room to the lobby (scores and perks reset) rather than restarting in place;
+  the host starts the next match. The client result panel offers REMATCH to the host only.
+- The soak harness is dev tooling (`tools/bots.ts`); it votes for Ruins, auto-picks perks and
+  rematches, so it verifies transport, round flow and memory, not PvP balance.
+- Physical gate (3+ devices to 5 rounds) is still pending the test hardware.
+
+**STOP — wait for "Proceed to Phase 6".**
+
+---
+
+# PHASE 6 — Optimization, Hardening & Android Packaging
+
+**Goal:** a signed debug APK that installs on two phones and plays over a hotspot.
+
+**Estimated:** 3–5 sessions (Android toolchain may be slow; warn before large downloads).
+
+## P6-01 Performance audit
+
+- [ ] Profile 6-player PvP on the weakest test phone; capture FPS, frame time, memory.
+- [ ] Pool audit: zero steady-state allocations in bullets/particles/numbers/casings.
+- [x] Lighting degrade path verified (full → reduced → off).
+- [ ] Texture atlas consolidation; draw call count ≤120.
+- [x] Low-perf mode: disable shadows, halve particles, 15 Hz lighting.
+
+**DoD**
+
+- [ ] ≥55 FPS average, ≥45 FPS 1% low on the test phone in a 6-player match.
+- [ ] Heap delta <2 MB/min after warmup.
+- [ ] Low-perf mode still looks intentional, not broken.
+
+## P6-02 Robustness
+
+- [x] Fuzz 1,000 malformed frames; no crash.
+- [ ] 60-minute 6-bot soak; no leak, no tick drift >2%.
+- [ ] Reconnect after 10 s airplane mode; same slot restored.
+- [x] Host migration: if the host leaves the lobby, another player becomes host.
+- [x] Error overlays for lost socket, version mismatch, room gone.
+- [x] Graceful handling of app background/foreground (socket resume or reconnect).
+
+**DoD**
+
+- [x] Soak report: memory, tick p95, disconnects, errors — all within NFR thresholds.
+- [ ] Airplane-mode test restores control in <2 s after network returns.
+- [ ] No scenario leaves the user on a blank or frozen screen.
+
+## P6-03 Capacitor setup
+
+- [x] `npm i @capacitor/core @capacitor/cli @capacitor/android`.
+- [x] `capacitor.config.ts`: `webDir: client/dist`, appId `com.miniknights.game`, appName
+      `MiniKnights`, `android.allowMixedContent: true`.
+- [x] `npx cap add android`, `npx cap sync`.
+- [x] `AndroidManifest.xml`: `screenOrientation="sensorLandscape"`, fullscreen theme,
+      `android:usesCleartextTraffic="true"`, `INTERNET` + `ACCESS_NETWORK_STATE`.
+- [x] Network security config allowing cleartext to local subnets (documented).
+- [x] Wake lock during gameplay (`@capacitor-community/keep-awake` or Screen Wake Lock API).
+- [x] Back button → pause menu, not instant exit.
+- [x] Host address screen with recent hosts, stored via Preferences.
+
+**DoD**
+
+```bash
+npm run build
+npx cap sync android
+cd android && ./gradlew assembleDebug
+```
+
+- [ ] APK builds without errors and installs on both test phones.
+- [ ] App launches landscape, fullscreen, no browser chrome, screen stays awake.
+- [ ] App connects to `ws://<pc-ip>:8080/ws` over hotspot.
+
+## P6-04 Android UX polish
+
+- [x] Safe-area insets on notched devices; HUD never clipped.
+- [ ] Touch calibration: stick radius and button size scale by screen height.
+- [x] Pause on app background; 3-2-1 resume.
+- [x] Splash/loading screen generated procedurally (no external image).
+- [x] App icon and splash generated by a script into `android/app/src/main/res` (documented).
+
+**DoD**
+
+- [ ] On a 6" and a 6.7" phone, all controls are reachable with thumbs.
+- [ ] Backgrounding for 30 s then returning either resumes or shows reconnect, never freezes.
+- [ ] Icon appears correctly in the launcher.
+
+## P6-05 Documentation & release
+
+- [x] `README_ANDROID_BUILD.md`: prerequisites, JDK 21, Android SDK, GitHub Actions and local
+      build, install, hotspot setup, firewall notes, troubleshooting table.
+- [x] `README.md`: project overview, dev commands, architecture map, phase history.
+- [ ] In-game "How to Play" and "Host/Join" help panels.
+- [x] Version string shown in menu and `/health`.
+- [x] Final `npm run verify` + build artifacts list.
+
+**DoD**
+
+- [ ] A non-developer follows the README and installs the APK without asking questions.
+- [ ] Two phones on a hotspot complete a co-op run and a PvP match.
+- [ ] `npm run verify` passes from a clean clone.
+
+## Phase 6 Gate
+
+```bash
+npm run verify
+npm run build
+npx cap sync android
+cd android && ./gradlew assembleDebug
+# install app-debug.apk on 2 phones, host on PC, play over hotspot
+```
+
+**3-bullet checklist**
+
+1. The APK installs, opens landscape fullscreen, and stays awake during play.
+2. Two phones join the host over a hotspot with the QR/address flow.
+3. A full co-op run and a full PvP match play at ≥55 FPS with no disconnects.
+
+**Verification record (2026-11-29)**
+
+| Check | Result |
+|---|---|
+| `npm run verify` | 106 tests pass (14 files), typecheck clean |
+| `npm run build` | 1.44 MB JS (407 KB gzip) + 4 lazy Capacitor chunks |
+| `npm run gen:brand` | 15 launcher PNGs (legacy + adaptive foreground, 5 densities) and 11 splash screens |
+| `npm run cap:sync` | copies `dist/`, registers the App and Keep Awake plugins |
+| Android manifest | landscape sensor, fullscreen theme, cleartext + network security config, INTERNET / ACCESS_NETWORK_STATE / WAKE_LOCK |
+| Back button | opens `PauseScene` (RESUME / LEAVE MATCH); ESC does the same on desktop |
+| Background | app-state listener pauses the local scene and runs a 3-2-1 resume; keep-awake released on shutdown |
+| Host migration | host leaves the lobby → next connected player is promoted; room view marks the new host |
+| Reconnect | rebind by token restores the same slot and host id; expired windows retire the player |
+| Fuzz | 1,000 malformed frames parsed without throwing |
+| Soak | 10-minute 6-bot PvP: tick p95 1.70 ms, 30.6 KB/s per bot, 0 drops, 0 errors, memory −2.8 MB |
+| CI | `.github/workflows/android.yml` builds the debug APK on JDK 21 / SDK 36 and uploads the artifact |
+
+**Deviations from the original plan**
+
+- The APK is built by GitHub Actions, not on the phone. The Ubuntu environment has Node and
+  JDK 21 but no Android SDK, and Gradle + SDK downloads are slow enough to risk being killed by
+  Android. `README_ANDROID_BUILD.md` documents both the CI path and a local build.
+- Low-perf lighting repaints every 120 ms (~8 Hz) instead of the planned 15 Hz, which is cheaper
+  on weak GPUs; the other low-tier cuts (shadows, casings, torch glow, lava lights, particles)
+  follow the plan.
+- Recent host addresses use WebView `localStorage`, not `@capacitor/preferences`. Both persist
+  across launches and localStorage also works in the browser build; the Preferences plugin is
+  installed but unused and can be dropped.
+- The pause menu freezes the local client only. The server stays authoritative and keeps the
+  match running, because pausing a live LAN match for one player would desync the others.
+- The 60-minute soak and the on-device performance/airplane tests are still pending real
+  hardware; the 10-minute soak and the automated reconnect/migration tests cover the code paths.
+- Texture atlas consolidation and a measured allocation audit were not attempted yet; the
+  procedural texture set is already generated once at boot and shared through the texture cache.
+
+**Remaining before "Project complete":** install the CI artifact on two phones, play a co-op
+run and a PvP match over a hotspot, and record FPS, 1% low, heap growth and airplane-mode
+recovery on the weakest device.
+
+---
+
+## Cross-Phase Engineering Rules
+
+1. **No phase skipping.** A failing gate blocks the next phase.
+2. **No unverified code.** Every new system gets at least one automated test or a documented
+   manual DoD.
+3. **No magic numbers.** Gameplay values go to `/shared` with a name and a comment.
+4. **No silent errors.** Network and asset failures log with context and surface to the player.
+5. **Small files.** Split a module before it reaches ~300 lines.
+6. **One source of truth.** Client and server import the same definitions; drift is a bug.
+7. **Performance is a feature.** Any effect that costs >2 ms/frame must justify itself or be
+   toggleable.
+8. **Playable at every gate.** Each phase ends in something the user can actually play.
+
+---
+
+## Appendix A — Command Cheat Sheet
+
+| Command | Purpose |
+|---|---|
+| `npm run dev` | Server + Vite with HMR |
+| `npm run dev:client` | Vite only |
+| `npm run dev:server` | Server only |
+| `npm run build` | Typecheck + build all |
+| `npm run start` | Production server on 8080 |
+| `npm run verify` | Typecheck + lint + tests + map validation |
+| `npm run test` | Unit tests |
+| `npm run test:server` | WS integration + bots |
+| `npm run gen:assets` | Export PNGs to /tmp for review (not shipped) |
+| `npx cap sync android` | Copy web build into Android project |
+| `cd android && ./gradlew assembleDebug` | Build debug APK |
+
+## Appendix B — Known Risks by Phase
+
+| Phase | Risk | Early warning | Mitigation |
+|---|---|---|---|
+| 2 | Procedural art looks flat | Silhouettes unclear at 50% | Outline pass + palette contrast review |
+| 2 | Lighting kills FPS | FPS <50 when 10 lights | Half-res RT, 20 Hz, cap 12 brushes |
+| 3 | Rubber-banding | Prediction error >6 px logs | Increase interp delay to 120 ms, tune accel |
+| 3 | Phone cannot reach host | QR loads but WS fails | Show IP + firewall hint, test hotspot |
+| 4 | Dungeon rooms unreachable | Validation test fails | Regenerate with retry, seed search |
+| 4 | Boss desync | HP bar differs | Boss state fully in snapshot, no client logic |
+| 5 | Perk interactions explode | Damage NaN/negative | Clamp + unit matrix test |
+| 5 | Sudden death unfair | Spawns on players | Spawn markers + 1 s telegraph |
+| 6 | Gradle/SDK download slow | Hours on phone | Do Android build on PC, document |
+| 6 | Cleartext blocked | WS fails only in APK | Network security config + log |

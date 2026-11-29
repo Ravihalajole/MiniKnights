@@ -1,0 +1,117 @@
+import Phaser from 'phaser';
+import { MAP_PX_H, MAP_PX_W, TILE_SIZE, Tile, type MapDef } from '@shared';
+import { C } from '../art/palette';
+
+interface Torch {
+  img: Phaser.GameObjects.Image;
+  phase: number;
+}
+
+/**
+ * Static arena map: floor tiles, props and torches. The server owns the match;
+ * sudden-death crumble and prop breaks arrive as events and repaint in place.
+ */
+export class ArenaView {
+  private torches: Torch[] = [];
+  private props = new Map<number, Phaser.GameObjects.Image[]>();
+  private rt: Phaser.GameObjects.RenderTexture;
+
+  constructor(scene: Phaser.Scene, map: MapDef) {
+    this.rt = scene.add.renderTexture(0, 0, MAP_PX_W, MAP_PX_H).setOrigin(0, 0).setDepth(0);
+    this.rt.beginDraw();
+    for (let y = 0; y < map.height; y++) {
+      for (let x = 0; x < map.width; x++) {
+        this.batch(map.tiles[y * map.width + x] ?? Tile.Floor, x, y);
+      }
+    }
+    this.rt.endDraw();
+
+    for (const def of map.props) {
+      if (def.kind === 'torch') {
+        const img = scene.add
+          .image(def.x + 16, def.y + 16, 'torch_0')
+          .setOrigin(0.5)
+          .setDepth(def.y + 20);
+        this.torches.push({ img, phase: (def.id * 1.7) % 2 });
+        continue;
+      }
+      const key =
+        def.kind === 'crate'
+          ? 'crate_0'
+          : def.kind === 'barrel'
+            ? 'barrel_0'
+            : def.kind === 'pillar'
+              ? 'pillar_0'
+              : def.kind === 'dummy'
+                ? 'dummy'
+                : null;
+      if (!key) continue;
+      const shadow = scene.add
+        .image(def.x + def.w / 2, def.y + def.h - 3, 'fx_shadow')
+        .setScale(def.w / 32, def.h / 32)
+        .setAlpha(0.55)
+        .setDepth(def.y - 1);
+      const img = scene.add
+        .image(def.x + def.w / 2, def.y + def.h / 2, key)
+        .setOrigin(0.5)
+        .setDepth(def.y + def.h);
+      this.props.set(def.id, [img, shadow]);
+    }
+
+    const glow = scene.add
+      .image(MAP_PX_W / 2, MAP_PX_H / 2, 'fx_glow')
+      .setTint(C.ember)
+      .setScale(9, 6)
+      .setAlpha(0.05)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setDepth(780);
+    void glow;
+  }
+
+  private batch(t: number, x: number, y: number): void {
+    const px = x * TILE_SIZE;
+    const py = y * TILE_SIZE;
+    const variant = (x * 7 + y * 13) % 3;
+    if (t === Tile.Wall) this.rt.batchDraw(`tile_wall_${variant}`, px, py);
+    else if (t === Tile.Chasm) this.rt.batchDraw('tile_chasm', px, py);
+    else if (t === Tile.Door) this.rt.batchDraw('tile_door', px, py);
+    else if (t === Tile.Lava) this.rt.batchDraw('tile_lava_0', px, py);
+    else if (t === Tile.Bush) this.rt.batchDraw('tile_bush_0', px, py);
+    else if (t === Tile.Spike) this.rt.batchDraw('tile_spike_0', px, py);
+    else if (t === Tile.Pad) this.rt.batchDraw('tile_pad', px, py);
+    else if (t === Tile.Teleport) this.rt.batchDraw('tile_teleport_0', px, py);
+    else this.rt.batchDraw(`tile_floor_${variant}`, px, py);
+  }
+
+  /** Repaint one tile in place (sudden-death crumble). */
+  setTile(x: number, y: number, t: number): void {
+    this.rt.draw(this.tileKey(t, x, y), x * TILE_SIZE, y * TILE_SIZE);
+  }
+
+  private tileKey(t: number, x: number, y: number): string {
+    const variant = (x * 7 + y * 13) % 3;
+    if (t === Tile.Lava) return 'tile_lava_0';
+    if (t === Tile.Chasm) return 'tile_chasm';
+    if (t === Tile.Wall) return `tile_wall_${variant}`;
+    if (t === Tile.Bush) return 'tile_bush_0';
+    if (t === Tile.Spike) return 'tile_spike_0';
+    if (t === Tile.Pad) return 'tile_pad';
+    if (t === Tile.Teleport) return 'tile_teleport_0';
+    return `tile_floor_${variant}`;
+  }
+
+  /** Hide a destroyed barrel, crate or pillar by its map prop id. */
+  breakProp(id: number): void {
+    const parts = this.props.get(id);
+    if (!parts) return;
+    for (const p of parts) p.destroy();
+    this.props.delete(id);
+  }
+
+  update(time: number): void {
+    for (const t of this.torches) {
+      const frame = Math.floor(time / 190 + t.phase) % 2;
+      t.img.setTexture(`torch_${frame}`);
+    }
+  }
+}

@@ -1,0 +1,109 @@
+import type { S2C } from '@shared';
+import type { Connection } from '../src/net/connection';
+import { Room } from '../src/room/room';
+import type { GameMatch } from '../src/room/gamematch';
+
+function fakeConn(sent: S2C[]): Connection {
+  return {
+    send: (msg: S2C) => sent.push(msg),
+    sendError: (code: string, message: string) => sent.push({ t: 'err', code, message }),
+  } as unknown as Connection;
+}
+
+function makeRoom(): { room: Room; host: number; sent: S2C[] } {
+  const sent: S2C[] = [];
+  const room = new Room(
+    'TEST',
+    'pvp',
+    4,
+    { conn: fakeConn(sent), name: 'Host', classId: 'knight', token: 't1' },
+    { onEmpty: () => {}, onPlayerRemoved: () => {} },
+  );
+  room.addPlayer(fakeConn(sent), 'Guest', 'wizard', 't2');
+  return { room, host: 1, sent };
+}
+
+describe('Room — PvP vote and rematch wiring', () => {
+  it('starts the voted arena and exposes the votes in the lobby view', () => {
+    const { room, host, sent } = makeRoom();
+    const guest = [...room.players.values()].find((p) => p.id !== host)!;
+    room.handle(room.players.get(host)!, { t: 'vote', arenaId: 'ruins' });
+    room.handle(guest, { t: 'vote', arenaId: 'ruins' });
+    expect(room.roomView().votes).toHaveLength(2);
+
+    for (const p of room.players.values()) room.handle(p, { t: 'ready', ready: true });
+    room.handle(room.players.get(host)!, { t: 'start' });
+    expect(room.state).toBe('playing');
+    expect(room.matchStart?.arenaId).toBe('ruins');
+    expect(room.matchStart?.mode).toBe('pvp');
+    expect(sent.some((m) => m.t === 'start' && m.match.arenaId === 'ruins')).toBe(true);
+    room.dispose();
+  });
+
+  it('only the host can rematch, and a rematch returns the room to the lobby', () => {
+    const { room, host, sent } = makeRoom();
+    const guest = [...room.players.values()].find((p) => p.id !== host)!;
+    for (const p of room.players.values()) room.handle(p, { t: 'ready', ready: true });
+    room.handle(room.players.get(host)!, { t: 'start' });
+    room.match = { finished: true } as GameMatch;
+
+    room.handle(guest, { t: 'rematch' });
+    expect(room.state).toBe('playing');
+    expect(sent.some((m) => m.t === 'err' && m.code === 'NOT_HOST')).toBe(true);
+
+    room.handle(room.players.get(host)!, { t: 'rematch' });
+    expect(room.state).toBe('lobby');
+    expect(room.match).toBeNull();
+    expect(sent.some((m) => m.t === 'matchEnd' && m.winnerId === null)).toBe(true);
+    room.dispose();
+  });
+
+  it('rejects arena votes while a match is running', () => {
+    const { room, host, sent } = makeRoom();
+    for (const p of room.players.values()) room.handle(p, { t: 'ready', ready: true });
+    room.handle(room.players.get(host)!, { t: 'start' });
+    room.handle(room.players.get(host)!, { t: 'vote', arenaId: 'ruins' });
+    expect(sent.some((m) => m.t === 'err' && m.code === 'IN_PROGRESS')).toBe(true);
+    room.dispose();
+  });
+});
+
+describe('Room — host migration and reconnect', () => {
+  it('promotes the next connected player when the host leaves the lobby', () => {
+    const { room, host } = makeRoom();
+    const guest = [...room.players.values()].find((p) => p.id !== host)!;
+    room.removePlayer(host, 'left');
+    expect(room.hostId).toBe(guest.id);
+    const view = room.roomView();
+    expect(view.hostId).toBe(guest.id);
+    expect(view.players.find((p) => p.id === guest.id)?.host).toBe(true);
+    expect(view.players.some((p) => p.id === host)).toBe(false);
+    room.dispose();
+  });
+
+  it('restores a disconnected slot by token instead of creating a new player', () => {
+    const { room, host, sent } = makeRoom();
+    const guest = [...room.players.values()].find((p) => p.id !== host)!;
+    const conn = guest.conn!;
+    room.onDisconnect(guest, conn);
+    expect(guest.connected).toBe(false);
+    expect(room.players.has(guest.id)).toBe(true);
+
+    const back = room.rebind('t2', fakeConn(sent));
+    expect(back?.id).toBe(guest.id);
+    expect(back?.connected).toBe(true);
+    expect(room.players.size).toBe(2);
+    room.dispose();
+  });
+
+  it('keeps the host slot when the host reconnects after a drop', () => {
+    const { room, host, sent } = makeRoom();
+    const hostEnt = room.players.get(host)!;
+    const conn = hostEnt.conn!;
+    room.onDisconnect(hostEnt, conn);
+    const back = room.rebind('t1', fakeConn(sent));
+    expect(back?.id).toBe(host);
+    expect(room.hostId).toBe(host);
+    room.dispose();
+  });
+});

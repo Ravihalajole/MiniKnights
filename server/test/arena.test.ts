@@ -1,0 +1,340 @@
+import {
+  ARENA,
+  ARENA_CENTER,
+  CLASSES,
+  DT,
+  EV,
+  TILE_SIZE,
+  Tile,
+  WEAPONS,
+  buildArena,
+  makeBody,
+  type ClassId,
+} from '@shared';
+import { ArenaMatch } from '../src/room/arena/arenaMatch';
+import type { PlayerEnt } from '../src/room/state';
+
+function player(id: number, classId: ClassId, name: string): PlayerEnt {
+  return {
+    id,
+    token: `t${id}`,
+    name,
+    classId,
+    ready: true,
+    connected: true,
+    ping: 0,
+    slot: id - 1,
+    conn: null,
+    body: makeBody(0, 0),
+    aim: 0,
+    hp: CLASSES[classId].maxHp,
+    maxHp: CLASSES[classId].maxHp,
+    alive: true,
+    respawnAt: 0,
+    respawns: 0,
+    kills: 0,
+    deaths: 0,
+    ammo: 12,
+    reloadTimer: 0,
+    fireCd: 0,
+    firing: false,
+    lastSeq: 0,
+    ackSeq: 0,
+    lastInputAt: 0,
+    input: null,
+    downed: false,
+    out: false,
+    bleedAt: 0,
+    reviveProgress: 0,
+    interactHeld: false,
+    weaponSlots: ['pistol', 'pistol'],
+    activeSlot: 0,
+    ammoSlots: [12, 12],
+    reloadSlots: [0, 0],
+    blessings: [],
+    damageDealt: 0,
+    shotsFired: 0,
+    shotsHit: 0,
+    revives: 0,
+    goldGained: 0,
+  };
+}
+
+function four(): { match: ArenaMatch; ps: PlayerEnt[] } {
+  const ps = [player(1, 'knight', 'A'), player(2, 'wizard', 'B'), player(3, 'rogue', 'C'), player(4, 'engineer', 'D')];
+  const match = new ArenaMatch(buildArena('foundry'), ps, 42, 0, 'foundry');
+  match.skipIntro();
+  return { match, ps };
+}
+
+function finishRound(match: ArenaMatch): void {
+  const alive = match.fighters.filter((f) => f.alive && !f.out);
+  for (const f of alive.slice(1)) match.damage(f, 999, alive[0]!.p.id, f.p.body.x, f.p.body.y);
+}
+
+describe('ArenaMatch — round and match flow', () => {
+  it('holds a 3 s intro with spawn shields before the fight', () => {
+    const ps = [player(1, 'knight', 'A'), player(2, 'wizard', 'B')];
+    const match = new ArenaMatch(buildArena('foundry'), ps, 42, 0, 'foundry');
+    expect(match.phase).toBe('intro');
+    match.step(ARENA.introSeconds - 0.2);
+    expect(match.phase).toBe('intro');
+    expect(match.fighters[0]!.shield).toBeGreaterThan(0);
+    match.step(0.3);
+    expect(match.phase).toBe('fight');
+    for (const f of match.fighters) {
+      expect(match.collision.canOccupy(f.p.body.x, f.p.body.y)).toBe(true);
+    }
+  });
+
+  it('plays five rounds to a first-to-5 match and declares the winner', () => {
+    const { match, ps } = four();
+    for (let round = 1; round <= ARENA.firstTo; round++) {
+      finishRound(match);
+      expect(match.phase).toBe('result');
+      match.step(ARENA.resultSeconds + 0.1);
+      if (round < ARENA.firstTo) {
+        expect(match.phase).toBe('draft');
+        for (let pick = 0; pick < 4; pick++) {
+          const state = match.pvpFor(ps[0]!);
+          expect(state.draft).not.toBeNull();
+          const id = state.draft!.order[state.draft!.current]!;
+          const f = match.fighterById(id)!;
+          match.choose(f.p, 0);
+        }
+        match.step(DT);
+        expect(match.phase).toBe('intro');
+        match.skipIntro();
+      }
+    }
+    expect(match.finished).toBe(true);
+    expect(match.phase).toBe('matchEnd');
+    expect(match.winnerId).toBe(1);
+    expect(match.fighters[0]!.score).toBe(ARENA.firstTo);
+  });
+
+  it('freezes the final kill for 1.2 s at the slow-motion scale', () => {
+    const { match, ps } = four();
+    finishRound(match);
+    expect(match.slowmo).toBeCloseTo(ARENA.slowmoSeconds);
+    expect(match.pvpFor(ps[0]!).slowmoMs).toBeGreaterThan(1000);
+    expect(match.events.some((e) => e[0] === EV.Slowmo)).toBe(true);
+    expect(match.finalKill).not.toBeNull();
+    match.step(ARENA.slowmoSeconds + 0.05);
+    expect(match.slowmo).toBe(0);
+  });
+
+  it('orders the draft by reverse elimination (last out picks first)', () => {
+    const { match, ps } = four();
+    for (const id of [2, 3, 4]) {
+      const f = match.fighterById(id)!;
+      match.damage(f, 999, ps[0]!.id, f.p.body.x, f.p.body.y);
+    }
+    match.step(ARENA.resultSeconds + 0.1);
+    const draft = match.pvpFor(ps[0]!).draft;
+    expect(draft?.order).toEqual([4, 3, 2, 1]);
+    expect(draft?.current).toBe(0);
+  });
+
+  it('auto-picks the first card after 12 s so a sleeping phone cannot stall', () => {
+    const { match, ps } = four();
+    for (const id of [2, 3, 4]) {
+      const f = match.fighterById(id)!;
+      match.damage(f, 999, ps[0]!.id, f.p.body.x, f.p.body.y);
+    }
+    match.step(ARENA.resultSeconds + 0.1);
+    expect(match.phase).toBe('draft');
+    const before = match.pvpFor(ps[0]!).draft!.picked;
+    match.step(ARENA.draftSeconds + 0.1);
+    const after = match.pvpFor(ps[0]!).draft!.picked;
+    expect(after).toBeGreaterThan(before);
+  });
+
+  it('ends a round immediately when a player disconnects, and can finish 1v0', () => {
+    const ps = [player(1, 'knight', 'A'), player(2, 'wizard', 'B')];
+    const match = new ArenaMatch(buildArena('ruins'), ps, 7, 0, 'ruins');
+    match.skipIntro();
+    match.playerLeft(ps[1]!);
+    expect(match.pvpFor(ps[0]!).alive).toBe(1);
+    expect(match.phase).toBe('result');
+    match.step(ARENA.resultSeconds + 0.1);
+    expect(match.finished).toBe(true);
+    expect(match.winnerId).toBe(1);
+  });
+});
+
+describe('ArenaMatch — crates, dash and hazards', () => {
+  it('cycles a crate: 2 s tell, 15 s ready, then a new tell', () => {
+    const { match } = four();
+    match.crate.state = 'tell';
+    match.crate.timer = ARENA.crateTellSeconds;
+    match.step(ARENA.crateTellSeconds + 0.05);
+    expect(match.crate.state).toBe('ready');
+    expect(match.crate.timer).toBeGreaterThan(ARENA.crateEverySeconds - 1);
+    match.step(ARENA.crateEverySeconds + 0.05);
+    expect(match.crate.state).toBe('tell');
+    expect(match.crate.timer).toBeGreaterThan(0);
+  });
+
+  it('grants a power weapon from a normal crate', () => {
+    const { match } = four();
+    const f = match.fighters[0]!;
+    match.crate.state = 'ready';
+    match.crate.timer = 10;
+    match.crate.mimic = false;
+    f.p.body.x = match.crate.x;
+    f.p.body.y = match.crate.y;
+    match.step(DT);
+    expect(f.weaponId).not.toBe('pistol');
+    expect(f.ammo).toBe(WEAPONS[f.weaponId]!.mag);
+  });
+
+  it('makes a mimic bite for 30 HP and drop a random weapon', () => {
+    const { match } = four();
+    const f = match.fighters[0]!;
+    match.crate.state = 'ready';
+    match.crate.timer = 10;
+    match.crate.mimic = true;
+    f.p.body.x = match.crate.x;
+    f.p.body.y = match.crate.y;
+    const hp = f.p.hp;
+    match.step(DT);
+    expect(f.p.hp).toBe(hp - ARENA.mimicBite);
+    expect(f.weaponId).not.toBe('pistol');
+    expect(match.events.some((e) => e[0] === EV.Mimic)).toBe(true);
+  });
+
+  it('shoves a nearby player with a dash and wall-slams them for 6', () => {
+    const { match } = four();
+    const a = match.fighters[0]!;
+    const b = match.fighters[1]!;
+    a.p.body.x = 70;
+    a.p.body.y = 300;
+    b.p.body.x = 42;
+    b.p.body.y = 300;
+    const hp = b.p.hp;
+    a.p.input = { seq: 1, mx: -1, my: 0, ax: -1, ay: 0, btn: 2, dt: 1 };
+    a.p.lastInputAt = match.time;
+    match.step(DT);
+    expect(match.events.some((e) => e[0] === EV.Shove)).toBe(true);
+    expect(hp - b.p.hp).toBe(ARENA.wallSlamDamage);
+    expect(b.shoveBy).toBe(0);
+  });
+
+  it('shoves on open floor without wall damage', () => {
+    const { match } = four();
+    const a = match.fighters[0]!;
+    const b = match.fighters[1]!;
+    const c = ARENA_CENTER.foundry;
+    a.p.body.x = c.x + 60;
+    a.p.body.y = c.y;
+    b.p.body.x = c.x + 32;
+    b.p.body.y = c.y;
+    const hp = b.p.hp;
+    a.p.input = { seq: 1, mx: -1, my: 0, ax: -1, ay: 0, btn: 2, dt: 1 };
+    a.p.lastInputAt = match.time;
+    match.step(DT);
+    expect(match.events.some((e) => e[0] === EV.Shove)).toBe(true);
+    expect(b.p.hp).toBe(hp);
+    expect(b.shoveBy).toBe(a.p.id);
+    expect(Math.abs(b.p.body.vx)).toBeGreaterThan(200);
+  });
+
+  it('credits a lava kill to the last attacker', () => {
+    const { match } = four();
+    const victim = match.fighters[0]!;
+    const killer = match.fighters[1]!;
+    victim.p.body.x = 19.5 * TILE_SIZE;
+    victim.p.body.y = 30.5 * TILE_SIZE;
+    victim.p.hp = 5;
+    victim.lastHitBy = killer.p.id;
+    victim.lastHitAt = match.time;
+    match.step(0.2);
+    expect(victim.alive).toBe(false);
+    expect(killer.kills).toBe(1);
+    expect(victim.deaths).toBe(1);
+  });
+
+  it('credits a dash shove into lava to the dasher', () => {
+    const { match } = four();
+    const a = match.fighters[0]!;
+    const b = match.fighters[1]!;
+    a.p.body.x = 23.5 * TILE_SIZE;
+    a.p.body.y = 30.5 * TILE_SIZE;
+    b.p.body.x = 22.5 * TILE_SIZE;
+    b.p.body.y = 30.5 * TILE_SIZE;
+    b.p.hp = 5;
+    a.p.input = { seq: 1, mx: -1, my: 0, ax: -1, ay: 0, btn: 2, dt: 1 };
+    a.p.lastInputAt = match.time;
+    match.step(DT);
+    expect(b.p.body.x).toBeLessThan(22.5 * TILE_SIZE);
+    match.step(0.2);
+    expect(b.alive).toBe(false);
+    expect(a.kills).toBe(1);
+  });
+
+  it('sudden-death invaders damage every nearby survivor', () => {
+    const { match } = four();
+    const a = match.fighters[0]!;
+    const b = match.fighters[1]!;
+    a.p.body.x = 310;
+    a.p.body.y = 300;
+    b.p.body.x = 290;
+    b.p.body.y = 300;
+    const hpA = a.p.hp;
+    const hpB = b.p.hp;
+    match.invaders.push(
+      { id: 8001, x: 320, y: 300, hp: 45, maxHp: 45, fireCd: 0, targetId: 0 },
+      { id: 8002, x: 280, y: 300, hp: 45, maxHp: 45, fireCd: 0, targetId: 0 },
+    );
+    match.step(0.2);
+    expect(a.p.hp).toBeLessThan(hpA);
+    expect(b.p.hp).toBeLessThan(hpB);
+  });
+});
+
+describe('ArenaMatch — sudden death', () => {
+  it('telegraphs and turns the outer ring into lava, then spawns monsters and pulses', () => {
+    const { match } = four();
+    match.advance(ARENA.suddenStartSeconds);
+    match.step(DT);
+    expect(match.phase).toBe('sudden');
+    expect(match.events.some((e) => e[0] === EV.Crumble && e[3] === 0)).toBe(true);
+
+    match.step(1.2);
+    const lavaCount = [...match.map.tiles].filter((t) => t === Tile.Lava).length;
+    expect(lavaCount).toBeGreaterThan(20);
+    expect(match.events.some((e) => e[0] === EV.Crumble && e[3] === 1)).toBe(true);
+
+    match.advance(ARENA.monsterSeconds - match.roundTime + 0.1);
+    match.step(DT);
+    expect(match.invaders.length).toBe(3);
+
+    match.advance(ARENA.pulseSeconds - match.roundTime + 0.1);
+    match.step(DT);
+    expect(match.events.some((e) => e[0] === EV.Pulse && e[3] === ARENA.pulseDamage)).toBe(true);
+  });
+});
+
+describe('PvP balance', () => {
+  it('no base weapon can kill a 100 HP player faster than 0.55 s', () => {
+    for (const w of Object.values(WEAPONS)) {
+      // Only a few pellets from a spread weapon are expected to connect.
+      const pellets = Math.min(3, w.pellets);
+      const dps = w.damage * pellets * w.fireRate;
+      expect(100 / dps, w.id).toBeGreaterThanOrEqual(0.55);
+    }
+  });
+
+  it('keeps the crate pedestal clear of solid props', () => {
+    for (const id of ['foundry', 'ruins'] as const) {
+      const map = buildArena(id);
+      const c = ARENA_CENTER[id];
+      for (const p of map.props) {
+        if (!p.solid) continue;
+        const inside = c.x >= p.x && c.x <= p.x + p.w && c.y >= p.y && c.y <= p.y + p.h;
+        expect(inside, `${id} ${p.kind}#${p.id}`).toBe(false);
+      }
+    }
+  });
+});

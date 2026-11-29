@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  MiniKnights is a LAN game: the host runs a plain HTTP/WS server on a private
+  address (192.168.x.x, 10.x.x.x or a hotspot subnet). Android cannot express
+  "private subnets only" in a network security config, so cleartext is allowed
+  for the whole app and the game never talks to the public internet.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

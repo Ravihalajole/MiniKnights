@@ -1,0 +1,68 @@
+/** Shared gameplay constants. Client and server must import these, never duplicate them. */
+
+export const TILE_SIZE = 32;
+
+/** PvP arena dimensions in tiles (48 × 36 = 1536 × 1152 world pixels). */
+export const MAP_W = 48;
+export const MAP_H = 36;
+export const MAP_PX_W = MAP_W * TILE_SIZE;
+export const MAP_PX_H = MAP_H * TILE_SIZE;
+
+/** Logical render resolution (16:9). Phaser scales this to the device. */
+export const VIEW_W = 960;
+export const VIEW_H = 540;
+
+export const TICK_RATE = 30;
+export const SNAPSHOT_RATE = 15;
+export const DT = 1 / TICK_RATE;
+export const INTERP_DELAY_MS = 100;
+
+export const PLAYER_RADIUS = 11;
+export const PLAYER_MAX_HP = 100;
+export const PLAYER_ACCEL = 2400;
+export const PLAYER_FRICTION = 1800;
+
+/** Dash: ~150 px over 0.18 s, then 0.22 s of invulnerability, 1.4 s cooldown. */
+export const DASH_TIME = 0.18;
+export const DASH_DISTANCE = 150;
+export const DASH_SPEED = DASH_DISTANCE / DASH_TIME;
+export const DASH_IFRAMES = 0.22;
+export const DASH_COOLDOWN = 1.4;
+
+export const AUTO_AIM_RANGE = 420;
+export const AUTO_AIM_CONE = (55 * Math.PI) / 180;
+export const AUTO_AIM_STICKY_MS = 150;
+
+export const LAVA_DPS = 12;
+export const LAVA_SLOW = 0.7;
+export const SPIKE_DAMAGE = 20;
+export const SPIKE_UP_TIME = 1.2;
+export const SPIKE_DOWN_TIME = 1.8;
+export const BUSH_REVEAL_TIME = 0.5;
+export const PAD_LAUNCH_SPEED = 520;
+export const PAD_COOLDOWN = 0.4;
+export const TELEPORT_CHANNEL = 0.6;
+
+export const BARREL_HP = 30;
+export const BARREL_RADIUS = 90;
+export const BARREL_DAMAGE = 45;
+export const BARREL_CHAIN_DELAY = 0.12;
+export const CRATE_HP = 25;
+export const PILLAR_HP = 80;
+
+export const MAX_PROJECTILES = 320;
+export const MAX_PARTICLES = 220;
+export const MAX_DAMAGE_NUMBERS = 48;
+
+/** Camera */
+export const CAM_ZOOM = 1.6;
+export const CAM_LERP = 0.12;
+export const CAM_LOOKAHEAD_PX = 96;
+export const CAM_DEADZONE_W = 120;
+export const CAM_DEADZONE_H = 80;
+
+/** Networking (Phase 3) */
+export const MAX_PLAYERS_COOP = 4;
+export const MAX_PLAYERS_PVP = 6;
+export const RECONNECT_WINDOW_MS = 20_000;
+export const INPUT_REDUNDANCY = 3;

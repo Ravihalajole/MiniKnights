@@ -1,0 +1,211 @@
+import Phaser from 'phaser';
+import {
+  LAVA_DPS,
+  LAVA_SLOW,
+  MAP_PX_H,
+  MAP_PX_W,
+  PAD_COOLDOWN,
+  PLAYER_RADIUS,
+  SPIKE_DAMAGE,
+  SPIKE_DOWN_TIME,
+  SPIKE_UP_TIME,
+  TELEPORT_CHANNEL,
+  TILE_SIZE,
+  Tile,
+  circleHitsGrid,
+  raycastGrid,
+  type GridRayHit,
+  type MapDef,
+} from '@shared';
+import { C } from '../art/palette';
+import { Sfx } from '../audio/sfx';
+import type { Juice } from './Juice';
+import type { Lighting } from './Lighting';
+import { PropSystem, type PropHooks } from './Props';
+import type { Player } from './Player';
+
+interface SpikeTile {
+  sprite: Phaser.GameObjects.Image;
+  offset: number;
+}
+
+export class World {
+  readonly map: MapDef;
+  readonly props: PropSystem;
+  private scene: Phaser.Scene;
+  private rt: Phaser.GameObjects.RenderTexture;
+  private lava: Phaser.GameObjects.Image[] = [];
+  private bushes: Phaser.GameObjects.Image[] = [];
+  private spikes: SpikeTile[] = [];
+  private teleports: Phaser.GameObjects.Image[] = [];
+  private teleportPoints: { x: number; y: number }[] = [];
+  private teleportChannel = 0;
+  private lavaDamageTimer = 0;
+  private spikeCd = 0;
+  private padCd = 0;
+  private juice: Juice;
+  private lighting: Lighting;
+
+  constructor(
+    scene: Phaser.Scene,
+    map: MapDef,
+    juice: Juice,
+    lighting: Lighting,
+    hooks: PropHooks,
+  ) {
+    this.scene = scene;
+    this.map = map;
+    this.juice = juice;
+    this.lighting = lighting;
+    this.rt = scene.add
+      .renderTexture(0, 0, MAP_PX_W, MAP_PX_H)
+      .setOrigin(0, 0)
+      .setDepth(0);
+    this.props = new PropSystem(scene, map, juice, lighting, hooks);
+    this.buildTiles();
+  }
+
+  private buildTiles(): void {
+    const rt = this.rt;
+    rt.beginDraw();
+    for (let y = 0; y < this.map.height; y++) {
+      for (let x = 0; x < this.map.width; x++) {
+        const t = this.map.tiles[y * this.map.width + x] ?? Tile.Floor;
+        const px = x * TILE_SIZE;
+        const py = y * TILE_SIZE;
+        const variant = (x * 7 + y * 13) % 3;
+        if (t === Tile.Wall) {
+          rt.batchDraw(`tile_wall_${variant}`, px, py);
+        } else if (t === Tile.Chasm) {
+          rt.batchDraw('tile_chasm', px, py);
+        } else if (t === Tile.Door) {
+          rt.batchDraw('tile_door', px, py);
+        } else {
+          rt.batchDraw(`tile_floor_${variant}`, px, py);
+          if (t === Tile.Lava) {
+            const s = this.scene.add.image(px + 16, py + 16, 'tile_lava_0').setDepth(1);
+            this.lava.push(s);
+          } else if (t === Tile.Bush) {
+            const s = this.scene.add.image(px + 16, py + 16, 'tile_bush_0').setDepth(2);
+            this.bushes.push(s);
+          } else if (t === Tile.Spike) {
+            const s = this.scene.add.image(px + 16, py + 16, 'tile_spike_1').setDepth(2);
+            this.spikes.push({ sprite: s, offset: ((x * 7 + y * 3) % 20) / 10 });
+          } else if (t === Tile.Pad) {
+            this.scene.add.image(px + 16, py + 16, 'tile_pad').setDepth(2);
+          } else if (t === Tile.Teleport) {
+            const s = this.scene.add.image(px + 16, py + 16, 'tile_teleport_0').setDepth(2);
+            this.teleports.push(s);
+            this.teleportPoints.push({ x: px + 16, y: py + 16 });
+          }
+        }
+      }
+    }
+    rt.endDraw();
+  }
+
+  isSolidTile = (tx: number, ty: number): boolean => {
+    if (tx < 0 || ty < 0 || tx >= this.map.width || ty >= this.map.height) return true;
+    const t = this.map.tiles[ty * this.map.width + tx] ?? Tile.Wall;
+    return t === Tile.Wall || t === Tile.Door || t === Tile.Crumble;
+  };
+
+  isSolidAt = (x: number, y: number): boolean => {
+    return this.isSolidTile(Math.floor(x / TILE_SIZE), Math.floor(y / TILE_SIZE));
+  };
+
+  tileAtWorld(x: number, y: number): number {
+    const tx = Math.floor(x / TILE_SIZE);
+    const ty = Math.floor(y / TILE_SIZE);
+    if (tx < 0 || ty < 0 || tx >= this.map.width || ty >= this.map.height) return Tile.Wall;
+    return this.map.tiles[ty * this.map.width + tx] ?? Tile.Wall;
+  }
+
+  canOccupy = (x: number, y: number): boolean => {
+    if (circleHitsGrid(x, y, PLAYER_RADIUS, this.map.width, this.map.height, TILE_SIZE, this.isSolidTile)) {
+      return false;
+    }
+    return this.props.canOccupy(x, y);
+  };
+
+  raycast(x0: number, y0: number, x1: number, y1: number): GridRayHit {
+    return raycastGrid(x0, y0, x1, y1, TILE_SIZE, this.isSolidTile);
+  }
+
+  update(time: number, dt: number, player: Player, firing: boolean): void {
+    const lavaFrame = Math.floor(time / 300) % 2;
+    for (const s of this.lava) s.setTexture(`tile_lava_${lavaFrame}`);
+    const bushFrame = Math.floor(time / 420) % 2;
+    for (const s of this.bushes) s.setTexture(`tile_bush_${bushFrame}`);
+    const tpFrame = Math.floor(time / 260) % 2;
+    for (const s of this.teleports) s.setTexture(`tile_teleport_${tpFrame}`);
+
+    const cycle = SPIKE_UP_TIME + SPIKE_DOWN_TIME;
+    for (const s of this.spikes) {
+      const phase = ((time / 1000 + s.offset) % cycle + cycle) % cycle;
+      s.sprite.setTexture(phase < SPIKE_UP_TIME ? 'tile_spike_0' : 'tile_spike_1');
+    }
+
+    this.props.update(time);
+    if (player.dead) return;
+
+    this.spikeCd = Math.max(0, this.spikeCd - dt);
+    this.padCd = Math.max(0, this.padCd - dt);
+    this.lavaDamageTimer -= dt;
+    player.envSlow = 1;
+
+    const tile = this.tileAtWorld(player.body.x, player.body.y);
+    if (tile === Tile.Lava) {
+      player.envSlow = LAVA_SLOW;
+      if (this.lavaDamageTimer <= 0) {
+        this.lavaDamageTimer = 0.5;
+        player.takeDamage(LAVA_DPS * 0.5, player.body.x, player.body.y - 20, true);
+      }
+      if (Math.random() < 0.15) {
+        this.juice.burst(player.body.x, player.body.y, 1, C.ember, 60, 0.5, 'fx_spark', 2);
+      }
+    } else if (tile === Tile.Chasm) {
+      player.takeDamage(999, player.body.x, player.body.y, true);
+      return;
+    } else if (tile === Tile.Spike) {
+      const idx = Math.floor(player.body.x / TILE_SIZE) + Math.floor(player.body.y / TILE_SIZE) * this.map.width;
+      const offset = ((idx % 20) + 20) % 20 / 10;
+      const phase = ((time / 1000 + offset) % cycle + cycle) % cycle;
+      if (phase < SPIKE_UP_TIME && this.spikeCd <= 0) {
+        this.spikeCd = 0.6;
+        player.takeDamage(SPIKE_DAMAGE, player.body.x, player.body.y, false);
+        Sfx.play('trap', { pan: 0 });
+        this.juice.shake(3);
+      }
+    } else if (tile === Tile.Pad && this.padCd <= 0) {
+      this.padCd = PAD_COOLDOWN;
+      const speed = Math.hypot(player.body.vx, player.body.vy);
+      const angle = speed > 20 ? Math.atan2(player.body.vy, player.body.vx) : player.aimAngle;
+      player.launch(angle);
+      Sfx.play('dash', { pitch: 1.35 });
+      this.lighting.pulse(player.body.x, player.body.y, 120, C.ice, 220);
+    } else if (tile === Tile.Teleport) {
+      this.teleportChannel += dt;
+      if (this.teleportChannel >= TELEPORT_CHANNEL) {
+        this.teleportChannel = 0;
+        const here = { x: player.body.x, y: player.body.y };
+        const target = this.teleportPoints
+          .slice()
+          .sort((a, b) => Math.hypot(b.x - here.x, b.y - here.y) - Math.hypot(a.x - here.x, a.y - here.y))[0];
+        if (target) {
+          player.teleportTo(target.x, target.y + 26);
+          Sfx.play('arcane', { pitch: 1.2 });
+          this.lighting.pulse(target.x, target.y, 160, C.arcane, 260);
+        }
+      }
+    } else {
+      this.teleportChannel = 0;
+    }
+
+    player.hidden = tile === Tile.Bush && !firing;
+  }
+
+  destroy(): void {
+    this.rt.destroy();
+  }
+}

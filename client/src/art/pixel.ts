@@ -1,0 +1,177 @@
+import Phaser from 'phaser';
+import { css, rgba } from './palette';
+
+export type Ctx = CanvasRenderingContext2D;
+
+export function makeTexture(
+  scene: Phaser.Scene,
+  key: string,
+  w: number,
+  h: number,
+  draw: (ctx: Ctx) => void,
+): void {
+  if (scene.textures.exists(key)) scene.textures.remove(key);
+  const tex = scene.textures.createCanvas(key, w, h);
+  if (!tex) {
+    console.error(`[MK] could not create texture ${key}`);
+    return;
+  }
+  const ctx = tex.getContext();
+  ctx.imageSmoothingEnabled = false;
+  draw(ctx);
+  tex.refresh();
+}
+
+export function rect(ctx: Ctx, x: number, y: number, w: number, h: number, color: number, alpha = 1): void {
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = css(color);
+  ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  ctx.globalAlpha = 1;
+}
+
+export function ellipse(
+  ctx: Ctx,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  color: number,
+  alpha = 1,
+): void {
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = css(color);
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, Math.max(0.5, rx), Math.max(0.5, ry), 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+export function line(
+  ctx: Ctx,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  color: number,
+  thickness = 1,
+  alpha = 1,
+): void {
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = css(color);
+  ctx.lineWidth = thickness;
+  ctx.beginPath();
+  ctx.moveTo(x0, y0);
+  ctx.lineTo(x1, y1);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+
+export function polygon(ctx: Ctx, points: number[][], color: number, alpha = 1): void {
+  if (points.length < 3) return;
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = css(color);
+  ctx.beginPath();
+  const first = points[0] as number[];
+  ctx.moveTo(first[0] as number, first[1] as number);
+  for (let i = 1; i < points.length; i++) {
+    const p = points[i] as number[];
+    ctx.lineTo(p[0] as number, p[1] as number);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+export function noise(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  color: number,
+  density: number,
+  rng: () => number,
+  alpha = 1,
+): void {
+  const count = Math.floor(w * h * density);
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = css(color);
+  for (let i = 0; i < count; i++) {
+    ctx.fillRect(x + Math.floor(rng() * w), y + Math.floor(rng() * h), 1, 1);
+  }
+  ctx.globalAlpha = 1;
+}
+
+export function dither(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  color: number,
+  step = 2,
+  alpha = 1,
+): void {
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = css(color);
+  for (let yy = 0; yy < h; yy += step) {
+    for (let xx = (yy / step) % 2 === 0 ? 0 : step / 2; xx < w; xx += step) {
+      ctx.fillRect(Math.round(x + xx), Math.round(y + yy), 1, 1);
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+/** Adds a 1 px outline around all opaque pixels. */
+export function outline(ctx: Ctx, w: number, h: number, color: number): void {
+  const img = ctx.getImageData(0, 0, w, h);
+  const src = new Uint8ClampedArray(img.data);
+  const r = (color >> 16) & 0xff;
+  const g = (color >> 8) & 0xff;
+  const b = color & 0xff;
+  const alphaAt = (x: number, y: number): number => {
+    if (x < 0 || y < 0 || x >= w || y >= h) return 0;
+    return src[(y * w + x) * 4 + 3] as number;
+  };
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if ((src[i + 3] as number) > 20) continue;
+      if (
+        alphaAt(x - 1, y) > 60 ||
+        alphaAt(x + 1, y) > 60 ||
+        alphaAt(x, y - 1) > 60 ||
+        alphaAt(x, y + 1) > 60
+      ) {
+        img.data[i] = r;
+        img.data[i + 1] = g;
+        img.data[i + 2] = b;
+        img.data[i + 3] = 255;
+      }
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+export function shade(ctx: Ctx, x: number, y: number, w: number, h: number, amount: number): void {
+  ctx.fillStyle = rgba(0x000000, Math.abs(amount));
+  if (amount > 0) {
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  } else {
+    ctx.fillStyle = rgba(0xffffff, -amount);
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  }
+}
+
+export function radial(ctx: Ctx, cx: number, cy: number, radius: number, inner: string, outer: string): void {
+  const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+  g.addColorStop(0, inner);
+  g.addColorStop(0.55, inner);
+  g.addColorStop(1, outer);
+  ctx.fillStyle = g;
+  ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+}
+
+export function px(ctx: Ctx, x: number, y: number, color: number, alpha = 1): void {
+  rect(ctx, x, y, 1, 1, color, alpha);
+}

@@ -1,0 +1,74 @@
+# MiniKnights
+
+A LAN multiplayer 2D action game for Android and the browser. One Node process
+is authoritative; phones join over Wi-Fi or a hotspot with a four-letter room
+code. All art is generated procedurally at boot and all audio is synthesized
+with Web Audio — the repository contains no binary game assets.
+
+- **PvP arena** — first to 5 rounds, perk draft between rounds, crates, hazards,
+  sudden death, dash knockback and a slow-motion final kill.
+- **Co-op dungeon** — seeded floors, elites, bosses, revives and shrines.
+- **Four classes** — knight, wizard, rogue, engineer, each with two weapons.
+
+## Quick start
+
+```bash
+npm ci
+npm run dev          # server on :8080 + Vite with HMR
+```
+
+Open `http://localhost:5173` on the host, or `http://<lan-ip>:8080` from a phone
+after `npm run build && npm start`.
+
+| Command | Purpose |
+|---|---|
+| `npm run dev` | Server + Vite with HMR |
+| `npm run build` | Typecheck + production client in `client/dist` |
+| `npm start` | Production server on `0.0.0.0:8080` |
+| `npm run verify` | Typecheck + all unit/integration tests |
+| `npm run test:server -- --mode pvp --bots 6 --minutes 10` | Headless bot soak |
+| `npm run android:apk` | Build + sync + assemble the debug APK |
+| `npm run gen:brand` | Regenerate launcher icons and splash screens |
+
+## Layout
+
+```
+shared/    pure rules, maps, protocol, perks, movement — one source of truth
+server/    authoritative rooms, match simulation, HTTP/WS, bots
+client/    Phaser scenes, procedural art, input, HUD, netcode
+android/   Capacitor shell (committed; build output ignored)
+tools/     dev runner, bot soak harness, PNG/brand generators
+docs/      GDD, SRS, architecture, art/audio spec, roadmap
+```
+
+## Testing
+
+`npm run verify` runs TypeScript in strict mode and the Vitest suite (106 tests,
+14 files): protocol fuzzing, dungeon/arena map validation, collision, weapons,
+perk matrix, co-op and PvP match flow, room lifecycle, host migration,
+reconnect, quality tiers and snapshot budgets.
+
+Soak tests drive real WebSocket clients against a real server and report tick
+time, bandwidth, drops and memory.
+
+## Android
+
+See **[README_ANDROID_BUILD.md](README_ANDROID_BUILD.md)**. The short version:
+push to GitHub, download the `miniknights-debug-apk` artifact from the Android
+APK workflow, install it on the phones, and run the host on a PC or on the
+phone's Ubuntu environment.
+
+## Docs
+
+- [Game design](docs/01_GDD.md)
+- [Requirements](docs/02_SRS.md)
+- [Architecture and networking](docs/03_ARCHITECTURE_AND_NETWORKING.md)
+- [Art and audio spec](docs/04_ART_AND_AUDIO_SPEC.md)
+- [Implementation roadmap](docs/05_IMPLEMENTATION_ROADMAP.md)
+
+## Status
+
+Phases 1–5 are code-complete: movement, combat, procedural art/audio, co-op
+dungeon, PvP arena, and the networking stack. Phase 6 (Android packaging,
+performance and robustness) is in progress; the physical multi-device gates
+need real phones.

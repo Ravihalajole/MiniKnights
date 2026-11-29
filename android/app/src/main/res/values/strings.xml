@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">MiniKnights</string>
+    <string name="title_activity_main">MiniKnights</string>
+    <string name="package_name">com.miniknights.game</string>
+    <string name="custom_url_scheme">com.miniknights.game</string>
+</resources>

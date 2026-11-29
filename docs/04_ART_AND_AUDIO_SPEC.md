@@ -1,0 +1,383 @@
+# MiniKnights — Art, Lighting & Audio Specification
+
+| Field | Value |
+|---|---|
+| Version | 1.0 (Phase 1 baseline) |
+| Date | 2026-11-29 |
+| Style | Modern 32×32 pixel art, chunky silhouettes, toy-like, high contrast |
+| Asset source | 100% procedural at runtime (Canvas pixel matrices + Web Audio synthesis) |
+| Binary assets | **None.** No PNG/JPG/MP3/WAV/font files at runtime |
+
+---
+
+## 1. Art Direction
+
+### 1.1 Pillars
+
+1. **Read at a glance.** Every entity is identifiable by silhouette + one accent color within
+   100 ms, even at 40% screen scale.
+2. **Toy-like, not grim.** Bright saturated accents on desaturated stone. Impacts are sparks and
+   confetti, not gore.
+3. **One light source story.** Everything is lit by a cool ambient moon + warm local sources
+   (torches, lava, muzzle flashes). Glows are additive, shadows are simple ellipses.
+4. **Chunky pixels, smooth motion.** 32×32 sprites on a 32 px tile grid; positions move on
+   sub-pixels (smooth) while art stays pixel-snapped to avoid shimmer.
+
+### 1.2 Resolution & scale
+
+| Item | Value |
+|---|---|
+| Tile | 32×32 px |
+| Character sprite | 32×32 px, feet at y=29, collision radius 11 |
+| Boss sprite | 96×96 px (3×3 tiles) |
+| Small prop | 32×32; barrel/crate 32×32; pillar 64×64 |
+| Projectile | 6×6 to 16×16 depending on type |
+| Design resolution | 960×540 (16:9), `Scale.FIT`, letterbox bars in theme color |
+| Camera zoom | 1.6 desktop, 1.35–1.6 mobile based on screen height, clamped |
+| World map | 48×36 tiles = 1536×1152 px (PvP); dungeon room 32×24 |
+
+Pixel snapping: world sprites round position to the nearest device pixel after camera transform;
+UI rounds to integer logical pixels.
+
+---
+
+## 2. Color Palette
+
+Master palette (24 colors). Every generated sprite draws only from this set plus per-class and
+per-rarity accents. This guarantees cohesion.
+
+| # | Name | Hex | Use |
+|---|---|---|---|
+| 1 | Void | `#0B0E14` | Outlines, deepest shadow, letterbox |
+| 2 | Ink | `#151A24` | UI panels, dark stone |
+| 3 | Slate | `#222A38` | Stone shadow |
+| 4 | Stone | `#394457` | Walls |
+| 5 | StoneLit | `#4E5C73` | Wall top highlight |
+| 6 | Steel | `#6B7A91` | Metal, gun bodies |
+| 7 | Silver | `#9AA8BC` | Highlights, blades |
+| 8 | Bone | `#D7DEE8` | Text, eyes, bone |
+| 9 | White | `#F7FAFF` | Flash, muzzle core |
+| 10 | Moss | `#2E6B4F` | Bushes, poison |
+| 11 | Leaf | `#46A86B` | Bush highlight |
+| 12 | Wood | `#7A4B2A` | Crates |
+| 13 | WoodLit | `#A9713F` | Crate highlight |
+| 14 | Rust | `#B4552D` | Barrels, rust |
+| 15 | Ember | `#FF7A2F` | Fire, lava edge |
+| 16 | Lava | `#FF3D1F` | Lava core |
+| 17 | Gold | `#FFC94A` | Loot, crits, UI accent |
+| 18 | Sand | `#E8C98A` | Desert/bone floor |
+| 19 | Ice | `#7FE3FF` | Frost, shields |
+| 20 | Arcane | `#B36BFF` | Wizard, magic |
+| 21 | Blood | `#E0445C` | Enemy accents, danger |
+| 22 | Toxic | `#B7F04A` | Slime, poison |
+| 23 | TeamBlue | `#4FA3FF` | Knight / team 1 |
+| 24 | TeamOrange | `#FFB13B` | Engineer / team 2 |
+
+Additional semantic colors: Rogue `#3BE08C`, enemy elite `#FF5FA2`, rare `#4FA3FF`,
+epic `#B36BFF`, common `#9AA8BC`.
+
+**Contrast rule:** text is `Bone` on `Ink` at ≥85% opacity, or `Ink` on `Gold` for callouts.
+Never place `Blood` text on `Stone`.
+
+### 2.1 Per-theme tint ramps
+
+| Theme | Floor base | Wall base | Accent light |
+|---|---|---|---|
+| Stone Keep | `#394457` | `#222A38` | torch `#FFB13B` |
+| Ember Depths | `#4A2E2A` | `#2A1A1C` | lava `#FF7A2F` |
+| Frozen Vault | `#2E4055` | `#1C2836` | ice `#7FE3FF` |
+| Foundry (PvP) | `#3A3F46` | `#23262B` | furnace `#FF7A2F` |
+| Overgrown Ruins (PvP) | `#2F4438` | `#1E2A24` | sun shafts `#FFC94A` |
+
+---
+
+## 3. Procedural Pixel-Art Pipeline
+
+### 3.1 Principles
+
+- **Deterministic:** a sprite is a pure function of `(seed, kind, variant)`. Same seed → same
+  pixels on every device.
+- **Layered:** shadow → base body → shading → detail → accent → outline → glow. Layers are
+  applied in that order; the outline pass is mandatory for readability.
+- **Data-driven:** palettes, proportions and frame offsets are tables, not scattered constants.
+- **Audited:** a texture registry lists every required key; boot fails loudly if one is missing.
+
+### 3.2 Core primitives (`client/src/art/pixel.ts`)
+
+```ts
+type Pix = { w: number; h: number; data: Uint32Array }; // RGBA packed
+
+px.rect(x,y,w,h,color)
+px.ellipse(cx,cy,rx,ry,color)
+px.line(x0,y0,x1,y1,color,thickness=1)
+px.polygon(points,color)
+px.noise(region, color, density, rng)
+px.dither(region, colorA, colorB, pattern)   // 2×2, 4×4 Bayer
+px.shadeBottom(region, amount)                // darken lower 40%
+px.highlightTop(region, amount)
+px.outline(color, mode='4way'|'8way')
+px.replace(from,to)
+px.mirrorX()
+px.rotate90()
+```
+
+All drawing writes into a `Uint32Array`; `toCanvasTexture()` converts once at boot into a Phaser
+`CanvasTexture`. We never call `getImageData` per frame.
+
+### 3.3 Character generation
+
+A 32×32 character is composed from a **rig description**:
+
+| Part | Pixels (approx) | Notes |
+|---|---|---|
+| Shadow | ellipse 18×6 at y=29 | `Void` at 35% alpha, drawn as a separate texture |
+| Legs | 2 rects 5×8 at y=20 | walk frames offset ±2 px |
+| Torso | rect 14×12 at y=10 | class color + armor plate |
+| Head | rect 12×10 at y=2 | skin tone per class |
+| Eyes | 2×2 each | `Bone`, or glowing accent for Wizard |
+| Class accessory | 6–10×6–10 | Knight helm crest, Wizard hat, Rogue hood, Engineer goggles |
+| Weapon | 12×4 in hand | matches equipped weapon silhouette |
+| Outline | 1 px, `Void` | 8-way for players, 4-way for props |
+
+**Directions:** `down`, `up`, `side` (flipped for left). Rotation-based aiming is *not* used for
+bodies (keeps pixel art crisp); the weapon sprite rotates independently around the hand anchor
+and is drawn as a separate 16×16 texture with 8 pre-rendered angles (0°, 45°, …, 315°).
+
+### 3.4 Animation tables
+
+| State | Frames | Frame ms | Loop | Notes |
+|---|---|---|---|---|
+| idle | 2 | 420 | yes | 1 px breathing offset on torso |
+| walk | 4 | 110 | yes | legs 0/+2/0/−2, body bob 1 px |
+| attack | 3 | 60 | no | recoil 2 px back, muzzle flash frame 1 |
+| dash | 2 | 90 | no | squash 110%×90% then stretch 90%×110% |
+| hurt | 1 | 120 | no | white flash overlay |
+| downed | 1 | — | — | prone silhouette, revive ring drawn separately |
+| death | 4 | 80 | no | 6-piece pixel burst, not a body animation |
+
+Each class has 4 directions × (2+4+3+2+1) = 48 frames + weapon angles. Total per class ≈ 60
+textures at 32×32 → under 300 KB of GPU memory. Generate into 2 atlases per class.
+
+**Enemies:** Slime (2 frames squash), Turret (3 rotation frames), Charger (4 walk), Archer (4
+walk + 2 shoot), Bomber (4 walk, fuse flash), Shielder (4 walk, shield 2 states), Summoner (4
+float), Boss (idle 4, slam 3, sweep 4, summon 3, hurt 1, death 6) at 96×96.
+
+### 3.5 Tile generation & autotiling
+
+- Each theme generates: 3 floor variants, wall face, wall top, wall inner corner, 4 outer
+  corners, door frame, door open/closed, rubble.
+- **Autotiling:** 16-bit neighbor mask (N/E/S/W) → atlas index; corners resolved with a 47-tile
+  blob set generated by drawing edge strips. Simpler fallback: 4-bit cardinal mask (16 tiles)
+  plus corner decals, which is what v1 ships.
+- Floors get 2% noise pixels, a 1 px inner shadow near walls, and occasional cracks/pebbles
+  drawn from the seeded RNG.
+- **Destructible props** are separate 32×32 sprites with 3 damage states (crack overlays).
+- **Lava** is 2-frame animated (offset noise, 300 ms), with an additive glow strip above it.
+- **Bushes** are 2-frame rustle, drawn with a soft top highlight so players can hide "inside".
+
+### 3.6 Icons & UI art
+
+- Weapon icons 24×24, perk cards 64×64 with a 1 px inner border and rarity glow.
+- Class portraits 48×48 (head + shoulders crop).
+- Mini-map drawn with `Graphics`, not textures.
+- UI panels: 9-slice generated 24×24 with 8 px corners, 1 px `Void` outline, 1 px `Steel`
+  inner highlight.
+- **Bitmap font:** 5×7 glyph matrix for A–Z, 0–9 and punctuation, generated into a texture atlas
+  at boot; used for damage numbers and headers. Body text uses system sans for legibility.
+
+### 3.7 Texture registry & audit
+
+```ts
+const REQUIRED = [
+  'player/knight/down/idle/0', ...,
+  'tile/keep/floor/0', ...,
+  'prop/crate/0', 'fx/glow/soft', 'fx/spark/0', 'ui/panel', 'font/5x7'
+];
+```
+
+`BootScene` generates, then asserts every key exists and has non-zero pixels (sample 32 random
+pixels). Missing → error panel listing keys. Dev overlay shows `textures: 412/412`.
+
+### 3.8 Optional build-time export
+
+`npm run gen:assets` runs the same generators in Node with `canvas` (dev dependency only) and
+writes PNGs to `/tmp/mk-art-review/` for inspection. **These PNGs are never shipped or loaded.**
+
+---
+
+## 4. Dynamic Lighting & Atmosphere
+
+### 4.1 Mobile-first lighting model
+
+No per-pixel Light2D pipeline on Android. Three cheap layers:
+
+1. **Ambient darkness:** a screen-sized `RenderTexture` filled with `#0B0E14` at 42% alpha,
+   blend `MULTIPLY`.
+2. **Light brushes:** radial gradient textures (64/128/256 px) erased from the darkness RT with
+   `ERASE` blend, at half resolution (480×270), updated at 20 Hz. Up to 24 lights, sorted by
+   intensity; only the 12 brightest affect the RT, the rest are additive sprites.
+3. **Additive glows:** `ADD` blend sprites for muzzle flashes, projectiles, lava edges, torches
+   and pickups. These are not occluded (acceptable stylization) but are capped and culled.
+
+Light sources: player torch (radius 150, warm, follows local player), projectiles (radius 40–70,
+color per weapon), explosions (radius 220, 0.25 s), lava (radius 120, flicker), torches (radius
+140, flicker ±8% at 7 Hz), boss core (radius 200, pulse).
+
+**Shadows:** entity ellipse at 35% alpha, offset 3 px down; props get a directional shadow.
+No real shadow casting in v1.
+
+**Performance guards:** if FPS < 50 for 2 s → lighting RT drops to 15 Hz and radius count to 8;
+if still < 45 → disable darkness layer, keep additive glows (low-perf mode).
+
+### 4.2 Post effects (cheap)
+
+- Hit flash: white tint on sprite for 60 ms.
+- Damage vignette: 12% red screen edge for 150 ms (toggleable).
+- Slow-mo: desaturate 15% + white vignette + 1.35× zoom.
+- Screen shake: camera offset + tiny rotation (see GDD §8).
+- Heat shimmer near lava: 3 px sine offset on a 64 px strip (WebGL only, off on low-perf).
+
+---
+
+## 5. Particles & FX
+
+| FX | Count | Life | Motion | Blend |
+|---|---|---|---|---|
+| Muzzle flash | 1 sprite + 2 sparks | 60 ms | static, scale 1.2→0.8 | ADD |
+| Shell casing | 1–2 | 800 ms | gravity 600, bounce 1, spin | NORMAL |
+| Hit spark | 5–8 | 250 ms | radial 120–260 px/s, drag 6 | ADD |
+| Blood/team burst | 6 | 350 ms | radial 80–180, gravity 200 | NORMAL |
+| Dust puff | 4 | 400 ms | radial 40, fade, grow | NORMAL |
+| Dash afterimage | 4 | 180 ms | static, alpha 0.5→0 | NORMAL |
+| Explosion | 12 sparks + 1 ring + 1 flash | 450 ms | radial 200–420, ring scale 0.4→1.6 | ADD |
+| Crate splinters | 8 | 600 ms | gravity, bounce, rotate | NORMAL |
+| Pickup sparkle | 3 | 500 ms | orbit 8 px | ADD |
+| Lava ember | 1/0.4 s per vent | 1.2 s | rise 30 px/s, sway | ADD |
+| Rain/dust motes (theme) | 40 ambient | loop | slow drift | NORMAL |
+| Revive ring | 1 | 2.5 s | arc fills, pulse | ADD |
+| Level-up/perk | 10 | 700 ms | radial gold | ADD |
+
+Pools: 512 particles, 64 casings, 48 damage numbers. Spawn functions never allocate after warmup.
+
+**Damage numbers:** bitmap font, 8/10/12 px, white for normal, gold + 1.3× for crit, purple for
+perk damage, green for heal. Rise 28 px, 700 ms, 80 ms punch scale.
+
+---
+
+## 6. UI Visual Language
+
+- Panels: `Ink` 92%, 1 px `Void` outline, 1 px `Steel` inner top highlight, 8 px radius corners.
+- Buttons: `Slate` fill, `Steel` border, `Gold` focus ring; pressed scales 0.94 and darkens 8%.
+- Health bars: 4 px tall, `Blood` fill with `Bone` 1 px cap; party bars 96×8 with class icon.
+- Dash ring: 2 px arc, `Ice` when ready, `Steel` when cooling, pulsing when <0.2 s.
+- Perk cards: 132×176, class-neutral, rarity border, icon top, name, 2-line effect, key hint.
+- Ping indicator: 3 bars + ms text; green <60, amber <120, red ≥120.
+- Mini-map: 120×90, `Ink` 80% background, explored rooms `Stone`, current room `Gold` pulse,
+  enemies as 2 px `Blood` dots only when within 300 px (co-op), boss skull icon.
+- Touch buttons: 88 px diameter primary, 72 px secondary, 8 px gap, 60% opacity idle → 90% on
+  press, with a 2 px `Bone` glyph drawn procedurally (not text) for fire/dash/swap/skill.
+- Safe areas: read `env(safe-area-inset-*)` via a hidden DOM probe and apply to HUD margins.
+
+---
+
+## 7. Audio Design
+
+### 7.1 Architecture
+
+```
+Sfx.play('shotgun', {x, y})  → distance/pan gain → voice pool (16) → bus
+                                                          ├─ master gain → limiter → destination
+                                                          ├─ sfx bus (0.9)
+                                                          └─ music bus (0.5)
+```
+
+- Single `AudioContext`, resumed on first pointer/key event (Android requirement).
+- **Voice pool:** 16 concurrent one-shots; priority (UI > player > enemy > ambient) steals the
+  quietest/oldest voice. Max 4 instances of the same sound within 50 ms (prevents machine-gun
+  clipping).
+- **Spatialization:** stereo pan from screen x relative to camera, gain falloff `1/(1+d/500)`,
+  lowpass at 8 kHz beyond 700 px.
+- **Pitch variation:** ±6% random per shot (seeded cosmetic RNG), ±3% for footsteps.
+- **Limiter:** `DynamicsCompressor` threshold −12 dB, knee 6, ratio 12, attack 3 ms, release
+  120 ms. Master volume default 0.8, persisted.
+- Music ducks to 40% during slow-mo and results.
+
+### 7.2 SFX recipes (26)
+
+All recipes are short (30–900 ms), built from oscillators, filtered noise buffers and envelopes.
+No samples.
+
+| # | Key | Recipe | Length |
+|---|---|---|---|
+| 1 | `ui_click` | square 880→660 Hz, 0.03 s, gain 0.15, fast decay | 60 ms |
+| 2 | `ui_confirm` | two squares 660→990, 60 ms apart, slight reverb | 180 ms |
+| 3 | `ui_error` | saw 180 Hz + 140 Hz detuned, lowpass 900, 0.18 s | 200 ms |
+| 4 | `pistol` | noise burst 40 ms + sine 140→60 Hz thump, bandpass 1.8 k | 120 ms |
+| 5 | `smg` | shorter pistol: noise 22 ms, highpass 1.2 k, quieter | 70 ms |
+| 6 | `shotgun` | noise 120 ms lowpass 1.2 k + sub sine 90→40, 2 layers | 260 ms |
+| 7 | `burst_rifle` | 3× square 220 Hz clicks + noise, 60 ms apart | 240 ms |
+| 8 | `arcane` | sine 520→900 Hz with vibrato 12 Hz + shimmer noise | 220 ms |
+| 9 | `frost` | triangle 1200→700 + high noise sparkle, short delay | 260 ms |
+| 10 | `crossbow` | wood knock (sine 180, 30 ms) + string snap (noise HP 3 k) | 150 ms |
+| 11 | `sawblade` | saw 300 Hz with fast tremolo + metallic ring 1.4 k | 300 ms |
+| 12 | `grenade_launch` | sine 120→60 thump + airy noise 80 ms | 180 ms |
+| 13 | `laser` | saw 1400→400 Hz over 180 ms, bandpass sweep, slight distortion | 220 ms |
+| 14 | `grapple` | noise sweep 400→2 k + chain clink (3 short squares) | 260 ms |
+| 15 | `minigun` | 6× smg shots at 55 ms, pitch rising 4% | 360 ms |
+| 16 | `flamethrower` | looping noise lowpass 900 with random gain, 0.4 s | 400 ms |
+| 17 | `explosion` | noise 400 ms lowpass 400→80 + sine 60 Hz, distortion 0.3 | 600 ms |
+| 18 | `hit` | square 300 Hz 25 ms + noise click, highpass 800 | 70 ms |
+| 19 | `crit_kill` | hit + sine 1200→1800 ping + sub thump | 220 ms |
+| 20 | `dash` | noise sweep 200→2 k over 160 ms, gain envelope up-down | 180 ms |
+| 21 | `reload` | 2 clicks (square 500, 20 ms) + metallic slide noise | 300 ms |
+| 22 | `pickup` | sine arpeggio 660→880→1320, 40 ms each | 180 ms |
+| 23 | `heal_revive` | warm sine chord 440/554/659, 500 ms, slow attack | 600 ms |
+| 24 | `trap` | metal scrape (noise BP 2.5 k) + snap (square 200) | 200 ms |
+| 25 | `boss_roar` | saw 70 Hz + 105 Hz, lowpass 300, distortion, 1.2 s | 1300 ms |
+| 26 | `round_stinger` | 3-note motif (A minor), square + pad; pitch/speed variants for start/win/lose | 900 ms |
+
+Derived without new recipes: `mimic` = `ui_error` + `explosion` pitched down; `barrel_chain` =
+`explosion` with 0.85 pitch and 80 ms stagger; `sudden_death` = `boss_roar` lowpassed + rumble.
+
+### 7.3 Footsteps & ambience
+
+- Footstep: 25 ms noise burst, lowpass 600, −18 dB, every 0.32 s while moving (cosmetic).
+- Ambience: filtered noise bed per theme (wind 200 Hz, lava rumble 60 Hz, ice shimmer 4 kHz),
+  gain 0.04, crossfaded over 2 s between themes.
+
+### 7.4 Music (procedural)
+
+- 2 loops, 4 bars, generated note-by-note with a lookahead scheduler (25 ms interval, 100 ms
+  lookahead).
+- **Co-op:** A minor, 110 BPM, bass square + pluck arpeggio + soft pad; intensity layer (drums)
+  fades in when enemies are alive.
+- **PvP:** D minor, 140 BPM, driving bass, noise hats, stab chords; intensity rises as round
+  timer drops below 20 s and during Sudden Death.
+- Slow-mo: playback rate 0.6 + lowpass 1.2 kHz for 1.2 s, then ramp back.
+
+---
+
+## 8. Performance Budgets (art/audio)
+
+| Resource | Budget |
+|---|---|
+| Generated textures | ≤8 atlases of 1024² + ~60 small textures |
+| Texture memory | ≤48 MB |
+| Generation time | ≤900 ms on mid-range phone |
+| Lights per frame | 12 RT brushes + ≤24 additive sprites |
+| Particles visible | ≤120 |
+| Audio voices | 16 one-shots + 3 music layers |
+| Audio nodes created per SFX | ≤8, all disconnected on stop |
+
+---
+
+## 9. Art/Audio Acceptance Checklist (used in Phase 2)
+
+- [ ] Texture audit passes with zero missing keys on a cold boot.
+- [ ] All 4 classes show idle/walk/attack/dash in 4 directions without visual seams.
+- [ ] Every weapon has a distinct muzzle flash color and sound.
+- [ ] Lighting: torches flicker, projectiles glow, explosions light the room, lava glows.
+- [ ] Damage numbers, casings, dust and shake are visible but do not obscure combat.
+- [ ] 26 SFX trigger from a debug panel with no clicks, pops or silence.
+- [ ] Audio unlocks on first tap on Android; mute persists across reload.
+- [ ] No network requests for art/audio (DevTools check).

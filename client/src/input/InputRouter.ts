@@ -1,0 +1,67 @@
+import Phaser from 'phaser';
+import { KeyboardMouse, type KeyFrame } from './KeyboardMouse';
+import { consumeTouchEdges, touchState } from './TouchControls';
+
+export interface InputFrame extends KeyFrame {
+  skillPressed: boolean;
+}
+
+/** Merges keyboard/mouse and touch into one frame consumed by the player. */
+export class InputRouter {
+  private kb: KeyboardMouse;
+  private frame: InputFrame = {
+    moveX: 0,
+    moveY: 0,
+    aimAngle: 0,
+    aimActive: false,
+    firing: false,
+    firePressed: false,
+    dashPressed: false,
+    swapPressed: false,
+    reloadPressed: false,
+    interactPressed: false,
+    interact: false,
+    cycleWeaponPressed: false,
+    slotPressed: null,
+    skillPressed: false,
+  };
+
+  constructor(scene: Phaser.Scene) {
+    this.kb = new KeyboardMouse(scene);
+  }
+
+  read(playerX: number, playerY: number, camera: Phaser.Cameras.Scene2D.Camera): InputFrame {
+    const kb = this.kb.read(playerX, playerY, camera);
+    const f = this.frame;
+
+    f.moveX = kb.moveX + touchState.moveX;
+    f.moveY = kb.moveY + touchState.moveY;
+    const len = Math.hypot(f.moveX, f.moveY);
+    if (len > 1) {
+      f.moveX /= len;
+      f.moveY /= len;
+    }
+
+    if (touchState.aimActive) {
+      f.aimAngle = touchState.aimAngle;
+      f.aimActive = true;
+    } else {
+      f.aimAngle = kb.aimAngle;
+      f.aimActive = kb.aimActive;
+    }
+
+    f.firing = kb.firing || touchState.firing;
+    f.firePressed = kb.firePressed || touchState.firePressed;
+    f.dashPressed = kb.dashPressed || touchState.dashPressed;
+    f.swapPressed = kb.swapPressed || touchState.swapPressed;
+    f.reloadPressed = kb.reloadPressed || touchState.reloadPressed;
+    f.interactPressed = kb.interactPressed || touchState.interactPressed;
+    f.interact = kb.interact || touchState.interact;
+    f.cycleWeaponPressed = kb.cycleWeaponPressed || touchState.cycleWeaponPressed;
+    f.slotPressed = kb.slotPressed ?? touchState.slotPressed;
+    f.skillPressed = false;
+
+    consumeTouchEdges();
+    return f;
+  }
+}

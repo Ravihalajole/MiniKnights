@@ -1,0 +1,72 @@
+import Phaser from 'phaser';
+import type { ClassId } from '@shared';
+import { playerKey, weaponKey, type AnimState, type Dir } from '../art/sprites';
+import type { Player } from './Player';
+
+/** Owns the player's sprite, shadow and weapon overlay, and animates them. */
+export class PlayerView {
+  readonly sprite: Phaser.GameObjects.Sprite;
+  readonly shadow: Phaser.GameObjects.Image;
+  readonly weaponSprite: Phaser.GameObjects.Image;
+  private walkTimer = 0;
+  private idleTimer = 0;
+
+  constructor(scene: Phaser.Scene, classId: ClassId, x: number, y: number) {
+    this.shadow = scene.add.image(x, y + 13, 'shadow').setDepth(14).setAlpha(0.8);
+    this.sprite = scene.add.sprite(x, y, playerKey(classId, 'down', 'idle', 0)).setDepth(15);
+    this.weaponSprite = scene.add.image(x, y, weaponKey('pistol')).setDepth(16).setOrigin(0.18, 0.5);
+  }
+
+  update(dt: number, p: Player): void {
+    this.sprite.setPosition(p.body.x, p.body.y);
+    this.shadow.setPosition(p.body.x, p.body.y + 13);
+    const speed = Math.hypot(p.body.vx, p.body.vy);
+    let state: AnimState = 'idle';
+    if (p.isDashing) state = 'dash';
+    else if (speed > 12) state = 'walk';
+    else if (p.cooldown > 0.01) state = 'attack';
+
+    this.walkTimer += dt;
+    this.idleTimer += dt;
+    const sin = Math.sin(p.aimAngle);
+    const dir: Dir = Math.abs(sin) > 0.62 ? (sin < 0 ? 'up' : 'down') : 'side';
+    const flipX = dir === 'side' && Math.cos(p.aimAngle) < 0;
+    const frame =
+      state === 'walk'
+        ? Math.floor(this.walkTimer / 0.11) % 4
+        : state === 'idle'
+          ? Math.floor(this.idleTimer / 0.42) % 2
+          : 0;
+
+    this.sprite
+      .setTexture(playerKey(p.classId, dir, state, frame))
+      .setFlipX(flipX)
+      .setAlpha(p.hidden ? 0.5 : 1)
+      .setDepth(p.body.y);
+
+    const handDist = 11 - p.recoil * 3;
+    const hx = p.body.x + Math.cos(p.aimAngle) * handDist;
+    const hy = p.body.y + Math.sin(p.aimAngle) * handDist - 2;
+    this.weaponSprite
+      .setTexture(weaponKey(p.slot.id))
+      .setPosition(hx, hy)
+      .setRotation(p.aimAngle)
+      .setFlipY(Math.cos(p.aimAngle) < 0)
+      .setDepth(p.body.y + 1);
+
+    if (p.body.iframe > 0 && Math.floor(p.body.iframe * 30) % 2 === 0) {
+      this.sprite.setAlpha(0.55);
+    }
+  }
+
+  flash(): void {
+    this.sprite.setTintFill(0xffffff);
+    this.sprite.scene.time.delayedCall(60, () => this.sprite.clearTint());
+  }
+
+  setVisible(visible: boolean): void {
+    this.sprite.setVisible(visible).setAlpha(1);
+    this.weaponSprite.setVisible(visible);
+    this.shadow.setVisible(visible);
+  }
+}

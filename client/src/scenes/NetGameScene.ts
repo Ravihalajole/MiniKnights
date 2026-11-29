@@ -1,0 +1,593 @@
+import Phaser from 'phaser';
+import {
+  BTN,
+  CLASSES,
+  DT,
+  ENT,
+  EV,
+  TILE_SIZE,
+  Tile,
+  VIEW_H,
+  VIEW_W,
+  buildArena,
+  buildDungeon,
+  type ChoiceItem,
+  type ClassId,
+  type DungeonFloor,
+  type Ent,
+  type Ev,
+  type MapDef,
+  type PvpState,
+  type RunState,
+  type S2C,
+  type YouState,
+} from '@shared';
+import { C } from '../art/palette';
+import { Sfx } from '../audio/sfx';
+import { Ambient } from '../game/Ambient';
+import { ArenaView } from '../game/ArenaView';
+import { CameraRig } from '../game/CameraRig';
+import { DungeonView } from '../game/DungeonView';
+import { Juice } from '../game/Juice';
+import { Lighting } from '../game/Lighting';
+import { InputRouter } from '../input/InputRouter';
+import { ArenaEntities } from '../net/ArenaEntities';
+import { Interpolator } from '../net/Interpolator';
+import { CoopView } from '../net/CoopView';
+import { NetView } from '../net/NetView';
+import { Predictor } from '../net/Predictor';
+import { session } from '../net/Session';
+import { keepAwake, watchNative } from '../native';
+import { qualityConfig, type QualityConfig } from '../quality';
+import { label } from '../ui/theme';
+
+export interface KillFeedItem {
+  text: string;
+  until: number;
+}
+
+const EMPTY_YOU: YouState = {
+  id: 0,
+  hp: 100,
+  maxHp: 100,
+  weapons: [
+    { id: 'pistol', ammo: 12, reserve: -1, reloading: false, reloadMs: 0 },
+    { id: 'pistol', ammo: 12, reserve: -1, reloading: false, reloadMs: 0 },
+  ],
+  active: 0,
+  dashCd: 0,
+  dashMax: 1.4,
+  alive: true,
+  respawnInMs: 0,
+  kills: 0,
+  deaths: 0,
+};
+
+export class NetGameScene extends Phaser.Scene {
+  net = session.net;
+  match = session.net.match;
+  you: YouState = EMPTY_YOU;
+  predictor!: Predictor;
+  interpolator = new Interpolator();
+  netView!: NetView;
+  feed: KillFeedItem[] = [];
+  snapCount = 0;
+  entityCount = 0;
+  predError = 0;
+  roomCode = '';
+  playerId = 0;
+  classId: ClassId = 'knight';
+  run: RunState | null = null;
+  pvp: PvpState | null = null;
+  pvpResult: { winnerId: number | null; stats: { id: number; name: string; kills: number; deaths: number }[] } | null = null;
+  choice: { kind: 'weapon' | 'shrine' | 'perk'; items: ChoiceItem[] } | null = null;
+  matePos: { x: number; y: number } | null = null;
+  spectatePos: { x: number; y: number } | null = null;
+  downedPos = new Map<number, { x: number; y: number }>();
+  interactHint = '';
+  coop = false;
+  private map: MapDef = buildArena('foundry');
+  private dungeon: DungeonView | null = null;
+  private coopView: CoopView | null = null;
+  private arenaEntities: ArenaEntities | null = null;
+  private lastRoom = -1;
+  private arena!: ArenaView;
+  private lighting!: Lighting;
+  private quality!: QualityConfig;
+  private juice!: Juice;
+  private rig!: CameraRig;
+  private controls!: InputRouter;
+  private ambient!: Ambient;
+  private off: (() => void) | null = null;
+  private offStatus: (() => void) | null = null;
+  private seq = 0;
+  private acc = 0;
+  private aim = 0;
+  private serverAim = 0;
+  private exiting = false;
+  /** Edge buttons are repeated for a few frames so a dropped input cannot swallow them. */
+  private dashUntil = 0;
+  private reloadUntil = 0;
+  /** Boss-death slow motion: presentation clock slows, then catches up. */
+  private slowUntil = 0;
+  private visualClock = 0;
+  status = '';
+  statusColor: number = C.gold;
+  private statusUntil = 0;
+  private pausedForBackground = false;
+  private resumeTimer: number | null = null;
+  private nativeOff: (() => void) | null = null;
+
+  constructor() {
+    super('NetGame');
+  }
+
+  create(): void {
+    this.cameras.main.setBackgroundColor(C.void);
+    this.exiting = false;
+    this.feed = [];
+    this.snapCount = 0;
+    this.predError = 0;
+    this.acc = 0;
+    this.seq = 0;
+    this.net = session.net;
+    this.match = this.net.match;
+    this.playerId = this.net.playerId;
+    this.roomCode = this.net.room?.code ?? '----';
+    this.you = this.net.lastSnap?.you ?? { ...EMPTY_YOU, id: this.playerId };
+    this.run = this.net.lastSnap?.run ?? null;
+    this.pvp = this.net.lastSnap?.pvp ?? null;
+    this.pvpResult = null;
+    this.choice = null;
+    this.matePos = null;
+    this.spectatePos = null;
+    this.downedPos.clear();
+    this.slowUntil = 0;
+    this.visualClock = session.serverNow();
+    this.interactHint = '';
+    this.coop = this.match?.mode === 'coop';
+    this.lastRoom = -1;
+
+    if (!this.match) {
+      this.showFatal('The match data never arrived. Return to the lobby and start again.');
+      return;
+    }
+    if (this.coop) {
+      const seed = this.match.seed >>> 0;
+      this.map = buildDungeon(seed, this.match.floor ?? 1);
+    } else {
+      this.map = buildArena(this.match.arenaId ?? 'foundry');
+    }
+    const mine = this.match.players.find((p) => p.id === this.playerId);
+    this.classId = mine?.classId ?? session.classId;
+    const spawn = mine?.spawn ?? this.map.spawns[0] ?? { x: 112, y: 112 };
+
+    const cam = this.cameras.main;
+    this.quality = qualityConfig();
+    this.juice = new Juice(this, cam);
+    this.lighting = new Lighting(this, this.map, this.quality.quality);
+    this.rig = new CameraRig(this, cam);
+    this.rig.snapTo(spawn.x, spawn.y);
+    this.controls = new InputRouter(this);
+    this.netView = new NetView(this, this.match, this.quality.shadows);
+    this.ambient = new Ambient(this, cam, this.quality.ambientParticles);
+    if (this.coop) {
+      const floor = this.map as DungeonFloor;
+      this.dungeon = new DungeonView(this, floor);
+      this.coopView = new CoopView(this, floor, this.dungeon);
+      this.rig.setRoomBounds(0, 0, floor.width * TILE_SIZE, floor.height * TILE_SIZE);
+    } else {
+      this.arena = new ArenaView(this, this.map);
+      this.arenaEntities = new ArenaEntities(this);
+    }
+    this.predictor = new Predictor(this.map, spawn.x, spawn.y, CLASSES[this.classId].speed);
+    this.aim = 0;
+    this.serverAim = 0;
+
+    this.setStatus('', C.gold, 1);
+
+    this.off = this.net.onMessage((msg) => this.onMessage(msg));
+    this.offStatus = this.net.onStatus((status) => this.onStatus(status));
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.off?.();
+      this.offStatus?.();
+      document.removeEventListener('visibilitychange', this.onVisibility);
+      this.nativeOff?.();
+      this.nativeOff = null;
+      void keepAwake(false);
+      if (this.resumeTimer !== null) window.clearTimeout(this.resumeTimer);
+      this.netView?.destroy();
+      this.arenaEntities?.destroy();
+      this.coopView?.destroy();
+      this.dungeon?.destroy();
+      this.lighting?.destroy();
+    });
+    document.addEventListener('visibilitychange', this.onVisibility);
+    this.pausedForBackground = false;
+    void keepAwake(true);
+    void watchNative({
+      onBackground: () => this.pauseForBackground(),
+      onForeground: () => this.resumeFromBackground(),
+      onBack: () => this.openPause(),
+    }).then((off) => {
+      if (this.scene.isActive()) this.nativeOff = off;
+      else off();
+    });
+
+    const kb = this.input.keyboard;
+    if (kb) kb.on('keydown-ESC', () => this.openPause());
+
+    this.scene.launch(this.coop ? 'CoopHud' : 'PvpHud');
+    this.cameras.main.fadeIn(220, 11, 14, 20);
+    Sfx.play('ui_confirm');
+  }
+
+  private onMessage(msg: S2C): void {
+    if (msg.t === 'snap') {
+      this.snapCount++;
+      this.you = msg.you;
+      this.pvp = msg.pvp ?? this.pvp;
+      this.interpolator.push(msg);
+      if (this.coop) {
+        this.run = msg.run ?? this.run;
+        if (msg.run && msg.run.doorMask !== this.predictor.lockedMask) {
+          this.predictor.setLockedMask(msg.run.doorMask);
+          this.dungeon?.setDoorMask(msg.run.doorMask);
+        }
+      }
+      const local = msg.ents.find((e) => e[0] === this.playerId && e[1] === ENT.Player);
+      if (local) {
+        this.serverAim = local[6];
+        this.predError = Math.hypot(this.predictor.body.x - local[2], this.predictor.body.y - local[3]);
+        this.predictor.reconcile(
+          local[2],
+          local[3],
+          local[4],
+          local[5],
+          msg.ack,
+          msg.you.dashCd,
+          local[9] === 2,
+          msg.you.alive,
+        );
+      }
+      this.entityCount = msg.ents.length;
+      this.handleEvents(msg.ev);
+    } else if (msg.t === 'kick') {
+      this.setStatus(msg.reason, C.blood);
+      this.time.delayedCall(1200, () => this.exitToMenu());
+    } else if (msg.t === 'choices') {
+      this.choice = { kind: msg.kind, items: msg.items };
+    } else if (msg.t === 'err') {
+      this.setStatus(msg.message, C.blood, 4000);
+    } else if (msg.t === 'matchEnd') {
+      if (this.coop) this.backToLobby();
+      else if (msg.winnerId === null) this.backToLobby();
+      else {
+        this.pvpResult = { winnerId: msg.winnerId, stats: msg.stats };
+        this.setStatus('', C.gold, 1);
+      }
+    }
+  }
+
+  private handleEvents(evs: Ev[]): void {
+    this.netView.events(evs, this.playerId, this.juice);
+    this.arenaEntities?.events(evs, this.playerId, this.juice);
+    this.coopView?.events(evs, this.playerId, this.juice);
+    for (const e of evs) {
+      if (e[0] === EV.BossDeath && this.coop) {
+        this.slowUntil = this.time.now + 1200;
+        this.rig.focusZoom(1.35, 1500);
+        this.juice.flash(C.white, 0.55, 450);
+        this.juice.shake(18);
+      }
+      if (e[0] === EV.Slowmo && !this.coop) {
+        this.slowUntil = this.time.now + 1200;
+        this.rig.focusZoom(1.35, 1500);
+        this.juice.flash(C.white, 0.5, 380);
+        this.juice.shake(14);
+        // Pitch-shifted stinger sells the time drop.
+        Sfx.play('round_stinger', { pitch: 0.5 });
+        Sfx.play('explosion', { pitch: 0.4, volume: 0.5 });
+      }
+      if (e[0] === EV.Crumble && e[3] === 1) {
+        this.arena.setTile(e[1], e[2], Tile.Lava);
+      }
+      if ((e[0] === EV.CrateBreak || e[0] === EV.Explosion) && e[4] > 0) {
+        this.arena.breakProp(e[4]);
+      }
+      if (e[0] !== EV.Kill) continue;
+      const killer = this.netView.nameOf(e[3]);
+      const victim = this.netView.nameOf(e[4]);
+      this.feed.unshift({ text: `${killer} ▸ ${victim}`, until: this.time.now + 4500 });
+      if (this.feed.length > 4) this.feed.length = 4;
+    }
+  }
+
+  private onStatus(status: string): void {
+    if (status === 'reconnecting') {
+      this.setStatus('RECONNECTING TO HOST…', C.gold);
+    } else if (status === 'failed') {
+      this.setStatus('CONNECTION LOST', C.blood);
+      this.time.delayedCall(1600, () => this.exitToMenu());
+    } else if (status === 'open') {
+      this.setStatus('', C.gold, 1);
+    }
+  }
+
+  /** Backgrounding freezes the client (inputs stop) and returning runs a 3-2-1. */
+  private onVisibility = (): void => {
+    if (document.hidden) this.pauseForBackground();
+    else this.resumeFromBackground();
+  };
+
+  private pauseForBackground(): void {
+    if (this.resumeTimer !== null) {
+      window.clearTimeout(this.resumeTimer);
+      this.resumeTimer = null;
+    }
+    if (!this.scene.isActive() || this.pausedForBackground) return;
+    this.pausedForBackground = true;
+    this.status = 'PAUSED';
+    this.statusColor = C.steel;
+    this.statusUntil = 0;
+    this.scene.pause();
+  }
+
+  private resumeFromBackground(): void {
+    if (this.pausedForBackground) this.resumeCountdown(3);
+  }
+
+  /** Android back / ESC: freeze the local view; the host keeps simulating. */
+  private openPause(): void {
+    if (this.exiting || this.pausedForBackground || this.scene.isPaused()) return;
+    const hud = this.coop ? 'CoopHud' : 'PvpHud';
+    this.scene.launch('Pause', { game: 'NetGame', hud });
+    this.scene.pause(hud);
+    this.scene.pause();
+  }
+
+  private resumeCountdown(n: number): void {
+    if (this.resumeTimer !== null) return;
+    if (n > 0) {
+      this.status = `RESUMING IN ${n}…`;
+      this.statusColor = C.gold;
+      this.statusUntil = 0;
+      this.resumeTimer = window.setTimeout(() => {
+        this.resumeTimer = null;
+        this.resumeCountdown(n - 1);
+      }, 1000);
+      return;
+    }
+    this.pausedForBackground = false;
+    this.scene.resume();
+    this.setStatus('', C.gold, 1);
+    Sfx.unlock();
+  }
+
+  setStatus(text: string, color: number = C.gold, ms = 0): void {
+    this.status = text;
+    this.statusColor = color;
+    this.statusUntil = ms > 0 ? this.time.now + ms : 0;
+  }
+
+  override update(time: number, delta: number): void {
+    if (!this.match || !this.predictor) return;
+    const dt = Math.min(delta / 1000, 0.05);
+    const cam = this.cameras.main;
+    const body = this.predictor.body;
+    const frame = this.controls.read(body.x, body.y, cam);
+
+    let targetAim = this.aim;
+    if (frame.aimActive) targetAim = frame.aimAngle;
+    else targetAim = this.serverAim;
+    const k = 1 - Math.exp(-dt * 16);
+    let diff = targetAim - this.aim;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    this.aim += diff * (frame.aimActive ? 1 : k);
+
+    let btn = 0;
+    if (frame.firing) btn |= BTN.FIRE;
+    if (frame.dashPressed) this.dashUntil = this.time.now + 120;
+    if (this.coop) {
+      if (frame.interact) btn |= BTN.INTERACT;
+      if (frame.reloadPressed) this.reloadUntil = this.time.now + 180;
+      if (frame.swapPressed) this.net.send({ t: 'swap', slot: this.you.active === 0 ? 1 : 0 });
+    } else if (frame.reloadPressed || frame.interactPressed) {
+      this.reloadUntil = this.time.now + 180;
+    }
+    if (this.time.now < this.dashUntil) btn |= BTN.DASH;
+    if (this.time.now < this.reloadUntil) btn |= BTN.RELOAD;
+    if (frame.aimActive) btn |= BTN.AIM_ACTIVE;
+    const ax = Math.cos(this.aim);
+    const ay = Math.sin(this.aim);
+
+    this.acc += dt;
+    let steps = 0;
+    while (this.acc >= DT && steps < 4) {
+      this.acc -= DT;
+      steps++;
+      this.seq++;
+      this.predictor.apply({ seq: this.seq, mx: frame.moveX, my: frame.moveY, btn });
+      this.net.send({
+        t: 'input',
+        seq: this.seq,
+        mx: frame.moveX,
+        my: frame.moveY,
+        ax,
+        ay,
+        btn,
+        dt: 1,
+      });
+    }
+    if (steps === 4) this.acc = 0;
+
+    // Boss-death slow motion: the presentation clock lags the server, then
+    // catches up smoothly so remote bodies (and the boss) visibly crawl.
+    const slow = this.time.now < this.slowUntil;
+    const serverNowTarget = session.serverNow();
+    let clockScale = slow ? 0.25 : 1;
+    if (!slow) {
+      const lag = serverNowTarget - this.visualClock;
+      if (lag > 40) clockScale = 1 + Math.min(0.9, lag / 500);
+    }
+    this.visualClock = Math.min(serverNowTarget, this.visualClock + delta * clockScale);
+    const ents = this.interpolator.sample(this.visualClock);
+
+    const local = (ents.get(this.playerId) ?? this.fallbackEnt()).slice() as Ent;
+    const b = this.predictor.body;
+    local[2] = b.x;
+    local[3] = b.y;
+    local[4] = b.vx;
+    local[5] = b.vy;
+    local[6] = this.aim;
+    local[7] = this.you.hp;
+    local[8] = this.you.maxHp;
+    local[9] = !this.you.alive ? 3 : b.dashTime > 0 ? 2 : Math.hypot(b.vx, b.vy) > 12 ? 1 : 0;
+    ents.set(this.playerId, local);
+
+    const revivePct = new Map<number, number>();
+    if (this.coop && this.run) {
+      for (const mate of this.run.party) {
+        if (mate.downed) revivePct.set(mate.id, mate.reviveProgress);
+      }
+    }
+    this.netView.sync(ents, this.playerId, dt, revivePct);
+    if (this.coop) {
+      this.matePos = null;
+      this.spectatePos = null;
+      this.downedPos.clear();
+      for (const [id, e] of ents) {
+        if (id === this.playerId || e[1] !== ENT.Player) continue;
+        if (e[9] === 4) {
+          this.matePos = { x: e[2], y: e[3] };
+          this.downedPos.set(id, { x: e[2], y: e[3] });
+        } else if (e[9] <= 2 && !this.spectatePos) {
+          this.spectatePos = { x: e[2], y: e[3] };
+        }
+      }
+      const follow = this.you.downed || !this.you.alive
+        ? (this.spectatePos ?? this.matePos)
+        : null;
+      if (follow) this.rig.update(dt, follow.x, follow.y, 0, 0, this.aim);
+      else this.rig.update(dt, b.x, b.y, b.vx, b.vy, this.aim);
+      this.roomBounds();
+      this.interactHint = this.hintAt(b.x, b.y);
+      this.coopView?.sync(ents, dt, time);
+      this.coopView?.update(time);
+      this.dungeon?.update(time, this.run?.roomId ?? 0);
+    } else {
+      this.rig.update(dt, b.x, b.y, b.vx, b.vy, this.aim);
+      this.arena.update(time);
+      this.arenaEntities?.sync(ents, dt);
+    }
+    this.lighting.update(time, b.x, b.y);
+    this.ambient.update(dt, time);
+    this.juice.update(dt);
+
+    this.feed = this.feed.filter((f) => f.until > this.time.now);
+    if (this.statusUntil > 0 && this.time.now >= this.statusUntil) this.setStatus('', C.gold, 1);
+  }
+
+  classOf(id: number): ClassId {
+    return this.netView.classOf(id);
+  }
+
+  choosePerk(index: number): void {
+    if (!this.pvp?.draft || this.pvp.draft.order[this.pvp.draft.current] !== this.playerId) return;
+    this.net.send({ t: 'choose', index });
+    Sfx.play('ui_confirm');
+  }
+
+  requestRematch(): void {
+    this.net.send({ t: 'rematch' });
+    Sfx.play('ui_click');
+  }
+
+  /** The generated floor, for HUD minimap markers. */
+  dungeonFloor(): DungeonFloor | null {
+    return this.coop ? (this.map as DungeonFloor) : null;
+  }
+
+  private roomBounds(): void {
+    if (!this.run) return;
+    if (this.run.roomId === this.lastRoom) return;
+    this.lastRoom = this.run.roomId;
+    const room = (this.map as DungeonFloor).rooms[this.run.roomId];
+    if (!room) return;
+    this.rig.setRoomBounds(room.x * TILE_SIZE, room.y * TILE_SIZE, room.w * TILE_SIZE, room.h * TILE_SIZE);
+  }
+
+  private hintAt(x: number, y: number): string {
+    if (!this.coop || !this.run) return '';
+    const floor = this.map as DungeonFloor;
+    for (const prop of floor.props) {
+      if (prop.kind !== 'chest' && prop.kind !== 'shrine') continue;
+      if (Math.hypot(x - (prop.x + prop.w / 2), y - (prop.y + prop.h / 2)) > 58) continue;
+      if (prop.kind === 'shrine') return 'HOLD  F  /  INTERACT  FOR A BLESSING';
+      return 'HOLD  F  /  INTERACT  TO OPEN THE CACHE';
+    }
+    return '';
+  }
+
+  private fallbackEnt(): Ent {
+    const b = this.predictor.body;
+    const speed = Math.hypot(b.vx, b.vy);
+    return [
+      this.playerId,
+      ENT.Player,
+      b.x,
+      b.y,
+      b.vx,
+      b.vy,
+      this.aim,
+      this.you.hp,
+      this.you.maxHp,
+      speed > 12 ? 1 : 0,
+      0,
+      0,
+    ];
+  }
+
+  private showFatal(message: string): void {
+    this.add.rectangle(VIEW_W / 2, VIEW_H / 2, VIEW_W, VIEW_H, C.void, 0.92).setDepth(1000);
+    label(this, VIEW_W / 2, VIEW_H / 2 - 20, message, {
+      size: 14,
+      color: C.blood,
+      align: 'center',
+    })
+      .setOrigin(0.5)
+      .setDepth(1001)
+      .setWordWrapWidth(520);
+    label(this, VIEW_W / 2, VIEW_H / 2 + 30, 'PRESS ESC OR TAP TO RETURN', {
+      size: 11,
+      color: C.silver,
+      align: 'center',
+    })
+      .setOrigin(0.5)
+      .setDepth(1001);
+    this.input.once('pointerdown', () => this.scene.start('Menu'));
+    this.input.keyboard?.once('keydown-ESC', () => this.scene.start('Menu'));
+  }
+
+  backToLobby(): void {
+    if (this.exiting) return;
+    this.exiting = true;
+    Sfx.play('ui_click');
+    this.scene.stop('NetHud');
+    this.scene.stop('PvpHud');
+    this.scene.stop('CoopHud');
+    this.scene.start('Lobby');
+  }
+
+  exitToMenu(): void {
+    if (this.exiting) return;
+    this.exiting = true;
+    session.leave();
+    Sfx.play('ui_click');
+    this.scene.stop('NetHud');
+    this.scene.stop('PvpHud');
+    this.scene.stop('CoopHud');
+    this.scene.start('Menu');
+  }
+}

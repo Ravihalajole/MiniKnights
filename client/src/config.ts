@@ -1,0 +1,64 @@
+import Phaser from 'phaser';
+import { VIEW_H, VIEW_W } from '@shared';
+import { BootScene } from './scenes/BootScene';
+import { MenuScene } from './scenes/MenuScene';
+import { SandboxScene } from './scenes/SandboxScene';
+import { HudScene } from './scenes/HudScene';
+import { ArtScene } from './scenes/ArtScene';
+import { AudioScene } from './scenes/AudioScene';
+import { HostScene } from './scenes/HostScene';
+import { JoinScene } from './scenes/JoinScene';
+import { LobbyScene } from './scenes/LobbyScene';
+import { NetGameScene } from './scenes/NetGameScene';
+import { NetHudScene } from './scenes/NetHudScene';
+import { PauseScene } from './scenes/PauseScene';
+import { PvpHudScene } from './scenes/PvpHudScene';
+import { CoopHudScene } from './scenes/CoopHudScene';
+import { BestiaryScene } from './scenes/BestiaryScene';
+
+export function createGame(parent: string): Phaser.Game {
+  const params = new URLSearchParams(window.location.search);
+  const forceCanvas = params.get('renderer') === 'canvas';
+  return new Phaser.Game({
+    type: forceCanvas ? Phaser.CANVAS : Phaser.AUTO,
+    parent,
+    width: VIEW_W,
+    height: VIEW_H,
+    backgroundColor: '#0b0e14',
+    pixelArt: true,
+    roundPixels: true,
+    antialias: false,
+    scale: {
+      mode: Phaser.Scale.FIT,
+      autoCenter: Phaser.Scale.CENTER_BOTH,
+      width: VIEW_W,
+      height: VIEW_H,
+    },
+    render: {
+      powerPreference: 'high-performance',
+      antialias: false,
+      pixelArt: true,
+    },
+    fps: { target: 60, forceSetTimeOut: false },
+    input: { activePointers: 5 },
+    // All audio is our own Web Audio synth; skip Phaser's AudioContext entirely.
+    audio: { noAudio: true },
+    scene: [
+      BootScene,
+      MenuScene,
+      SandboxScene,
+      HudScene,
+      ArtScene,
+      AudioScene,
+      HostScene,
+      JoinScene,
+      LobbyScene,
+      NetGameScene,
+      NetHudScene,
+      PauseScene,
+      PvpHudScene,
+      CoopHudScene,
+      BestiaryScene,
+    ],
+  });
+}
