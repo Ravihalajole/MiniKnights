@@ -340,6 +340,7 @@ export class NetGameScene extends Phaser.Scene {
   /** Android back / ESC: freeze the local view; the host keeps simulating. */
   private openPause(): void {
     if (this.exiting || this.pausedForBackground || this.scene.isPaused()) return;
+    if (this.scene.isActive('Pause')) return;
     const hud = this.coop ? 'CoopHud' : 'PvpHud';
     this.scene.launch('Pause', { game: 'NetGame', hud });
     this.scene.pause(hud);
