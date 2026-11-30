@@ -5,7 +5,6 @@ import {
   DT,
   ENT,
   EV,
-  TILE_SIZE,
   Tile,
   VIEW_H,
   buildArena,
@@ -90,7 +89,6 @@ export class NetGameScene extends Phaser.Scene {
   private dungeon: DungeonView | null = null;
   private coopView: CoopView | null = null;
   private arenaEntities: ArenaEntities | null = null;
-  private lastRoom = -1;
   private arena!: ArenaView;
   private lighting!: Lighting;
   private quality!: QualityConfig;
@@ -148,7 +146,6 @@ export class NetGameScene extends Phaser.Scene {
     this.visualClock = session.serverNow();
     this.interactHint = '';
     this.coop = this.match?.mode === 'coop';
-    this.lastRoom = -1;
 
     if (!this.match) {
       this.showFatal('The match data never arrived. Return to the lobby and start again.');
@@ -168,7 +165,12 @@ export class NetGameScene extends Phaser.Scene {
     this.quality = qualityConfig();
     this.juice = new Juice(this, cam);
     this.lighting = new Lighting(this, this.map, this.quality.quality);
-    this.rig = new CameraRig(this, cam);
+    this.rig = new CameraRig(
+      this,
+      cam,
+      this.map.width * this.map.tileSize,
+      this.map.height * this.map.tileSize,
+    );
     this.rig.snapTo(spawn.x, spawn.y);
     this.controls = new InputRouter(this);
     this.netView = new NetView(this, this.match, this.quality.shadows);
@@ -177,7 +179,6 @@ export class NetGameScene extends Phaser.Scene {
       const floor = this.map as DungeonFloor;
       this.dungeon = new DungeonView(this, floor);
       this.coopView = new CoopView(this, floor, this.dungeon);
-      this.rig.setRoomBounds(0, 0, floor.width * TILE_SIZE, floor.height * TILE_SIZE);
     } else {
       this.arena = new ArenaView(this, this.map);
       this.arenaEntities = new ArenaEntities(this);
@@ -479,7 +480,6 @@ export class NetGameScene extends Phaser.Scene {
         : null;
       if (follow) this.rig.update(dt, follow.x, follow.y, 0, 0, this.aim);
       else this.rig.update(dt, b.x, b.y, b.vx, b.vy, this.aim);
-      this.roomBounds();
       this.interactHint = this.hintAt(b.x, b.y);
       this.coopView?.sync(ents, dt, time);
       this.coopView?.update(time);
@@ -515,15 +515,6 @@ export class NetGameScene extends Phaser.Scene {
   /** The generated floor, for HUD minimap markers. */
   dungeonFloor(): DungeonFloor | null {
     return this.coop ? (this.map as DungeonFloor) : null;
-  }
-
-  private roomBounds(): void {
-    if (!this.run) return;
-    if (this.run.roomId === this.lastRoom) return;
-    this.lastRoom = this.run.roomId;
-    const room = (this.map as DungeonFloor).rooms[this.run.roomId];
-    if (!room) return;
-    this.rig.setRoomBounds(room.x * TILE_SIZE, room.y * TILE_SIZE, room.w * TILE_SIZE, room.h * TILE_SIZE);
   }
 
   private hintAt(x: number, y: number): string {

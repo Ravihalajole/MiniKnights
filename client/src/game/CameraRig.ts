@@ -1,32 +1,50 @@
-import Phaser from 'phaser';
-import { CAM_DEADZONE_H, CAM_DEADZONE_W, CAM_LOOKAHEAD_PX, CAM_ZOOM, MAP_PX_H, MAP_PX_W } from '@shared';
+import type Phaser from 'phaser';
+import {
+  CAM_DEADZONE_H,
+  CAM_DEADZONE_W,
+  CAM_LOOKAHEAD_PX,
+  CAM_ZOOM,
+  MAP_PX_H,
+  MAP_PX_W,
+} from '@shared';
 
-/** Smooth follow camera with deadzone, aim look-ahead and clamped bounds. */
+/**
+ * Smooth follow camera with deadzone, aim look-ahead and clamped bounds.
+ *
+ * Phaser's `scrollX/scrollY` are measured in unscaled world pixels and the zoom
+ * is applied around the centre of the viewport. Centring on a world point is
+ * therefore `point - viewport / 2`, **not** `point - displaySize / 2`. Using the
+ * zoomed size (the old code) pushed the player towards the top-left: with the
+ * default 1.6 zoom they sat 20% from each edge, so walking up reached the top of
+ * the screen long before the map did.
+ */
 export class CameraRig {
   private cam: Phaser.Cameras.Scene2D.Camera;
   private scene: Phaser.Scene;
-  private look = new Phaser.Math.Vector2();
+  private look = { x: 0, y: 0 };
   private shakeZoom = 0;
   private holdZoom = 0;
   private holdUntil = 0;
 
-  constructor(scene: Phaser.Scene, cam: Phaser.Cameras.Scene2D.Camera) {
+  constructor(
+    scene: Phaser.Scene,
+    cam: Phaser.Cameras.Scene2D.Camera,
+    mapW: number = MAP_PX_W,
+    mapH: number = MAP_PX_H,
+  ) {
     this.scene = scene;
     this.cam = cam;
-    cam.setBounds(0, 0, MAP_PX_W, MAP_PX_H);
+    cam.setBounds(0, 0, mapW, mapH);
     cam.setZoom(CAM_ZOOM);
     cam.roundPixels = true;
-    cam.centerOn(MAP_PX_W / 2, MAP_PX_H / 2);
+    cam.centerOn(mapW / 2, mapH / 2);
   }
 
+  /** Jump straight to a point (spawn, respawn) without dragging the view over. */
   snapTo(x: number, y: number): void {
+    this.look.x = 0;
+    this.look.y = 0;
     this.cam.centerOn(x, y);
-    this.look.set(x, y);
-  }
-
-  /** Restrict the camera to one dungeon room (or the whole map when omitted). */
-  setRoomBounds(x: number, y: number, w: number, h: number): void {
-    this.cam.setBounds(x, y, w, h);
   }
 
   /** Extra zoom-in punch (weapon kick, death). */
@@ -50,10 +68,8 @@ export class CameraRig {
 
     const targetX = x + this.look.x;
     const targetY = y + this.look.y;
-    const halfW = cam.width / (2 * cam.zoom);
-    const halfH = cam.height / (2 * cam.zoom);
-    let wantScrollX = targetX - halfW;
-    let wantScrollY = targetY - halfH;
+    let wantScrollX = targetX - cam.width / 2;
+    let wantScrollY = targetY - cam.height / 2;
 
     const dx = wantScrollX - cam.scrollX;
     const dy = wantScrollY - cam.scrollY;
@@ -80,7 +96,5 @@ export class CameraRig {
       const next = cam.zoom + (CAM_ZOOM - cam.zoom) * zk;
       cam.setZoom(Math.abs(next - CAM_ZOOM) < 0.002 ? CAM_ZOOM : next);
     }
-
-    void this.scene;
   }
 }

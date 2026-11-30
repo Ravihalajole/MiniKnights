@@ -58,8 +58,9 @@ export const MAX_DAMAGE_NUMBERS = 48;
 export const CAM_ZOOM = 1.6;
 export const CAM_LERP = 0.12;
 export const CAM_LOOKAHEAD_PX = 96;
-export const CAM_DEADZONE_W = 120;
-export const CAM_DEADZONE_H = 80;
+/** Total dead-zone in world pixels (half is used on each side of the target). */
+export const CAM_DEADZONE_W = 96;
+export const CAM_DEADZONE_H = 64;
 
 /** Networking (Phase 3) */
 export const MAX_PLAYERS_COOP = 4;

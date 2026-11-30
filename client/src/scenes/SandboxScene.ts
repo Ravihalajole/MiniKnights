@@ -102,7 +102,7 @@ export class SandboxScene extends Phaser.Scene {
       },
     });
     this.pickups = new Pickups(this);
-    this.rig = new CameraRig(this, cam);
+    this.rig = new CameraRig(this, cam, map.width * map.tileSize, map.height * map.tileSize);
     this.controls = new InputRouter(this);
 
     const spawn = map.spawns[0] ?? { x: 112, y: 112 };

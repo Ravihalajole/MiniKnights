@@ -437,7 +437,7 @@ only remaining sign-off.
 - [x] Door placement (3 tiles wide), locking doors, room-clear detection.
 - [x] Themes: Stone Keep, Ember Depths, Frozen Vault (tiles + props + ambience).
 - [x] Validation: every room reachable, spawns walkable, no prop blocks a door.
-- [x] Client: room transition, camera bounds per room, mini-map reveal on entry.
+- [x] Client: room transition, seamless camera follow across the whole floor, mini-map reveal on entry.
 
 **DoD**
 
@@ -830,6 +830,35 @@ stacked:
 Both paths are covered by tests (`client/test/phonehost.test.ts`) and by the
 standalone bundle check (`PORT=8099 node client/dist/nodejs/index.js`, then
 `curl /api/net`). Version `0.6.1`, `versionCode 9`.
+
+## P6-06b Camera follow fix (0.6.2)
+
+Reported after the phone-host fix: *"when I move the character to the top the
+camera does not follow properly; the character reaches the top of the screen
+even though the map continues above."* Three defects in `CameraRig`:
+
+- **Zoom-aware centring was wrong.** Phaser's `scrollX/scrollY` are unscaled
+  world pixels and zoom is applied around the viewport centre, so centring is
+  `point - viewport / 2`. The rig subtracted the *zoomed* display size instead,
+  parking the hero at 20% from the top-left at `CAM_ZOOM = 1.6`. Fixing it
+  moves the hero from 108 px to 270 px from the top on a 540 px canvas.
+- **`snapTo()` stored the spawn point as a look-ahead offset.** After spawn or
+  respawn the camera aimed at `position + position` and drifted away before
+  easing back. `snapTo()` now clears the look offset.
+- **Co-op clamped the camera to one room.** Rooms tile the floor and share
+  doorways, so the clamp stopped the view at the room wall while the hero kept
+  walking into the next room. The rig now clamps to the whole floor for both
+  modes; `setRoomBounds()` and the per-room update were removed.
+- Dead zone tightened from 120×80 to 96×64 world px so the hero rests closer to
+  the centre while moving.
+
+**DoD**
+
+- [x] `client/test/camera.test.ts`: map bounds, centred hero, no `snapTo` drift,
+      dead-zone tolerance, upward look-ahead and maximum resting offset.
+- [x] `npm run verify` (139 tests) and `npm run build`.
+- [ ] On-device: walk to every edge and through a north doorway; the hero stays
+      near the centre and the next room is visible ahead.
 
 ## Phase 6 Gate
 
