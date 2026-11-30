@@ -24,25 +24,35 @@ export class PauseScene extends Phaser.Scene {
     centerUiCamera(this.cameras.main);
 
     this.add.rectangle(VIEW_W / 2, VIEW_H / 2, uiWidth(), VIEW_H, C.void, 0.8);
-    panel(this, VIEW_W / 2 - 170, VIEW_H / 2 - 120, 340, 240, C.ink, 0.96);
+    panel(this, VIEW_W / 2 - 170, VIEW_H / 2 - 150, 340, 300, C.ink, 0.96);
 
-    label(this, VIEW_W / 2, VIEW_H / 2 - 92, 'PAUSED', {
+    label(this, VIEW_W / 2, VIEW_H / 2 - 122, 'PAUSED', {
       size: 22,
       color: C.gold,
       align: 'center',
       letterSpacing: 4,
     }).setOrigin(0.5);
-    label(this, VIEW_W / 2, VIEW_H / 2 - 58, 'THE HOST KEEPS RUNNING THE MATCH.', {
+    label(this, VIEW_W / 2, VIEW_H / 2 - 88, 'THE HOST KEEPS RUNNING THE MATCH.', {
       size: 9,
       color: C.steel,
       align: 'center',
     }).setOrigin(0.5);
 
-    button(this, VIEW_W / 2 - 130, VIEW_H / 2 - 20, 260, 44, 'RESUME  [ESC]', () => this.resume());
+    button(this, VIEW_W / 2 - 130, VIEW_H / 2 - 50, 260, 44, 'RESUME  [ESC]', () => this.resume());
     button(
       this,
       VIEW_W / 2 - 130,
-      VIEW_H / 2 + 38,
+      VIEW_H / 2 + 8,
+      260,
+      44,
+      'CONTROLS',
+      () => this.openControls(),
+      C.ice,
+    );
+    button(
+      this,
+      VIEW_W / 2 - 130,
+      VIEW_H / 2 + 66,
       260,
       44,
       'LEAVE MATCH',
@@ -60,6 +70,12 @@ export class PauseScene extends Phaser.Scene {
   handleBack(): boolean {
     this.resume();
     return true;
+  }
+
+  private openControls(): void {
+    if (this.scene.isActive('Settings')) return;
+    Sfx.play('ui_click');
+    this.scene.launch('Settings', { from: 'Pause' });
   }
 
   private resume(): void {

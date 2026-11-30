@@ -1,132 +1,185 @@
 import Phaser from 'phaser';
 import { Rng } from '@shared';
-import { C } from './palette';
-import { ellipse, line, makeTexture, noise, rect, polygon, shade } from './pixel';
+import { C, darken, lighten } from './palette';
+import { ellipse, line, makeTexture, noise, rect, polygon, roundRect, softShadow, vGradient } from './pixel';
 
 export function generatePropTextures(scene: Phaser.Scene): void {
   const rng = new Rng('foundry-props');
 
   for (let d = 0; d < 3; d++) {
     makeTexture(scene, `crate_${d}`, 32, 32, (ctx) => {
-      rect(ctx, 1, 2, 30, 29, C.void, 0.5);
-      rect(ctx, 2, 2, 28, 28, C.wood);
-      rect(ctx, 3, 3, 26, 4, C.woodLit);
-      rect(ctx, 3, 25, 26, 4, 0x5a351e);
-      for (let i = 0; i < 3; i++) rect(ctx, 3, 8 + i * 6, 26, 1, 0x5a351e, 0.8);
-      rect(ctx, 4, 4, 2, 24, C.silver, 0.7);
-      rect(ctx, 26, 4, 2, 24, C.silver, 0.7);
-      rect(ctx, 4, 4, 24, 2, C.silver, 0.7);
-      rect(ctx, 4, 26, 24, 2, C.silver, 0.7);
-      for (const [x, y] of [[5, 5], [25, 5], [5, 25], [25, 25]] as [number, number][]) {
-        rect(ctx, x, y, 2, 2, C.gold);
+      softShadow(ctx, 16, 29, 14, 4, 0.45);
+      roundRect(ctx, 2, 2, 28, 28, 4, darken(C.wood, 0.42));
+      vGradient(ctx, 3, 3, 26, 26, 3.5, lighten(C.wood, 0.16), darken(C.wood, 0.16));
+      // Planks.
+      for (let y = 5; y < 27; y += 6) {
+        rect(ctx, 4, y, 24, 1, darken(C.wood, 0.4), 0.8);
+        rect(ctx, 4, y + 1, 24, 1, lighten(C.wood, 0.22), 0.35);
       }
+      // Metal corner brackets.
+      const brace = darken(C.silver, 0.28);
+      for (const [x, y] of [[4, 4], [22, 4], [4, 22], [22, 22]] as [number, number][]) {
+        roundRect(ctx, x, y, 6, 6, 1.5, brace);
+        rect(ctx, x + 1, y + 1, 4, 1, C.silver, 0.65);
+        ellipse(ctx, x + 3, y + 3, 1, 1, C.gold);
+      }
+      roundRect(ctx, 10, 12, 12, 8, 1.5, darken(C.wood, 0.28), 0.9);
+      rect(ctx, 11, 13, 10, 1, C.woodLit, 0.6);
       if (d >= 1) {
-        line(ctx, 9, 6, 13, 16, C.void, 1, 0.7);
-        line(ctx, 13, 16, 11, 24, C.void, 1, 0.7);
+        line(ctx, 8, 8, 12, 18, C.void, 1, 0.55);
+        line(ctx, 12, 18, 10, 25, C.void, 1, 0.45);
       }
       if (d >= 2) {
-        line(ctx, 20, 7, 17, 14, C.void, 2, 0.8);
-        polygon(ctx, [[18, 22], [24, 20], [26, 26], [21, 28]], 0x3a2415);
-        noise(ctx, 18, 18, 9, 9, C.void, 0.15, rng.float.bind(rng), 0.6);
+        polygon(ctx, [[19, 23], [25, 21], [27, 27], [22, 28]], darken(C.wood, 0.5));
+        noise(ctx, 18, 19, 9, 9, C.void, 0.12, rng.float.bind(rng), 0.5);
       }
     });
   }
 
   for (let d = 0; d < 2; d++) {
     makeTexture(scene, `barrel_${d}`, 32, 32, (ctx) => {
-      rect(ctx, 3, 3, 26, 27, C.void, 0.5);
-      rect(ctx, 4, 3, 24, 26, C.rust);
-      ellipse(ctx, 16, 5, 12, 4, C.ember);
-      ellipse(ctx, 16, 5, 9, 2, 0x7a2a14);
-      rect(ctx, 4, 9, 24, 3, C.slate);
-      rect(ctx, 4, 22, 24, 3, C.slate);
-      rect(ctx, 4, 13, 24, 8, C.gold, 0.9);
-      for (let i = 0; i < 3; i++) polygon(ctx, [[7 + i * 8, 20], [10 + i * 8, 14], [12 + i * 8, 20]], C.void, 0.8);
-      rect(ctx, 5, 4, 3, 24, C.ember, 0.5);
-      if (d === 1) {
-        line(ctx, 8, 7, 14, 19, C.void, 1, 0.6);
-        ellipse(ctx, 24, 13, 3, 2, C.void, 0.6);
+      softShadow(ctx, 16, 29, 12, 4, 0.45);
+      roundRect(ctx, 4, 4, 24, 26, 6, darken(C.rust, 0.4));
+      vGradient(ctx, 5, 4, 22, 26, 5, C.rust, darken(C.rust, 0.3));
+      // Top rim.
+      ellipse(ctx, 16, 6, 10, 4, darken(C.rust, 0.3));
+      ellipse(ctx, 16, 6, 8, 3, 0x6e2a16);
+      ellipse(ctx, 16, 6, 5, 2, C.ember, 0.55);
+      // Bands.
+      for (const y of [10, 23]) {
+        roundRect(ctx, 4, y, 24, 4, 1, C.slate);
+        rect(ctx, 5, y + 1, 22, 1, C.steel, 0.65);
       }
+      // Hazard stripe.
+      for (let i = 0; i < 4; i++) {
+        polygon(ctx, [[8 + i * 6, 20], [11 + i * 6, 14], [13 + i * 6, 20]], C.gold, 0.9);
+      }
+      rect(ctx, 6, 5, 3, 23, C.ember, 0.28);
+      rect(ctx, 7, 8, 1, 13, C.white, 0.3);
+      if (d === 1) {
+        line(ctx, 9, 7, 13, 19, C.void, 1, 0.5);
+        ellipse(ctx, 24, 14, 3, 2, darken(C.rust, 0.5), 0.7);
+      }
+      ellipse(ctx, 16, 31, 11, 2, C.void, 0.3);
     });
   }
 
   for (let d = 0; d < 3; d++) {
     makeTexture(scene, `pillar_${d}`, 64, 64, (ctx) => {
-      rect(ctx, 6, 14, 52, 44, C.void, 0.5);
-      rect(ctx, 8, 12, 48, 46, C.stone);
-      rect(ctx, 8, 12, 48, 8, C.stoneLit);
-      rect(ctx, 4, 8, 56, 8, C.slate);
-      rect(ctx, 4, 8, 56, 2, C.silver, 0.5);
-      rect(ctx, 8, 52, 48, 8, C.ink);
-      for (let y = 22; y < 50; y += 7) rect(ctx, 9, y, 46, 1, C.void, 0.25);
-      rect(ctx, 14, 16, 2, 34, C.steel, 0.35);
+      softShadow(ctx, 32, 58, 26, 6, 0.5);
+      // Base.
+      roundRect(ctx, 6, 50, 52, 10, 3, darken(C.stone, 0.35));
+      roundRect(ctx, 8, 49, 48, 4, 2, C.stoneLit, 0.7);
+      // Shaft.
+      vGradient(ctx, 10, 12, 44, 40, 4, lighten(C.stone, 0.18), darken(C.stone, 0.3));
+      rect(ctx, 12, 14, 3, 34, C.stoneLit, 0.5);
+      rect(ctx, 49, 14, 3, 34, C.void, 0.35);
+      // Cap.
+      roundRect(ctx, 4, 8, 56, 8, 3, C.slate);
+      roundRect(ctx, 6, 6, 52, 6, 3, C.stoneLit);
+      rect(ctx, 8, 6, 48, 2, C.silver, 0.55);
+      // Stone courses.
+      for (let y = 20; y < 50; y += 7) {
+        rect(ctx, 11, y, 42, 1, C.void, 0.28);
+        rect(ctx, 11, y + 1, 42, 1, C.stoneLit, 0.18);
+      }
       if (d >= 1) {
-        line(ctx, 20, 18, 26, 30, C.void, 2, 0.6);
-        line(ctx, 26, 30, 23, 42, C.void, 2, 0.6);
+        line(ctx, 22, 16, 27, 29, C.void, 1.5, 0.55);
+        line(ctx, 27, 29, 23, 41, C.void, 1.5, 0.45);
       }
       if (d >= 2) {
-        line(ctx, 40, 16, 36, 28, C.void, 2, 0.7);
-        polygon(ctx, [[38, 38], [47, 34], [50, 43], [42, 48]], 0x2a2e33);
-        noise(ctx, 30, 30, 18, 16, C.void, 0.12, rng.float.bind(rng), 0.7);
+        line(ctx, 41, 15, 37, 27, C.void, 1.5, 0.55);
+        polygon(ctx, [[38, 38], [47, 34], [50, 43], [42, 48]], darken(C.stone, 0.42));
+        noise(ctx, 32, 30, 16, 14, C.void, 0.1, rng.float.bind(rng), 0.55);
       }
     });
   }
 
   makeTexture(scene, 'dummy', 32, 32, (ctx) => {
-    rect(ctx, 14, 18, 4, 13, C.wood);
-    rect(ctx, 8, 26, 16, 3, C.woodLit);
-    ellipse(ctx, 16, 14, 11, 10, C.sand);
-    ellipse(ctx, 16, 14, 8, 7, C.bone, 0.35);
-    ellipse(ctx, 16, 14, 5, 4, C.blood, 0.8);
-    ellipse(ctx, 16, 14, 2, 2, C.bone);
-    rect(ctx, 4, 12, 24, 2, C.woodLit);
-    rect(ctx, 13, 2, 6, 6, C.sand);
-    rect(ctx, 14, 3, 4, 2, C.blood, 0.8);
-    rect(ctx, 12, 1, 8, 1, C.woodLit);
+    softShadow(ctx, 16, 30, 10, 3, 0.5);
+    // Post and crossbar.
+    roundRect(ctx, 14, 18, 4, 12, 1.5, darken(C.wood, 0.25));
+    roundRect(ctx, 6, 24, 20, 4, 2, C.wood);
+    rect(ctx, 7, 24, 18, 1, C.woodLit, 0.6);
+    // Body target.
+    ellipse(ctx, 16, 15, 11, 10, darken(C.sand, 0.28));
+    ellipse(ctx, 16, 15, 9, 8, C.sand);
+    ellipse(ctx, 16, 15, 6, 5, C.bone, 0.55);
+    ellipse(ctx, 16, 15, 3.5, 3, C.blood);
+    ellipse(ctx, 16, 15, 1.5, 1.5, C.white, 0.8);
+    ellipse(ctx, 13, 12, 2, 2, C.white, 0.25);
+    // Head.
+    ellipse(ctx, 16, 4, 4.5, 4, C.sand);
+    rect(ctx, 15, 3, 2, 2, C.blood, 0.8);
+    line(ctx, 16, 7, 16, 9, C.void, 1, 0.4);
   });
 
   for (let f = 0; f < 2; f++) {
     makeTexture(scene, `torch_${f}`, 32, 32, (ctx) => {
-      rect(ctx, 14, 16, 4, 14, C.wood);
-      rect(ctx, 13, 15, 6, 3, C.steel);
-      rect(ctx, 12, 20, 8, 2, C.slate);
-      ellipse(ctx, 16, 12 + (f ? 1 : 0), 5, 7, C.ember);
-      ellipse(ctx, 16, 11 + (f ? 1 : 0), 3, 5, C.gold);
-      ellipse(ctx, 16, 12 + (f ? 1 : 0), 1.5, 3, C.white);
-      ellipse(ctx, 16, 15, 7, 4, C.ember, 0.2);
+      // Warm halo.
+      const g = ctx.createRadialGradient(16, 11, 1, 16, 11, 12);
+      g.addColorStop(0, 'rgba(255,201,74,0.5)');
+      g.addColorStop(1, 'rgba(255,122,47,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(2, 0, 28, 24);
+      roundRect(ctx, 14, 16, 4, 14, 1.5, darken(C.wood, 0.2));
+      rect(ctx, 15, 18, 1, 10, C.woodLit, 0.5);
+      roundRect(ctx, 12, 15, 8, 3, 1, C.steel);
+      roundRect(ctx, 12, 20, 8, 2, 1, C.slate);
+      // Flame.
+      const fy = f ? 1 : 0;
+      ellipse(ctx, 16, 10 + fy, 5, 7, C.ember);
+      ellipse(ctx, 16, 9 + fy, 3.5, 5.5, C.gold);
+      ellipse(ctx, 16, 10 + fy, 1.8, 3.5, C.white, 0.9);
+      ellipse(ctx, 15, 7 + fy, 1, 2, C.white);
     });
   }
 
   makeTexture(scene, 'pickup_health', 16, 16, (ctx) => {
-    rect(ctx, 2, 2, 12, 12, C.ink, 0.9);
-    rect(ctx, 3, 3, 10, 10, C.bone);
-    rect(ctx, 6, 4, 4, 8, C.blood);
-    rect(ctx, 4, 6, 8, 4, C.blood);
-    rect(ctx, 6, 4, 4, 1, C.white, 0.8);
+    ellipse(ctx, 8, 8, 7.5, 7.5, C.blood, 0.25);
+    roundRect(ctx, 2, 2, 12, 12, 3.5, C.ink, 0.95);
+    roundRect(ctx, 3, 3, 10, 10, 3, C.bone);
+    roundRect(ctx, 6, 4, 4, 8, 1.5, C.blood);
+    roundRect(ctx, 4, 6, 8, 4, 1.5, C.blood);
+    rect(ctx, 6, 5, 2, 2, C.white, 0.65);
   });
 
   makeTexture(scene, 'pickup_ammo', 16, 16, (ctx) => {
-    rect(ctx, 2, 2, 12, 12, C.ink, 0.9);
-    rect(ctx, 3, 3, 10, 10, C.steel);
-    rect(ctx, 5, 5, 2, 6, C.gold);
-    rect(ctx, 8, 5, 2, 6, C.gold);
-    rect(ctx, 11, 5, 1, 6, C.silver);
-    rect(ctx, 3, 3, 10, 1, C.bone, 0.7);
+    ellipse(ctx, 8, 8, 7.5, 7.5, C.blue, 0.2);
+    roundRect(ctx, 2, 2, 12, 12, 3.5, C.ink, 0.95);
+    roundRect(ctx, 3, 3, 10, 10, 3, C.steel);
+    rect(ctx, 3, 3, 10, 1, C.bone, 0.55);
+    for (let i = 0; i < 3; i++) {
+      roundRect(ctx, 5 + i * 2.5, 5, 1.8, 6, 0.8, C.gold);
+      rect(ctx, 5 + i * 2.5, 5, 1, 2, C.white, 0.7);
+    }
   });
 
   makeTexture(scene, 'pickup_gold', 16, 16, (ctx) => {
-    ellipse(ctx, 8, 8, 6, 6, C.gold);
-    ellipse(ctx, 8, 8, 4, 4, 0xd99b21);
-    rect(ctx, 7, 5, 2, 6, C.white, 0.6);
-    rect(ctx, 5, 7, 6, 2, C.white, 0.6);
+    ellipse(ctx, 8, 8, 7.5, 7.5, C.gold, 0.22);
+    ellipse(ctx, 8, 8, 6, 6, darken(C.gold, 0.2));
+    ellipse(ctx, 8, 8, 4.5, 4.5, C.gold);
+    ellipse(ctx, 6.5, 6.5, 1.5, 1.5, C.white, 0.7);
+    rect(ctx, 5, 8, 6, 1.5, darken(C.gold, 0.35), 0.6);
   });
 
   makeTexture(scene, 'chest', 32, 24, (ctx) => {
-    rect(ctx, 2, 6, 28, 16, C.wood);
-    rect(ctx, 2, 6, 28, 5, C.woodLit);
-    rect(ctx, 2, 10, 28, 2, C.gold);
-    rect(ctx, 14, 9, 4, 6, C.gold);
+    softShadow(ctx, 16, 22, 14, 3, 0.45);
+    roundRect(ctx, 2, 6, 28, 16, 3, darken(C.wood, 0.45));
+    vGradient(ctx, 3, 7, 26, 14, 2.5, C.wood, darken(C.wood, 0.22));
+    // Lid.
+    roundRect(ctx, 2, 5, 28, 7, 3, darken(C.wood, 0.2));
+    vGradient(ctx, 3, 5, 26, 6, 2.5, C.woodLit, C.wood);
+    // Gold bands.
+    rect(ctx, 2, 11, 28, 2, C.gold, 0.9);
+    rect(ctx, 2, 11, 28, 1, C.sand, 0.8);
+    for (const x of [7, 23]) {
+      rect(ctx, x, 5, 2, 16, C.gold, 0.9);
+      rect(ctx, x, 5, 1, 16, C.sand, 0.6);
+    }
+    roundRect(ctx, 14, 9, 4, 6, 1.5, C.gold);
     rect(ctx, 15, 11, 2, 2, C.void);
-    rect(ctx, 3, 17, 26, 1, 0x5a351e);
+    rect(ctx, 4, 18, 24, 1, darken(C.wood, 0.45), 0.8);
+    rect(ctx, 4, 6, 24, 1, C.white, 0.18);
   });
 }

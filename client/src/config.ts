@@ -17,6 +17,7 @@ import { PauseScene } from './scenes/PauseScene';
 import { PvpHudScene } from './scenes/PvpHudScene';
 import { CoopHudScene } from './scenes/CoopHudScene';
 import { BestiaryScene } from './scenes/BestiaryScene';
+import { SettingsScene } from './scenes/SettingsScene';
 
 export function createGame(parent: string): Phaser.Game {
   const params = new URLSearchParams(window.location.search);
@@ -67,6 +68,7 @@ export function createGame(parent: string): Phaser.Game {
       PvpHudScene,
       CoopHudScene,
       BestiaryScene,
+      SettingsScene,
     ],
   });
 }

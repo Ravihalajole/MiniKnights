@@ -29,6 +29,88 @@ export function rect(ctx: Ctx, x: number, y: number, w: number, h: number, color
   ctx.globalAlpha = 1;
 }
 
+/** Filled rounded rectangle, the base shape for the modern chibi art pass. */
+export function roundRect(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+  color: number,
+  alpha = 1,
+): void {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = css(color);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + w - radius, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+  ctx.lineTo(x + w, y + h - radius);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+  ctx.lineTo(x + radius, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
+  ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+/** Vertical two-stop gradient inside a rectangle, clipped to a rounded shape. */
+export function vGradient(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+  top: number,
+  bottom: number,
+): void {
+  const radius = Math.min(r, w / 2, h / 2);
+  const g = ctx.createLinearGradient(0, y, 0, y + h);
+  g.addColorStop(0, css(top));
+  g.addColorStop(1, css(bottom));
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + w - radius, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+  ctx.lineTo(x + w, y + h - radius);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+  ctx.lineTo(x + radius, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
+  ctx.fill();
+}
+
+/** Soft elliptical ground shadow with a light falloff. */
+export function softShadow(
+  ctx: Ctx,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  alpha = 0.35,
+): void {
+  const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rx);
+  g.addColorStop(0, rgba(0x000000, alpha));
+  g.addColorStop(0.55, rgba(0x000000, alpha * 0.7));
+  g.addColorStop(1, rgba(0x000000, 0));
+  ctx.fillStyle = g;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(1, ry / rx);
+  ctx.beginPath();
+  ctx.arc(0, 0, rx, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 export function ellipse(
   ctx: Ctx,
   cx: number,

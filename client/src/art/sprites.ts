@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { CLASSES, type ClassId, type WeaponDef } from '@shared';
-import { C, css } from './palette';
-import { ellipse, makeTexture, outline, rect, shade, polygon } from './pixel';
+import { C, css, darken, lighten } from './palette';
+import { ellipse, line, makeTexture, outline, polygon, rect, roundRect, softShadow } from './pixel';
 
 export type Dir = 'down' | 'up' | 'side';
 export type AnimState = 'idle' | 'walk' | 'attack' | 'dash';
@@ -9,102 +9,159 @@ export const DIRS: Dir[] = ['down', 'up', 'side'];
 export const STATES: AnimState[] = ['idle', 'walk', 'attack', 'dash'];
 export const FRAMES: Record<AnimState, number> = { idle: 2, walk: 4, attack: 1, dash: 1 };
 
-const SKIN = C.sand;
-const PANTS = C.slate;
-const BOOT = C.void;
 
-function drawLegs(ctx: CanvasRenderingContext2D, dir: Dir, step: number, bob: number): void {
+/**
+ * Among Us-inspired chibi crewmates: one rounded bean body, big glass visor,
+ * stubby animated legs and a backpack. Class identity lives in the headgear
+ * and chest badge so every silhouette reads at phone size.
+ */
+function drawLegs(
+  ctx: CanvasRenderingContext2D,
+  dir: Dir,
+  step: number,
+  bob: number,
+  color: number,
+): void {
+  const leg = darken(color, 0.4);
+  const boot = darken(color, 0.62);
   if (dir === 'side') {
-    rect(ctx, 13, 21 + bob, 4, 6, PANTS);
-    rect(ctx, 17, 21 + bob + (step > 0 ? 1 : 0), 4, 6, PANTS);
-    rect(ctx, 12, 27 + bob, 5, 3, BOOT);
-    rect(ctx, 17, 27 + bob, 5, 3, BOOT);
+    roundRect(ctx, 11, 23 + bob + Math.max(0, step), 5, 6, 2, leg);
+    roundRect(ctx, 17, 23 + bob + Math.max(0, -step), 5, 6, 2, leg);
+    roundRect(ctx, 10, 27 + bob + Math.max(0, step), 6, 3, 1.5, boot);
+    roundRect(ctx, 17, 27 + bob + Math.max(0, -step), 6, 3, 1.5, boot);
     return;
   }
-  rect(ctx, 10, 21 + bob + Math.max(0, step), 5, 6, PANTS);
-  rect(ctx, 17, 21 + bob + Math.max(0, -step), 5, 6, PANTS);
-  rect(ctx, 9, 27 + bob + Math.max(0, step), 6, 3, BOOT);
-  rect(ctx, 17, 27 + bob + Math.max(0, -step), 6, 3, BOOT);
+  roundRect(ctx, 9, 23 + bob + Math.max(0, step), 6, 6, 2, leg);
+  roundRect(ctx, 17, 23 + bob + Math.max(0, -step), 6, 6, 2, leg);
+  roundRect(ctx, 9, 27 + bob + Math.max(0, step), 6, 3, 1.5, boot);
+  roundRect(ctx, 17, 27 + bob + Math.max(0, -step), 6, 3, 1.5, boot);
 }
 
-function drawKnight(ctx: CanvasRenderingContext2D, dir: Dir, bob: number, color: number): void {
-  rect(ctx, 9, 10 + bob, 14, 12, color);
-  rect(ctx, 11, 11 + bob, 10, 6, C.silver);
-  rect(ctx, 12, 13 + bob, 8, 2, C.bone, 0.55);
-  rect(ctx, 9, 20 + bob, 14, 2, C.ink);
-  rect(ctx, 6, 11 + bob, 4, 5, C.steel);
-  rect(ctx, 22, 11 + bob, 4, 5, C.steel);
-  rect(ctx, 10, 1 + bob, 12, 6, C.steel);
-  rect(ctx, 11, 5 + bob, 10, 2, C.void);
-  rect(ctx, 14, 6 + bob, 2, 1, C.ice);
-  rect(ctx, 18, 6 + bob, 2, 1, C.ice);
-  rect(ctx, 15, 0 + bob, 2, 3, color);
+function drawBackpack(ctx: CanvasRenderingContext2D, dir: Dir, bob: number, color: number): void {
+  const pack = darken(color, 0.28);
+  const rim = darken(color, 0.5);
+  if (dir === 'side') {
+    roundRect(ctx, 4, 10 + bob, 7, 13, 3, rim);
+    roundRect(ctx, 5, 11 + bob, 5, 11, 2.5, pack);
+    roundRect(ctx, 6, 12 + bob, 2, 8, 1, lighten(color, 0.18), 0.5);
+  } else {
+    roundRect(ctx, 4, 10 + bob, 7, 13, 3, rim);
+    roundRect(ctx, 5, 11 + bob, 5, 11, 2.5, pack);
+    roundRect(ctx, 6, 12 + bob, 2, 8, 1, lighten(color, 0.18), 0.5);
+  }
+}
+
+function drawBody(ctx: CanvasRenderingContext2D, dir: Dir, bob: number, color: number): void {
+  const belly = darken(color, 0.16);
+  const rim = lighten(color, 0.22);
+  if (dir === 'side') {
+    roundRect(ctx, 9, 6 + bob, 15, 21, 7, color);
+    roundRect(ctx, 9, 19 + bob, 15, 8, 6, belly);
+    roundRect(ctx, 10, 8 + bob, 3, 13, 2, rim, 0.45);
+    return;
+  }
+  roundRect(ctx, 8, 6 + bob, 16, 21, 7, color);
+  roundRect(ctx, 8, 19 + bob, 16, 8, 6, belly);
+  roundRect(ctx, 9, 8 + bob, 3, 13, 2, rim, 0.45);
+  roundRect(ctx, 18, 9 + bob, 4, 10, 2, darken(color, 0.24), 0.35);
+}
+
+function drawVisor(ctx: CanvasRenderingContext2D, dir: Dir, bob: number): void {
   if (dir === 'up') {
-    rect(ctx, 10, 1 + bob, 12, 7, C.steel);
-    rect(ctx, 12, 2 + bob, 8, 4, C.stone);
-  } else if (dir === 'side') {
-    rect(ctx, 12, 1 + bob, 10, 6, C.steel);
-    rect(ctx, 18, 5 + bob, 4, 2, C.void);
+    roundRect(ctx, 10, 9 + bob, 13, 9, 4.5, darken(C.ice, 0.7));
+    roundRect(ctx, 11, 10 + bob, 11, 7, 3.5, darken(C.ice, 0.5));
+    roundRect(ctx, 13, 12 + bob, 7, 2, 1, C.steel, 0.55);
+    return;
   }
+  const x = dir === 'side' ? 13 : 9;
+  const w = dir === 'side' ? 12 : 14;
+  roundRect(ctx, x, 9 + bob, w, 9, 4.5, darken(C.ice, 0.72));
+  roundRect(ctx, x + 1, 10 + bob, w - 2, 7, 3.5, C.ice);
+  roundRect(ctx, x + 1, 10 + bob, w - 2, 3, 2, C.white, 0.55);
+  roundRect(ctx, x + 2, 11 + bob, Math.max(3, w * 0.32), 1.5, 0.75, C.white, 0.9);
+  rect(ctx, x + w - 3, 13 + bob, 2, 2, C.blue, 0.5);
 }
 
-function drawWizard(ctx: CanvasRenderingContext2D, dir: Dir, bob: number, color: number): void {
-  polygon(ctx, [[9, 22 + bob], [23, 22 + bob], [21, 28 + bob], [11, 28 + bob]], color);
-  rect(ctx, 10, 10 + bob, 12, 12, color);
-  rect(ctx, 12, 12 + bob, 8, 7, C.ink, 0.35);
-  rect(ctx, 12, 18 + bob, 8, 1, C.gold, 0.7);
-  rect(ctx, 7, 10 + bob, 4, 4, color);
-  rect(ctx, 21, 10 + bob, 4, 4, color);
-  rect(ctx, 11, 3 + bob, 10, 8, SKIN);
-  rect(ctx, 12, 8 + bob, 8, 4, C.bone);
-  rect(ctx, 13, 10 + bob, 6, 2, C.bone);
-  rect(ctx, 6, 1 + bob, 20, 3, color);
-  rect(ctx, 11, 0 + bob, 10, 2, color);
-  rect(ctx, 14, 0 + bob, 4, 1, C.ice);
+function drawKnight(
+  ctx: CanvasRenderingContext2D,
+  dir: Dir,
+  bob: number,
+  color: number,
+): void {
+  // Plumed helm with cheek guards and a gold crest.
+  roundRect(ctx, 7, 5 + bob, 18, 5, 2.5, C.steel);
+  roundRect(ctx, 8, 5 + bob, 16, 2, 1, C.silver);
+  roundRect(ctx, 6, 8 + bob, 3, 5, 1.5, C.stone);
+  roundRect(ctx, 23, 8 + bob, 3, 5, 1.5, C.stone);
+  polygon(ctx, [[16, 0 + bob], [20, 6 + bob], [12, 6 + bob]], C.gold);
+  rect(ctx, 15, 2 + bob, 2, 4, C.white, 0.7);
   if (dir !== 'up') {
-    rect(ctx, 14, 6 + bob, 2, 2, C.ice);
-    rect(ctx, 18, 6 + bob, 2, 2, C.ice);
+    ellipse(ctx, 26.5, 16 + bob, 3, 4.5, C.silver);
+    ellipse(ctx, 26.5, 15 + bob, 2, 2.5, C.bone, 0.7);
   }
+  // Chest crest
+  polygon(ctx, [[16, 19 + bob], [19, 21 + bob], [16, 24 + bob], [13, 21 + bob]], C.gold, 0.9);
+  rect(ctx, 15, 20 + bob, 2, 2, C.white, 0.8);
 }
 
-function drawRogue(ctx: CanvasRenderingContext2D, dir: Dir, bob: number, color: number): void {
-  rect(ctx, 10, 10 + bob, 12, 12, C.moss);
-  rect(ctx, 11, 12 + bob, 10, 5, color, 0.55);
-  rect(ctx, 9, 20 + bob, 14, 2, C.ink);
-  rect(ctx, 8, 11 + bob, 3, 6, color);
-  rect(ctx, 21, 11 + bob, 3, 6, color);
-  rect(ctx, 10, 1 + bob, 12, 9, color);
-  rect(ctx, 9, 4 + bob, 14, 3, color);
-  rect(ctx, 12, 8 + bob, 9, 3, C.slate);
+function drawWizard(
+  ctx: CanvasRenderingContext2D,
+  dir: Dir,
+  bob: number,
+  color: number,
+): void {
+  // Wide brim + tall crooked hat.
+  roundRect(ctx, 6, 6 + bob, 20, 3, 1.5, darken(color, 0.28));
+  polygon(ctx, [[11, 7 + bob], [21, 7 + bob], [18, 0 + bob], [15, 3 + bob]], color);
+  polygon(ctx, [[18, 0 + bob], [21, 7 + bob], [17, 7 + bob]], darken(color, 0.24));
+  rect(ctx, 12, 5 + bob, 9, 2, C.gold);
+  rect(ctx, 16, 2 + bob, 2, 2, C.white, 0.85);
+  // Star badge
+  polygon(ctx, [[16, 18 + bob], [18, 21 + bob], [16, 24 + bob], [14, 21 + bob]], C.ice, 0.9);
+  ellipse(ctx, 16, 21 + bob, 1.5, 1.5, C.white);
+}
+
+function drawRogue(
+  ctx: CanvasRenderingContext2D,
+  dir: Dir,
+  bob: number,
+  color: number,
+): void {
+  // Hood with pointed ears, shadowed face, and a leaf clasp.
+  roundRect(ctx, 7, 4 + bob, 18, 10, 6, darken(C.moss, 0.2));
+  polygon(ctx, [[7, 6 + bob], [8, 0 + bob], [12, 5 + bob]], color);
+  polygon(ctx, [[25, 6 + bob], [24, 0 + bob], [20, 5 + bob]], color);
+  roundRect(ctx, 8, 5 + bob, 16, 3, 1.5, lighten(color, 0.12), 0.4);
   if (dir !== 'up') {
-    rect(ctx, 14, 6 + bob, 2, 1, C.toxic);
-    rect(ctx, 18, 6 + bob, 2, 1, C.toxic);
+    roundRect(ctx, 11, 18 + bob, 11, 3, 1.5, darken(color, 0.55), 0.85);
+    ellipse(ctx, 16, 22 + bob, 2, 2, C.leaf);
+    line(ctx, 13, 23 + bob, 20, 20 + bob, C.leaf, 1, 0.7);
+  } else {
+    rect(ctx, 15, 20 + bob, 2, 4, C.leaf, 0.8);
   }
-  rect(ctx, 10, 11 + bob, 12, 2, C.leaf);
-  if (dir === 'side') rect(ctx, 21, 7 + bob, 2, 2, C.toxic);
 }
 
-function drawEngineer(ctx: CanvasRenderingContext2D, dir: Dir, bob: number, color: number): void {
-  rect(ctx, 9, 10 + bob, 14, 12, color);
-  rect(ctx, 11, 12 + bob, 10, 6, C.steel);
-  rect(ctx, 9, 20 + bob, 14, 2, C.ink);
-  rect(ctx, 6, 12 + bob, 4, 8, C.stone);
-  rect(ctx, 22, 12 + bob, 4, 4, C.steel);
-  rect(ctx, 10, 2 + bob, 12, 8, SKIN);
-  rect(ctx, 9, 0 + bob, 14, 4, color);
-  rect(ctx, 9, 3 + bob, 14, 2, C.ink);
-  rect(ctx, 11, 5 + bob, 4, 3, C.ink);
-  rect(ctx, 18, 5 + bob, 4, 3, C.ink);
-  rect(ctx, 12, 6 + bob, 2, 1, C.ice);
-  rect(ctx, 19, 6 + bob, 2, 1, C.ice);
+function drawEngineer(
+  ctx: CanvasRenderingContext2D,
+  dir: Dir,
+  bob: number,
+  color: number,
+): void {
+  // Hard hat with a bright brim and a wrench chest badge.
+  roundRect(ctx, 8, 2 + bob, 16, 7, 4, C.gold);
+  roundRect(ctx, 10, 3 + bob, 5, 3, 1.5, C.white, 0.45);
+  roundRect(ctx, 6, 7 + bob, 20, 2, 1, C.orange);
+  rect(ctx, 15, 0 + bob, 2, 4, C.orange);
   if (dir === 'up') {
-    rect(ctx, 11, 3 + bob, 10, 7, C.slate);
-    rect(ctx, 14, 4 + bob, 4, 4, C.stone);
+    roundRect(ctx, 11, 11 + bob, 10, 8, 3, C.slate);
+    rect(ctx, 15, 13 + bob, 2, 4, C.steel);
   }
-  rect(ctx, 15, 9 + bob, 2, 2, C.rust);
+  ellipse(ctx, 16, 21 + bob, 3, 3, C.steel);
+  rect(ctx, 15, 19 + bob, 2, 5, C.silver);
+  rect(ctx, 16, 21 + bob, 3, 2, C.silver);
 }
 
-function drawBody(
+function drawBodyFrame(
   ctx: CanvasRenderingContext2D,
   classId: ClassId,
   dir: Dir,
@@ -118,11 +175,15 @@ function drawBody(
   ctx.save();
   ctx.translate(dir === 'side' ? lean : 0, dir === 'up' ? -lean : lean);
   if (state === 'dash') ctx.translate(0, 1);
-  drawLegs(ctx, dir, step, bob);
+  drawBackpack(ctx, dir, bob, color);
+  drawLegs(ctx, dir, step, bob, color);
+  drawBody(ctx, dir, bob, color);
+  // Headgear first, then the visor, so hoods and helmets frame the glass.
   if (classId === 'knight') drawKnight(ctx, dir, bob, color);
   else if (classId === 'wizard') drawWizard(ctx, dir, bob, color);
   else if (classId === 'rogue') drawRogue(ctx, dir, bob, color);
   else drawEngineer(ctx, dir, bob, color);
+  drawVisor(ctx, dir, bob);
   ctx.restore();
 }
 
@@ -137,7 +198,7 @@ export function generatePlayerTextures(scene: Phaser.Scene): void {
         const count = FRAMES[state];
         for (let frame = 0; frame < count; frame++) {
           makeTexture(scene, playerKey(classId, dir, state, frame), 32, 32, (ctx) => {
-            drawBody(ctx, classId, dir, state, frame);
+            drawBodyFrame(ctx, classId, dir, state, frame);
             outline(ctx, 32, 32, C.void);
           });
         }
@@ -146,7 +207,7 @@ export function generatePlayerTextures(scene: Phaser.Scene): void {
   }
 
   makeTexture(scene, 'shadow', 32, 12, (ctx) => {
-    ellipse(ctx, 16, 6, 12, 4, C.void, 0.35);
+    softShadow(ctx, 16, 6, 13, 5, 0.5);
   });
 }
 

@@ -37,6 +37,25 @@ export function rgba(color: number, alpha: number): string {
   return `rgba(${r},${g},${b},${alpha})`;
 }
 
+/** Blend two packed colors; t=0 returns a, t=1 returns b. */
+export function mix(a: number, b: number, t: number): number {
+  const k = Math.max(0, Math.min(1, t));
+  const r = Math.round(((a >> 16) & 0xff) * (1 - k) + ((b >> 16) & 0xff) * k);
+  const g = Math.round(((a >> 8) & 0xff) * (1 - k) + ((b >> 8) & 0xff) * k);
+  const bl = Math.round((a & 0xff) * (1 - k) + (b & 0xff) * k);
+  return (r << 16) | (g << 8) | bl;
+}
+
+/** Pull a color toward the void/outline tone. */
+export function darken(color: number, amount: number): number {
+  return mix(color, C.void, amount);
+}
+
+/** Push a color toward white for rim lights and gloss. */
+export function lighten(color: number, amount: number): number {
+  return mix(color, C.white, amount);
+}
+
 export const RARITY_COLOR: Record<string, number> = {
   common: C.silver,
   rare: C.blue,

@@ -5,6 +5,7 @@ import { playerKey } from '../art/sprites';
 import { TouchControls } from '../input/TouchControls';
 import { session } from '../net/Session';
 import { label, panel, textStyle } from '../ui/theme';
+import { touchHint } from '../ui/hints';
 import type { NetGameScene } from './NetGameScene';
 import { centerUiCamera, uiWidth } from '../view';
 
@@ -135,7 +136,7 @@ export class NetHudScene extends Phaser.Scene {
       .setVisible(false);
 
     const hint = coarse
-      ? 'LEFT: MOVE · RIGHT DRAG: LOOK / AIM · TAP FIRE: AUTO-AIM · DRAG FIRE: AIM + SHOOT'
+      ? touchHint('DASH / RELOAD')
       : 'WASD MOVE · MOUSE AIM · LMB FIRE · SPACE DASH · R RELOAD · ESC LEAVE';
     label(this, VIEW_W / 2, VIEW_H - 12, hint, { size: 9, color: C.silver, align: 'center' })
       .setOrigin(0.5, 1)
@@ -153,7 +154,6 @@ export class NetHudScene extends Phaser.Scene {
     this.touch.setEnabled('use', true);
     this.touch.setIcon('use', 'icon_reload', 'Reload');
     this.touch.setVisible('swap', false);
-    this.touch.setVisible('skill', false);
 
     const kb = this.input.keyboard;
     if (kb) {

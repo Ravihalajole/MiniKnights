@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Version | 1.0 (Phase 1 baseline) |
+| Version | 1.1 (0.6.7 chibi pass) |
 | Date | 2026-11-29 |
-| Style | Modern 32×32 pixel art, chunky silhouettes, toy-like, high contrast |
+| Style | Modern 32×32 chibi pixel art, rounded silhouettes, glossy visors, toy-like |
 | Asset source | 100% procedural at runtime (Canvas pixel matrices + Web Audio synthesis) |
 | Binary assets | **None.** No PNG/JPG/MP3/WAV/font files at runtime |
 

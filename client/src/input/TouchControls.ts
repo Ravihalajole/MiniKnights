@@ -2,7 +2,9 @@ import Phaser from 'phaser';
 import { VIEW_H, VIEW_W } from '@shared';
 import { C } from '../art/palette';
 import type { TouchIconKey } from '../art/icons';
+import { loadSettings } from '../settings';
 import { uiRight } from '../view';
+import { buildControlLayout, stickRadius } from './controlLayout';
 import {
   aimDrag,
   aimPadDrag,
@@ -51,12 +53,33 @@ interface Button {
   visible: boolean;
 }
 
+const BASE_ICON: Record<string, TouchIconKey> = {
+  fire: 'icon_fire',
+  dash: 'icon_dash',
+  swap: 'icon_swap',
+  use: 'icon_grab',
+};
+
+const BASE_COLOR: Record<string, number> = {
+  fire: C.ember,
+  dash: C.ice,
+  swap: C.gold,
+  use: C.silver,
+};
+
+const BASE_LABEL: Record<string, string> = {
+  fire: 'Fire',
+  dash: 'Dash',
+  swap: 'Swap weapon',
+  use: 'Action',
+};
+
 /** Floating thumbstick + icon action buttons, drawn in the HUD scene. */
 export class TouchControls {
   private scene: Phaser.Scene;
   private g: Phaser.GameObjects.Graphics;
   private icons: Phaser.GameObjects.Image[] = [];
-  private buttons: Button[];
+  private buttons: Button[] = [];
   private moveId = -1;
   private fireId = -1;
   private aimPadId = -1;
@@ -69,6 +92,10 @@ export class TouchControls {
   private dashRatio = 0;
   private visible: boolean;
   private world = new Phaser.Math.Vector2();
+  private scale = 1;
+  private opacity = 0.9;
+  private leftHanded = false;
+  private aimPadOn = true;
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
@@ -78,33 +105,74 @@ export class TouchControls {
       'ontouchstart' in window ||
       (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches);
     this.g = scene.add.graphics().setDepth(1000);
-    // Anchor to the real screen edge so thumbs reach them on tall phones.
-    const right = uiRight();
-    this.buttons = [
-      { key: 'fire', x: right - 84, y: VIEW_H - 88, r: 46, icon: 'icon_fire', label: 'Fire', color: C.ember, enabled: true, visible: true },
-      { key: 'dash', x: right - 190, y: VIEW_H - 82, r: 36, icon: 'icon_dash', label: 'Dash', color: C.ice, enabled: true, visible: true },
-      { key: 'swap', x: right - 88, y: VIEW_H - 196, r: 30, icon: 'icon_swap', label: 'Swap weapon', color: C.gold, enabled: true, visible: true },
-      { key: 'use', x: right - 186, y: VIEW_H - 178, r: 30, icon: 'icon_grab', label: 'Grab', color: C.silver, enabled: true, visible: true },
-      { key: 'skill', x: right - 276, y: VIEW_H - 248, r: 26, icon: 'icon_skill', label: 'Skill', color: C.arcane, enabled: false, visible: true },
-    ];
+    this.readSettings();
+    this.g.setAlpha(this.opacity);
+    registerTouchControls(this);
     if (!this.visible) {
       this.g.setVisible(false);
       return;
     }
     scene.input.addPointer(4);
-    for (const b of this.buttons) {
-      const icon = scene.add
-        .image(b.x, b.y, b.icon)
-        .setDepth(1001)
-        .setTint(b.enabled ? C.bone : C.steel)
-        .setAlpha(b.enabled ? 0.9 : 0.4);
-      this.sizeIcon(icon, b);
-      this.icons.push(icon);
-    }
+    this.buildButtons();
     scene.input.on('pointerdown', this.onDown, this);
     scene.input.on('pointermove', this.onMove, this);
     scene.input.on('pointerup', this.onUp, this);
     scene.input.on('pointerupoutside', this.onUp, this);
+    this.draw();
+  }
+
+  private readSettings(): void {
+    const s = loadSettings();
+    this.scale = s.controlScale;
+    this.opacity = s.controlOpacity;
+    this.leftHanded = s.leftHanded;
+    this.aimPadOn = s.aimPad;
+    this.radius = stickRadius(this.scale);
+  }
+
+  /** Create buttons from the saved size/handedness layout. */
+  private buildButtons(): void {
+    const layout = buildControlLayout(uiRight(), this.scale, this.leftHanded);
+    this.buttons = layout.map((slot) => ({
+      key: slot.key,
+      x: slot.x,
+      y: slot.y,
+      r: slot.r,
+      icon: BASE_ICON[slot.key] ?? 'icon_fire',
+      label: BASE_LABEL[slot.key] ?? '',
+      color: BASE_COLOR[slot.key] ?? C.silver,
+      enabled: true,
+      visible: true,
+    }));
+    for (const b of this.buttons) {
+      const icon = this.scene.add
+        .image(b.x, b.y, b.icon)
+        .setDepth(1001)
+        .setTint(C.bone)
+        .setAlpha(0.9 * this.opacity);
+      this.sizeIcon(icon, b);
+      this.icons.push(icon);
+    }
+  }
+
+  /** Re-read the saved controls after the settings screen changes them. */
+  applySettings(): void {
+    this.readSettings();
+    this.g.setAlpha(this.opacity);
+    const layout = buildControlLayout(uiRight(), this.scale, this.leftHanded);
+    for (const b of this.buttons) {
+      const slot = layout.find((x) => x.key === b.key);
+      if (!slot) continue;
+      b.x = slot.x;
+      b.y = slot.y;
+      b.r = slot.r;
+      const icon = this.icons[this.buttons.indexOf(b)];
+      if (icon) {
+        icon.setPosition(b.x, b.y);
+        this.sizeIcon(icon, b);
+        icon.setAlpha(b.enabled && b.visible ? 0.9 * this.opacity : 0.4 * this.opacity);
+      }
+    }
     this.draw();
   }
 
@@ -152,13 +220,17 @@ export class TouchControls {
     }
     if (p.x < 300 && p.y < 130) return;
     if (p.x > VIEW_W - 170 && p.x < VIEW_W - 10 && p.y < 150) return;
-    if (p.x < VIEW_W * 0.45 && this.moveId === -1) {
+    const left = p.x < VIEW_W * 0.45;
+    const right = p.x >= VIEW_W * 0.5;
+    const moveZone = this.leftHanded ? right : left;
+    const aimZone = this.leftHanded ? left : right;
+    if (moveZone && this.moveId === -1) {
       this.moveId = pointer.id;
       this.origin.set(p.x, p.y);
       this.knob.set(0, 0);
       this.draw();
-    } else if (p.x >= VIEW_W * 0.5 && this.aimPadId === -1) {
-      // Empty right side: aim / look pad. It never fires.
+    } else if (this.aimPadOn && aimZone && this.aimPadId === -1) {
+      // Empty side: aim / look pad. It never fires.
       this.aimPadId = pointer.id;
       this.aimPadStart.set(p.x, p.y);
       aimPadPress(touchState);
@@ -226,7 +298,7 @@ export class TouchControls {
       aimPadRelease(touchState);
       this.draw();
     }
-    // Only the finger holding GRAB releases the hold: lifting the thumbstick
+    // Only the finger holding ACTION releases the hold: lifting the thumbstick
     // or fire finger must not cancel a revive/chest channel.
     if (pointer.id === this.useId) {
       this.useId = -1;
@@ -240,22 +312,31 @@ export class TouchControls {
     if (!this.visible) return;
 
     if (this.moveId !== -1) {
-      g.fillStyle(C.ink, 0.45);
+      g.fillStyle(C.ink, 0.4);
       g.fillCircle(this.origin.x, this.origin.y, this.radius);
-      g.lineStyle(2, C.silver, 0.35);
+      g.lineStyle(2, C.silver, 0.3);
       g.strokeCircle(this.origin.x, this.origin.y, this.radius);
-      g.fillStyle(C.steel, 0.8);
-      g.fillCircle(this.origin.x + this.knob.x, this.origin.y + this.knob.y, 24);
+      g.lineStyle(1, C.white, 0.12);
+      g.strokeCircle(this.origin.x, this.origin.y, this.radius - 6);
+      g.fillStyle(C.steel, 0.85);
+      g.fillCircle(this.origin.x + this.knob.x, this.origin.y + this.knob.y, 22 * this.scale);
+      g.fillStyle(C.white, 0.18);
+      g.fillCircle(
+        this.origin.x + this.knob.x - 4 * this.scale,
+        this.origin.y + this.knob.y - 5 * this.scale,
+        4 * this.scale,
+      );
       g.lineStyle(1, C.bone, 0.5);
-      g.strokeCircle(this.origin.x + this.knob.x, this.origin.y + this.knob.y, 24);
+      g.strokeCircle(this.origin.x + this.knob.x, this.origin.y + this.knob.y, 22 * this.scale);
     }
 
     if (this.aimPadId !== -1) {
       const s = this.aimPadStart;
-      g.fillStyle(C.ink, 0.25);
-      g.fillCircle(s.x, s.y, 48);
-      g.lineStyle(2, C.silver, 0.28);
-      g.strokeCircle(s.x, s.y, 48);
+      const ring = 48 * this.scale;
+      g.fillStyle(C.ink, 0.22);
+      g.fillCircle(s.x, s.y, ring);
+      g.lineStyle(2, C.silver, 0.26);
+      g.strokeCircle(s.x, s.y, ring);
       if (touchState.aimPadActive) {
         const len = 24 + touchState.aimLook * 52;
         const tx = s.x + Math.cos(touchState.aimAngle) * len;
@@ -274,9 +355,13 @@ export class TouchControls {
         (b.key === 'dash' && touchState.dashPressed) ||
         (b.key === 'swap' && touchState.swapPressed) ||
         (b.key === 'use' && this.useId !== -1);
-      g.fillStyle(b.color, b.enabled ? (pressed ? 0.55 : 0.22) : 0.06);
+      g.fillStyle(C.void, 0.3);
+      g.fillCircle(b.x + 1.5, b.y + 2.5, b.r);
+      g.fillStyle(b.color, b.enabled ? (pressed ? 0.6 : 0.26) : 0.06);
       g.fillCircle(b.x, b.y, b.r);
-      g.lineStyle(2, b.color, b.enabled ? 0.8 : 0.22);
+      g.fillStyle(C.white, b.enabled ? (pressed ? 0.14 : 0.06) : 0);
+      g.fillCircle(b.x, b.y - b.r * 0.28, b.r * 0.66);
+      g.lineStyle(2, b.color, b.enabled ? 0.85 : 0.22);
       g.strokeCircle(b.x, b.y, b.r);
 
       const idx = this.buttons.indexOf(b);
@@ -284,7 +369,7 @@ export class TouchControls {
       if (icon) {
         icon
           .setTint(b.enabled ? C.bone : C.steel)
-          .setAlpha(b.enabled ? (pressed ? 1 : 0.9) : 0.4);
+          .setAlpha((b.enabled ? (pressed ? 1 : 0.9) : 0.4) * this.opacity);
       }
 
       if (b.key === 'fire' && this.fireId !== -1 && touchState.aimDragging) {
@@ -354,6 +439,7 @@ export class TouchControls {
     this.scene.input.off('pointerupoutside', this.onUp, this);
     this.g.destroy();
     for (const icon of this.icons) icon.destroy();
+    unregisterTouchControls(this);
     resetTouchAim(touchState);
   }
 }
@@ -361,4 +447,19 @@ export class TouchControls {
 /** Advance the latched aim / hold-to-fire timers once per input frame. */
 export function tickTouchAim(now: number): void {
   aimTick(touchState, now);
+}
+
+const activeControls = new Set<TouchControls>();
+
+/** Re-apply size, opacity, handedness and aim-pad settings to live HUDs. */
+export function applyTouchSettings(): void {
+  for (const controls of activeControls) controls.applySettings();
+}
+
+export function registerTouchControls(controls: TouchControls): void {
+  activeControls.add(controls);
+}
+
+export function unregisterTouchControls(controls: TouchControls): void {
+  activeControls.delete(controls);
 }

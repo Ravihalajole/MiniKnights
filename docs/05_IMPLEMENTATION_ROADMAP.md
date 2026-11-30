@@ -980,6 +980,44 @@ pad:
       reveals that direction without firing; release, then tap FIRE and confirm
       auto-aim starts from the last facing.
 
+## P6-07 Modern art pass + adjustable touch HUD (0.6.7)
+
+Two phone-play requests: the procedural art felt flat, and the touch buttons were
+both busy and fixed in place.
+
+**Art.** Characters are now chibi crewmates in the Among Us mould: one rounded
+bean body with a gradient belly, a large glass visor with a gloss streak, a
+backpack, stubby animated legs and a soft ground shadow. Class identity moved to
+headgear and a chest badge (plumed helm, crooked wizard hat, hooded rogue, hard
+hat + wrench). The foundry was rebuilt with beveled floor plates, riveted
+corners, vents and pipes; props gained rounded silhouettes, metal braces and
+highlights; enemies got glossy gradients, clear silhouettes and the same 1 px
+outline pass. Panel/button UI is now a rounded sans stack with layered shadows,
+pill buttons and a single warm accent.
+
+**Controls.** The disabled skill button is gone, leaving FIRE, DASH, a contextual
+ACTION (grab/reload/interact) and SWAP. A new `Settings` overlay, reachable from
+the menu (`CONTROLS [C]`) or pause screen, exposes:
+
+- button size: small / medium / large;
+- opacity: faint / soft / solid;
+- thumb side: right- or left-handed (joystick and cluster mirror together);
+- look pad: on/off, for players who prefer the simpler drag-FIRE aim.
+
+Changes save immediately and are pushed to live HUDs through `applyTouchSettings()`.
+The on-screen hint follows the selected handedness and look-pad mode.
+
+**DoD**
+
+- [x] `client/test/art.test.ts` forges all audited textures and fails on any
+      exception or missing key (172 textures).
+- [x] `client/test/controlLayout.test.ts`: default anchors, wide-screen edge
+      padding, left-handed mirroring, scale spacing and clamping.
+- [x] `client/test/settings.test.ts`: scale/opacity clamps and flag coercion.
+- [x] `npm run verify` (174 tests / 25 files), typecheck clean.
+- [ ] On-device: confirm the new sprites/tiles read clearly at phone scale and
+      the controls screen resizes, fades, mirrors and disables the look pad.
+
 ## Phase 6 Gate
 
 ```bash

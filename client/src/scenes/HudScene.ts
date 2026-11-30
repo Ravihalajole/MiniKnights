@@ -11,6 +11,7 @@ import { playerKey } from '../art/sprites';
 import { Minimap } from '../game/Minimap';
 import { TouchControls } from '../input/TouchControls';
 import { label, panel, textStyle } from '../ui/theme';
+import { touchHint } from '../ui/hints';
 import type { SandboxScene } from './SandboxScene';
 import { centerUiCamera, uiWidth } from '../view';
 
@@ -80,7 +81,7 @@ export class HudScene extends Phaser.Scene {
     this.fpsText = label(this, 18, 112, '', { size: 10, color: C.leaf }).setVisible(false);
 
     const hint = coarse
-      ? 'LEFT: MOVE · RIGHT DRAG: LOOK / AIM · TAP FIRE: AUTO-AIM · DRAG FIRE: AIM + SHOOT'
+      ? touchHint('DASH / SWAP / GRAB')
       : 'WASD MOVE · MOUSE AIM · LMB FIRE · SPACE DASH · Q SWAP · R RELOAD · T CYCLE · F GRAB · ESC MENU';
     const hintText = label(this, VIEW_W / 2, VIEW_H - 14, hint, {
       size: 9,

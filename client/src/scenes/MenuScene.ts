@@ -48,6 +48,7 @@ export class MenuScene extends Phaser.Scene {
     button(this, 24, VIEW_H - 42, 150, 28, 'ART GALLERY  [G]', () => this.open('Art'), C.blue);
     button(this, 186, VIEW_H - 42, 150, 28, 'AUDIO LAB  [L]', () => this.open('Audio'), C.arcane);
     button(this, 348, VIEW_H - 42, 150, 28, 'BESTIARY  [B]', () => this.open('Bestiary'), C.leaf);
+    button(this, 510, VIEW_H - 42, 150, 28, 'CONTROLS  [C]', () => this.openControls(), C.ice);
 
     this.muteText = label(this, VIEW_W - 24, 22, '', {
       size: 11,
@@ -78,6 +79,7 @@ export class MenuScene extends Phaser.Scene {
       kb.on('keydown-G', () => this.open('Art'));
       kb.on('keydown-L', () => this.open('Audio'));
       kb.on('keydown-B', () => this.open('Bestiary'));
+      kb.on('keydown-C', () => this.openControls());
       kb.on('keydown-H', () => this.openNet('Host'));
       kb.on('keydown-J', () => this.openNet('Join'));
       for (let i = 0; i < 4; i++) {
@@ -178,7 +180,7 @@ export class MenuScene extends Phaser.Scene {
     g.fillRect(uiLeft(), VIEW_H - 52, uiWidth(), 52);
     g.lineStyle(1, C.steel, 0.35);
     g.lineBetween(uiLeft(), VIEW_H - 52, uiRight(), VIEW_H - 52);
-    label(this, 514, VIEW_H - 30, 'H host  ·  J join  ·  1–4 class  ·  M mute  ·  G gallery  ·  L audio  ·  B bestiary', {
+    label(this, 672, VIEW_H - 30, 'H host  ·  J join  ·  C controls', {
       size: 9,
       color: C.steel,
     });
@@ -241,17 +243,19 @@ export class MenuScene extends Phaser.Scene {
       if (!def) return;
       const on = i === this.selected;
       g.clear();
-      g.fillStyle(C.void, 0.5);
-      g.fillRect(x + 3, CARD_Y + 4, CARD_W, CARD_H);
-      g.fillStyle(on ? 0x1d2532 : C.ink, on ? 0.98 : 0.85);
-      g.fillRect(x, CARD_Y, CARD_W, CARD_H);
-      g.fillStyle(def.color, on ? 0.1 : 0.03);
-      g.fillRect(x + 4, CARD_Y + 4, CARD_W - 8, CARD_H - 8);
-      g.lineStyle(on ? 2 : 1, on ? C.gold : C.steel, on ? 1 : 0.5);
-      g.strokeRect(x + 1, CARD_Y + 1, CARD_W - 2, CARD_H - 2);
+      g.fillStyle(C.void, 0.45);
+      g.fillRoundedRect(x + 3, CARD_Y + 5, CARD_W, CARD_H, 14);
+      g.fillStyle(on ? 0x1d2532 : C.ink, on ? 0.98 : 0.88);
+      g.fillRoundedRect(x, CARD_Y, CARD_W, CARD_H, 14);
+      g.fillStyle(def.color, on ? 0.12 : 0.04);
+      g.fillRoundedRect(x + 5, CARD_Y + 5, CARD_W - 10, CARD_H - 10, 11);
+      g.fillStyle(C.white, 0.05);
+      g.fillRoundedRect(x + 7, CARD_Y + 7, CARD_W - 14, 34, 10);
+      g.lineStyle(on ? 2 : 1, on ? C.gold : C.steel, on ? 1 : 0.45);
+      g.strokeRoundedRect(x + 1, CARD_Y + 1, CARD_W - 2, CARD_H - 2, 14);
       if (on) {
         g.fillStyle(C.gold, 1);
-        g.fillRect(x + CARD_W / 2 - 22, CARD_Y - 6, 44, 4);
+        g.fillRoundedRect(x + CARD_W / 2 - 24, CARD_Y - 5, 48, 5, 2.5);
       }
       for (const t of this.cardTexts[i] ?? []) t.setAlpha(on ? 1 : 0.68);
     });
@@ -293,6 +297,12 @@ export class MenuScene extends Phaser.Scene {
   private open(key: 'Art' | 'Audio' | 'Bestiary'): void {
     Sfx.play('ui_click');
     this.scene.start(key);
+  }
+
+  private openControls(): void {
+    if (this.scene.isActive('Settings')) return;
+    Sfx.play('ui_click');
+    this.scene.launch('Settings', { from: 'Menu' });
   }
 
   private openNet(key: 'Host' | 'Join'): void {
