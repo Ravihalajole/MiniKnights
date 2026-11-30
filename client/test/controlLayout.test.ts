@@ -8,8 +8,13 @@ import {
   stickRadius,
 } from '../src/input/controlLayout';
 
-function byKey(rightEdge: number, scale = 1, leftHanded = false) {
-  const list = buildControlLayout(rightEdge, scale, leftHanded);
+function byKey(
+  rightEdge: number,
+  scale = 1,
+  leftHanded = false,
+  offsets: Parameters<typeof buildControlLayout>[3] = {},
+) {
+  const list = buildControlLayout(rightEdge, scale, leftHanded, offsets);
   return Object.fromEntries(list.map((b) => [b.key, b]));
 }
 
@@ -53,6 +58,31 @@ describe('touch control layout', () => {
     expect(large.fire?.r).toBeCloseTo(46 * 1.18, 4);
     expect((normal.fire?.x ?? 0) - (normal.dash?.x ?? 0)).toBeCloseTo(106, 4);
     expect((large.fire?.x ?? 0) - (large.dash?.x ?? 0)).toBeCloseTo(106 * 1.18, 4);
+  });
+
+  it('nudges individual buttons from their default slot', () => {
+    const b = byKey(VIEW_W, 1, false, { fire: { x: -40, y: -20 } });
+    expect(b.fire?.x).toBe(VIEW_W - 84 - 40);
+    expect(b.fire?.y).toBe(VIEW_H - 88 - 20);
+  });
+
+  it('mirrors the custom offset with the cluster', () => {
+    const b = byKey(VIEW_W, 1, true, { fire: { x: -40, y: 0 } });
+    expect(b.fire?.x).toBe(84 + 40);
+  });
+
+  it('clamps dragged buttons fully on screen', () => {
+    const right = byKey(VIEW_W, 1, false, { fire: { x: 400, y: 400 } });
+    expect(right.fire?.x).toBe(VIEW_W - 46 - 4);
+    expect(right.fire?.y).toBe(VIEW_H - 46 - 4);
+    const left = byKey(VIEW_W, 1, true, { fire: { x: 400, y: 400 } });
+    expect(left.fire?.x).toBe(46 + 4);
+  });
+
+  it('ignores broken saved offsets', () => {
+    const b = byKey(VIEW_W, 1, false, { fire: { x: Number.NaN, y: Number.POSITIVE_INFINITY } });
+    expect(b.fire?.x).toBe(VIEW_W - 84);
+    expect(b.fire?.y).toBe(VIEW_H - 88);
   });
 
   it('clamps the scale to the supported range', () => {

@@ -1,3 +1,5 @@
+import type { ControlKey, ControlOffsets } from './input/controlLayout';
+
 export interface Settings {
   muted: boolean;
   volume: number;
@@ -14,9 +16,14 @@ export interface Settings {
   leftHanded: boolean;
   /** Empty-side drag aims and pushes the camera without firing. */
   aimPad: boolean;
+  /** Short vibration pulses on fire, dash and damage. */
+  haptics: boolean;
+  /** Per-button nudge from its default slot, in design pixels. */
+  controlOffsets: ControlOffsets;
 }
 
 const KEY = 'mk.settings.v1';
+const CONTROL_KEYS: ControlKey[] = ['fire', 'dash', 'swap', 'use'];
 
 const DEFAULTS: Settings = {
   muted: false,
@@ -30,6 +37,8 @@ const DEFAULTS: Settings = {
   controlOpacity: 0.9,
   leftHanded: false,
   aimPad: true,
+  haptics: true,
+  controlOffsets: {},
 };
 
 let cache: Settings | null = null;
@@ -47,7 +56,25 @@ export function sanitizeSettings(input: Partial<Settings>): Settings {
   merged.volume = clamp(merged.volume, 0, 1);
   merged.leftHanded = Boolean(merged.leftHanded);
   merged.aimPad = Boolean(merged.aimPad);
+  merged.haptics = Boolean(merged.haptics);
+  merged.controlOffsets = sanitizeOffsets(merged.controlOffsets);
   return merged;
+}
+
+function sanitizeOffsets(input: unknown): ControlOffsets {
+  const out: ControlOffsets = {};
+  if (!input || typeof input !== 'object') return out;
+  for (const key of CONTROL_KEYS) {
+    const raw = (input as Record<string, unknown>)[key];
+    if (!raw || typeof raw !== 'object') continue;
+    const ox = Number((raw as { x?: unknown }).x);
+    const oy = Number((raw as { y?: unknown }).y);
+    if (!Number.isFinite(ox) || !Number.isFinite(oy)) continue;
+    const x = Math.round(Math.min(320, Math.max(-320, ox)));
+    const y = Math.round(Math.min(320, Math.max(-320, oy)));
+    if (x !== 0 || y !== 0) out[key] = { x, y };
+  }
+  return out;
 }
 
 export function loadSettings(): Settings {
@@ -62,7 +89,7 @@ export function loadSettings(): Settings {
   } catch (err) {
     console.warn('[MK] settings read failed', err);
   }
-  cache = { ...DEFAULTS };
+  cache = { ...DEFAULTS, controlOffsets: {} };
   return cache;
 }
 

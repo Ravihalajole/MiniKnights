@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Version | 1.1 (0.6.7 chibi pass) |
+| Version | 1.2 (0.6.8 smooth pass) |
 | Date | 2026-11-29 |
-| Style | Modern 32×32 chibi pixel art, rounded silhouettes, glossy visors, toy-like |
+| Style | Smooth chibi art (2× supersampled), rounded silhouettes, glossy visors, lit walls |
 | Asset source | 100% procedural at runtime (Canvas pixel matrices + Web Audio synthesis) |
 | Binary assets | **None.** No PNG/JPG/MP3/WAV/font files at runtime |
 

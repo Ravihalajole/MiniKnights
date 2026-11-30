@@ -10,6 +10,7 @@ import {
   type WeaponDef,
 } from '@shared';
 import type { InputFrame } from '../input/InputRouter';
+import { buzz } from '../haptics';
 import type { Juice } from './Juice';
 import { Loadout, type Slot } from './Loadout';
 import { PlayerView } from './PlayerView';
@@ -130,6 +131,7 @@ export class Player {
     if (moved.dashStarted) {
       this.hooks.onDash(this.body.x, this.body.y, this.aimAngle);
       this.juice.dust(this.body.x, this.body.y, 5);
+      buzz(12, 120);
     }
 
     this.aimAngle = input.aimAngle;
@@ -160,6 +162,7 @@ export class Player {
     L.slot.ammo--;
     L.cooldown = 1 / def.fireRate;
     this.recoil = 1;
+    buzz(7);
     this.fireOnce();
     if (def.burst && def.burst > 1) {
       L.burstLeft = def.burst - 1;
@@ -193,6 +196,7 @@ export class Player {
     if (this.dead) return false;
     if (!ignoreIframes && this.body.iframe > 0) return false;
     this.hp = Math.max(0, this.hp - amount);
+    buzz(18, 90);
     this.juice.damageNumber(this.body.x, this.body.y - 8, amount, 0xe0445c);
     this.hooks.onDamage(amount, sourceX, sourceY);
     this.view.flash();

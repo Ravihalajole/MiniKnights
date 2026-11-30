@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
 import { CLASSES, ENT, ENT_FLAG, EV, type ClassId, type Ent, type Ev, type MatchStart } from '@shared';
 import { C } from '../art/palette';
-import { playerKey, weaponKey } from '../art/sprites';
+import { PLAYER_DISPLAY_SCALE, playerKey, weaponKey } from '../art/sprites';
 import { Sfx } from '../audio/sfx';
+import { buzz } from '../haptics';
 import type { Juice } from '../game/Juice';
 
 interface Remote {
@@ -75,13 +76,18 @@ export class NetView {
     if (!r) {
       const classId = this.classOf(id);
       const shadow = this.scene.add
-        .image(e[2], e[3] + 13, 'shadow')
+        .image(e[2], e[3] + 18, 'shadow')
         .setDepth(14)
-        .setAlpha(0.8)
+        .setScale(1.3)
+        .setAlpha(0.75)
         .setVisible(this.showShadows);
-      const sprite = this.scene.add.sprite(e[2], e[3], playerKey(classId, 'down', 'idle', 0)).setDepth(15);
+      const sprite = this.scene.add
+        .sprite(e[2], e[3], playerKey(classId, 'down', 'idle', 0))
+        .setScale(PLAYER_DISPLAY_SCALE)
+        .setDepth(15);
       const weapon = this.scene.add
         .image(e[2], e[3], weaponKey('pistol'))
+        .setScale(1.15)
         .setDepth(16)
         .setOrigin(0.18, 0.5);
       const bar = this.scene.add.graphics().setDepth(700);
@@ -123,10 +129,10 @@ export class NetView {
       .setDepth(e[3])
       .setAlpha(out ? 0.12 : hidden ? 0.45 : downed ? 0.72 : (e[10] & ENT_FLAG.Iframe) ? 0.6 : 1)
       .setTint(downed ? 0xff6b7a : 0xffffff);
-    r.shadow.setPosition(e[2], e[3] + 13).setVisible(!out && !hidden && this.showShadows);
-    r.tag.setPosition(e[2], e[3] - 42).setAlpha(local ? 0 : out ? 0.2 : downed ? 0.6 : 0.85);
+    r.shadow.setPosition(e[2], e[3] + 18).setVisible(!out && !hidden && this.showShadows);
+    r.tag.setPosition(e[2], e[3] - 46).setAlpha(local ? 0 : out ? 0.2 : downed ? 0.6 : 0.85);
 
-    const hand = 11;
+    const hand = 14;
     r.weapon
       .setTexture(weaponKey('pistol'))
       .setPosition(e[2] + Math.cos(aim) * hand, e[3] + Math.sin(aim) * hand - 2)
@@ -179,6 +185,7 @@ export class NetView {
         juice.muzzle(e[1], e[2], e[3], C.gold, 0.9);
         Sfx.play('pistol', { pitch: 1.05, pan: this.pan(e[1], e[2]) });
         juice.casing(e[1], e[2], e[3] + Math.PI / 2);
+        if (e[4] === localId) buzz(7);
       } else if (kind === EV.Hit) {
         const victim = e[4];
         const amount = e[3];
@@ -188,6 +195,7 @@ export class NetView {
         if (victim === localId) {
           juice.shake(4);
           juice.flash(C.blood, 0.2, 80);
+          buzz(16, 90);
         }
       } else if (kind === EV.Kill) {
         juice.ring(e[1], e[2], C.blood, 1.3);

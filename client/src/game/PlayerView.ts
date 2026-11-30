@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { ClassId } from '@shared';
-import { playerKey, weaponKey, type AnimState, type Dir } from '../art/sprites';
+import { PLAYER_DISPLAY_SCALE, playerKey, weaponKey, type AnimState, type Dir } from '../art/sprites';
 import type { Player } from './Player';
 
 /** Owns the player's sprite, shadow and weapon overlay, and animates them. */
@@ -12,14 +12,25 @@ export class PlayerView {
   private idleTimer = 0;
 
   constructor(scene: Phaser.Scene, classId: ClassId, x: number, y: number) {
-    this.shadow = scene.add.image(x, y + 13, 'shadow').setDepth(14).setAlpha(0.8);
-    this.sprite = scene.add.sprite(x, y, playerKey(classId, 'down', 'idle', 0)).setDepth(15);
-    this.weaponSprite = scene.add.image(x, y, weaponKey('pistol')).setDepth(16).setOrigin(0.18, 0.5);
+    this.shadow = scene.add
+      .image(x, y + 18, 'shadow')
+      .setDepth(14)
+      .setScale(1.3)
+      .setAlpha(0.75);
+    this.sprite = scene.add
+      .sprite(x, y, playerKey(classId, 'down', 'idle', 0))
+      .setScale(PLAYER_DISPLAY_SCALE)
+      .setDepth(15);
+    this.weaponSprite = scene.add
+      .image(x, y, weaponKey('pistol'))
+      .setScale(1.15)
+      .setDepth(16)
+      .setOrigin(0.18, 0.5);
   }
 
   update(dt: number, p: Player): void {
     this.sprite.setPosition(p.body.x, p.body.y);
-    this.shadow.setPosition(p.body.x, p.body.y + 13);
+    this.shadow.setPosition(p.body.x, p.body.y + 18);
     const speed = Math.hypot(p.body.vx, p.body.vy);
     let state: AnimState = 'idle';
     if (p.isDashing) state = 'dash';
@@ -44,7 +55,7 @@ export class PlayerView {
       .setAlpha(p.hidden ? 0.5 : 1)
       .setDepth(p.body.y);
 
-    const handDist = 11 - p.recoil * 3;
+    const handDist = 14 - p.recoil * 4;
     const hx = p.body.x + Math.cos(p.aimAngle) * handDist;
     const hy = p.body.y + Math.sin(p.aimAngle) * handDist - 2;
     this.weaponSprite

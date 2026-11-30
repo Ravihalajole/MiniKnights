@@ -11,7 +11,7 @@ instead, which is handy for bigger screens and debugging.
 
 - `miniknights-debug.apk` — installable, signed with the standard Android debug
   key. Good for testing on your own devices, not for Play Store upload.
-- App id `com.miniknights.game`, version `0.6.7` (versionCode 15), arm64 only.
+- App id `com.miniknights.game`, version `0.6.8` (versionCode 16), arm64 only.
 - Landscape, edge-to-edge fullscreen (status and navigation bars hidden), screen
   kept awake during a match. The canvas matches the phone aspect instead of
   letterboxing.
@@ -20,10 +20,12 @@ instead, which is handy for bigger screens and debugging.
 - Touch controls: left thumb moves (right in left-handed mode). Drag the empty
   side to look and aim without firing; tap or hold the crosshair button for
   auto-aim; drag it to aim and shoot. `CONTROLS [C]` on the menu (or pause)
-  adjusts button size, opacity, thumb side and the look pad.
-- Chibi crewmate art: rounded bodies, glossy visors, beveled foundry tiles and
-  rounded UI, all generated at boot. Launcher icon and splash screens come from
-  `tools/brand.ts`.
+  adjusts button size, opacity, thumb side, the look pad and vibration.
+  `POSITION BUTTONS` opens a drag editor for each button, with `RESET`.
+- Smooth chibi crewmate art: rounded bodies, glossy visors, lit concrete walls
+  with contact shadows and rounded UI. Textures are supersampled and shown with
+  anti-aliasing rather than as pixel art. Launcher icon and splash screens come
+  from `tools/brand.ts`.
 
 The embedded server is the same `server/src` code as `npm start`, bundled to
 `client/dist/nodejs/index.js` by `npm run build:mobile`. One source of truth,

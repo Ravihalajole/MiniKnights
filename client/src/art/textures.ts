@@ -30,6 +30,7 @@ export function requiredKeys(): string[] {
     'tile_lava_0', 'tile_lava_1', 'tile_chasm',
     'tile_bush_0', 'tile_bush_1', 'tile_spike_0', 'tile_spike_1',
     'tile_pad', 'tile_teleport_0', 'tile_teleport_1', 'tile_door',
+    'tile_wall_shade', 'tile_wall_shade_side',
     'crate_0', 'crate_1', 'crate_2',
     'barrel_0', 'barrel_1',
     'pillar_0', 'pillar_1', 'pillar_2',

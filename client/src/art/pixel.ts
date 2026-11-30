@@ -3,23 +3,69 @@ import { css, rgba } from './palette';
 
 export type Ctx = CanvasRenderingContext2D;
 
+export interface TextureOptions {
+  /** Render at this multiple of the logical size, so sprites can show more detail. */
+  artScale?: number;
+  /** Draw larger, then downsample, to anti-alias every edge. */
+  superSample?: number;
+}
+
+/**
+ * Paint a texture from code. By default every shape is rendered at 2× and
+ * box-filtered down, which removes the hard pixel-art jaggies while leaving
+ * the authoring coordinates untouched. `artScale` additionally stores a
+ * higher-resolution source for sprites that are displayed larger than 1×.
+ */
 export function makeTexture(
   scene: Phaser.Scene,
   key: string,
   w: number,
   h: number,
   draw: (ctx: Ctx) => void,
+  opts: TextureOptions = {},
 ): void {
+  const artScale = Math.max(1, Math.round(opts.artScale ?? 1));
+  const ss = Math.max(1, Math.min(4, Math.round(opts.superSample ?? 2)));
+  const texW = w * artScale;
+  const texH = h * artScale;
   if (scene.textures.exists(key)) scene.textures.remove(key);
-  const tex = scene.textures.createCanvas(key, w, h);
+  const tex = scene.textures.createCanvas(key, texW, texH);
   if (!tex) {
     console.error(`[MK] could not create texture ${key}`);
     return;
   }
-  const ctx = tex.getContext();
-  ctx.imageSmoothingEnabled = false;
-  draw(ctx);
+  const ctx = tex.getContext() as Ctx;
+  ctx.imageSmoothingEnabled = true;
+
+  const paintDirect = (): void => {
+    ctx.save();
+    ctx.scale(artScale, artScale);
+    draw(ctx);
+    ctx.restore();
+    tex.refresh();
+  };
+
+  if (ss <= 1) {
+    paintDirect();
+    return;
+  }
+
+  const stageKey = `__ss_${key}`;
+  const stage = scene.textures.createCanvas(stageKey, texW * ss, texH * ss);
+  const source = stage?.canvas as HTMLCanvasElement | undefined;
+  if (!stage || !source) {
+    paintDirect();
+    return;
+  }
+  const sctx = stage.getContext() as Ctx;
+  sctx.imageSmoothingEnabled = true;
+  sctx.save();
+  sctx.scale(artScale * ss, artScale * ss);
+  draw(sctx);
+  sctx.restore();
+  ctx.drawImage(source, 0, 0, texW, texH);
   tex.refresh();
+  scene.textures.remove(stageKey);
 }
 
 export function rect(ctx: Ctx, x: number, y: number, w: number, h: number, color: number, alpha = 1): void {

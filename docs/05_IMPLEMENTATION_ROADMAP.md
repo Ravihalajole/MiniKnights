@@ -1018,6 +1018,52 @@ The on-screen hint follows the selected handedness and look-pad mode.
 - [ ] On-device: confirm the new sprites/tiles read clearly at phone scale and
       the controls screen resizes, fades, mirrors and disables the look pad.
 
+## P6-08 Smooth presentation, legible walls, haptics, button placement (0.6.8)
+
+**Smooth art, not pixel art.** `makeTexture()` now renders every procedural
+texture at 2× and box-filters it down before upload, so edges are anti-aliased
+without changing a single logical coordinate. The renderer switched from
+`pixelArt`/no-AA to linear filtering with anti-aliasing, and player art is
+authored at 2× and shown at 1.5× (48 world px instead of 32) so the chibi
+crewmates read as smooth vector-like characters. Hats, visors and suit seams
+got extra detail; world/keepsakes are unchanged in size.
+
+**Walls now read as walls.** Floors are cool, dark and low-contrast (recessed
+treads, drains, vents); walls are warm, lit concrete with a bright top face, a
+black base band and stone courses. A baked contact shadow (new
+`paintWallShadows()` in `art/tileShade.ts`) falls below and to the right of
+every wall in the sandbox, arena and dungeon maps. `tile_wall_shade` /
+`tile_wall_shade_side` are part of the asset audit.
+
+**Haptics.** `navigator.vibrate` pulses on fire (7 ms), dash (12 ms) and damage
+(18 ms), throttled to one pulse per 55 ms so fast weapons do not buzz
+continuously. Players can turn it off in `CONTROLS`; the manifest requests
+`android.permission.VIBRATE`. Network shots only buzz when the local player
+fired them.
+
+**Button placement.** `POSITION BUTTONS` in the controls screen opens a
+full-screen editor with a mock arena and the real HUD buttons. Drag any button
+to move it, `RESET` restores the default cluster, `DONE` saves. Offsets are
+stored per button, mirrored with the left-handed setting, and clamped fully
+on-screen by `buildControlLayout()`.
+
+**DoD**
+
+- [x] `client/test/art.test.ts` forges all 174 audited textures.
+- [x] `client/test/controlLayout.test.ts`: default slots, wide screens,
+      mirroring, per-button offsets, mirroring offsets, on-screen clamping,
+      broken-offset fallback, scale spacing and clamping (11 tests).
+- [x] `client/test/tileShade.test.ts`: shadow below/right, walls do not shadow
+      walls, dungeon room regions (3 tests).
+- [x] `client/test/haptics.test.ts`: pulse, throttle, off setting, unsupported
+      navigator (3 tests).
+- [x] `client/test/settings.test.ts`: scale/opacity clamps, flag coercion and
+      offset sanitising.
+- [x] `npm run verify` (185 tests / 27 files), typecheck clean.
+- [ ] On-device: compare walls vs floor on the arena and dungeon maps, confirm
+      smooth character edges at phone scale, feel fire/dash/damage vibration,
+      and drag the four buttons in `CONTROLS → POSITION BUTTONS`.
+
 ## Phase 6 Gate
 
 ```bash

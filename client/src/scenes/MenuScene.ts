@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { CLASSES, CLASS_LIST, GAME_LABEL, GAME_VERSION, VIEW_H, VIEW_W, type ClassId } from '@shared';
 import { C, css } from '../art/palette';
-import { playerKey } from '../art/sprites';
+import { PLAYER_ART_SCALE, playerKey } from '../art/sprites';
 import { Sfx } from '../audio/sfx';
 import { loadSettings, saveSettings } from '../settings';
 import { exitApp } from '../native';
@@ -194,7 +194,10 @@ export class MenuScene extends Phaser.Scene {
       const bg = this.add.graphics();
       this.cards.push(bg);
 
-      this.add.image(x + CARD_W / 2, CARD_Y + 62, playerKey(def.id, 'down', 'idle', 0)).setScale(2.6).setDepth(3);
+      this.add
+        .image(x + CARD_W / 2, CARD_Y + 62, playerKey(def.id, 'down', 'idle', 0))
+        .setScale(2.6 / PLAYER_ART_SCALE)
+        .setDepth(3);
       const name = label(this, x + CARD_W / 2, CARD_Y + 106, def.name.toUpperCase(), {
         size: 16,
         color: def.color,

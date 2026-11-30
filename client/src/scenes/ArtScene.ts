@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { CLASS_LIST, CLASSES, VIEW_H, VIEW_W, WEAPON_LIST, type ClassId } from '@shared';
 import { C, RARITY_COLOR, css } from '../art/palette';
-import { DIRS, FRAMES, STATES, playerKey, weaponKey } from '../art/sprites';
+import { DIRS, FRAMES, PLAYER_ART_SCALE, STATES, playerKey, weaponKey } from '../art/sprites';
 import { requiredKeys } from '../art/textures';
 import { Sfx } from '../audio/sfx';
 import { label, textStyle } from '../ui/theme';
@@ -164,7 +164,7 @@ export class ArtScene extends Phaser.Scene {
         for (let f = 0; f < FRAMES[state]; f++) {
           const img = this.add
             .image(x0 + c * colW + colW / 2, y, playerKey(this.classId, dir, state, f))
-            .setScale(1.25);
+            .setScale(1.25 / PLAYER_ART_SCALE);
           this.content.add(img);
           c++;
         }
@@ -178,7 +178,9 @@ export class ArtScene extends Phaser.Scene {
       const y = 342 + i * 40;
       this.addText(30, y - 6, c.name.toUpperCase(), 8, c.color, 0);
       DIRS.forEach((dir, j) => {
-        const img = this.add.image(120 + j * 88, y, playerKey(c.id, dir, 'walk', 0)).setScale(1.2);
+        const img = this.add
+          .image(120 + j * 88, y, playerKey(c.id, dir, 'walk', 0))
+          .setScale(1.2 / PLAYER_ART_SCALE);
         previews.push(img);
         this.content.add(img);
       });

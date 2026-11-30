@@ -9,6 +9,11 @@ export const DIRS: Dir[] = ['down', 'up', 'side'];
 export const STATES: AnimState[] = ['idle', 'walk', 'attack', 'dash'];
 export const FRAMES: Record<AnimState, number> = { idle: 2, walk: 4, attack: 1, dash: 1 };
 
+/** Player art is painted at 2× so it can be shown 1.5× larger, smoothly. */
+export const PLAYER_ART_SCALE = 2;
+export const PLAYER_WORLD_SCALE = 1.5;
+export const PLAYER_DISPLAY_SCALE = PLAYER_WORLD_SCALE / PLAYER_ART_SCALE;
+
 
 /**
  * Among Us-inspired chibi crewmates: one rounded bean body, big glass visor,
@@ -64,6 +69,9 @@ function drawBody(ctx: CanvasRenderingContext2D, dir: Dir, bob: number, color: n
   roundRect(ctx, 8, 19 + bob, 16, 8, 6, belly);
   roundRect(ctx, 9, 8 + bob, 3, 13, 2, rim, 0.45);
   roundRect(ctx, 18, 9 + bob, 4, 10, 2, darken(color, 0.24), 0.35);
+  // Suit seam and a small chest lamp keep the bean from reading as flat.
+  line(ctx, 16, 19 + bob, 16, 27 + bob, darken(color, 0.38), 0.8, 0.65);
+  ellipse(ctx, 13, 20 + bob, 1.4, 1.4, lighten(color, 0.55), 0.85);
 }
 
 function drawVisor(ctx: CanvasRenderingContext2D, dir: Dir, bob: number): void {
@@ -197,10 +205,17 @@ export function generatePlayerTextures(scene: Phaser.Scene): void {
       for (const state of STATES) {
         const count = FRAMES[state];
         for (let frame = 0; frame < count; frame++) {
-          makeTexture(scene, playerKey(classId, dir, state, frame), 32, 32, (ctx) => {
-            drawBodyFrame(ctx, classId, dir, state, frame);
-            outline(ctx, 32, 32, C.void);
-          });
+          makeTexture(
+            scene,
+            playerKey(classId, dir, state, frame),
+            32,
+            32,
+            (ctx) => {
+              drawBodyFrame(ctx, classId, dir, state, frame);
+              outline(ctx, 32, 32, C.void);
+            },
+            { artScale: PLAYER_ART_SCALE, superSample: 2 },
+          );
         }
       }
     }

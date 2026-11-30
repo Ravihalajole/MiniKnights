@@ -18,6 +18,7 @@ import {
   type MapDef,
 } from '@shared';
 import { C } from '../art/palette';
+import { paintWallShadows } from '../art/tileShade';
 import { Sfx } from '../audio/sfx';
 import type { Juice } from './Juice';
 import type { Lighting } from './Lighting';
@@ -101,6 +102,7 @@ export class World {
         }
       }
     }
+    paintWallShadows(rt, this.map);
     rt.endDraw();
   }
 

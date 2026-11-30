@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { MAP_PX_H, MAP_PX_W, TILE_SIZE, Tile, type MapDef } from '@shared';
 import { C } from '../art/palette';
+import { paintWallShadows } from '../art/tileShade';
 
 interface Torch {
   img: Phaser.GameObjects.Image;
@@ -24,6 +25,7 @@ export class ArenaView {
         this.batch(map.tiles[y * map.width + x] ?? Tile.Floor, x, y);
       }
     }
+    paintWallShadows(this.rt, map);
     this.rt.endDraw();
 
     for (const def of map.props) {

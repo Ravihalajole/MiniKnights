@@ -18,6 +18,7 @@ import { PvpHudScene } from './scenes/PvpHudScene';
 import { CoopHudScene } from './scenes/CoopHudScene';
 import { BestiaryScene } from './scenes/BestiaryScene';
 import { SettingsScene } from './scenes/SettingsScene';
+import { ControlsEditScene } from './scenes/ControlsEditScene';
 
 export function createGame(parent: string): Phaser.Game {
   const params = new URLSearchParams(window.location.search);
@@ -34,9 +35,10 @@ export function createGame(parent: string): Phaser.Game {
     width: gameW,
     height: VIEW_H,
     backgroundColor: '#0b0e14',
-    pixelArt: true,
+    // Smooth (non pixel-art) presentation: textures are anti-aliased when forged.
+    pixelArt: false,
     roundPixels: true,
-    antialias: false,
+    antialias: true,
     scale: {
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH,
@@ -45,8 +47,8 @@ export function createGame(parent: string): Phaser.Game {
     },
     render: {
       powerPreference: 'high-performance',
-      antialias: false,
-      pixelArt: true,
+      antialias: true,
+      pixelArt: false,
     },
     fps: { target: 60, forceSetTimeOut: false },
     input: { activePointers: 5 },
@@ -69,6 +71,7 @@ export function createGame(parent: string): Phaser.Game {
       CoopHudScene,
       BestiaryScene,
       SettingsScene,
+      ControlsEditScene,
     ],
   });
 }

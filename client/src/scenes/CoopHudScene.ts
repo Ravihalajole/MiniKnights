@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { CLASSES, VIEW_H, VIEW_W, type ChoiceItem, type DungeonFloor } from '@shared';
 import { C, css } from '../art/palette';
-import { playerKey } from '../art/sprites';
+import { PLAYER_ART_SCALE, playerKey } from '../art/sprites';
 import { TouchControls } from '../input/TouchControls';
 import { session } from '../net/Session';
 import { button, label, panel } from '../ui/theme';
@@ -67,7 +67,13 @@ export class CoopHudScene extends Phaser.Scene {
     panel(this, PARTY_X, PARTY_Y, 330, 4 * ROW + 10, C.ink, 0.82);
     this.party = this.add.graphics().setDepth(2);
     for (let i = 0; i < 4; i++) {
-      this.icons.push(this.add.image(PARTY_X + 18, PARTY_Y + 16 + i * ROW, 'fx_dot').setDepth(3).setVisible(false));
+      this.icons.push(
+        this.add
+          .image(PARTY_X + 18, PARTY_Y + 16 + i * ROW, 'fx_dot')
+          .setScale(1 / PLAYER_ART_SCALE)
+          .setDepth(3)
+          .setVisible(false),
+      );
       this.partyText.push(
         label(this, PARTY_X + 32, PARTY_Y + 8 + i * ROW, '', { size: 9, color: C.bone })
           .setDepth(3)

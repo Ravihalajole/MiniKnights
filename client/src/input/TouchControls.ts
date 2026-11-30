@@ -4,7 +4,7 @@ import { C } from '../art/palette';
 import type { TouchIconKey } from '../art/icons';
 import { loadSettings } from '../settings';
 import { uiRight } from '../view';
-import { buildControlLayout, stickRadius } from './controlLayout';
+import { buildControlLayout, stickRadius, type ControlOffsets } from './controlLayout';
 import {
   aimDrag,
   aimPadDrag,
@@ -96,6 +96,7 @@ export class TouchControls {
   private opacity = 0.9;
   private leftHanded = false;
   private aimPadOn = true;
+  private offsets: ControlOffsets = {};
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
@@ -127,12 +128,13 @@ export class TouchControls {
     this.opacity = s.controlOpacity;
     this.leftHanded = s.leftHanded;
     this.aimPadOn = s.aimPad;
+    this.offsets = s.controlOffsets;
     this.radius = stickRadius(this.scale);
   }
 
   /** Create buttons from the saved size/handedness layout. */
   private buildButtons(): void {
-    const layout = buildControlLayout(uiRight(), this.scale, this.leftHanded);
+    const layout = buildControlLayout(uiRight(), this.scale, this.leftHanded, this.offsets);
     this.buttons = layout.map((slot) => ({
       key: slot.key,
       x: slot.x,
@@ -159,7 +161,7 @@ export class TouchControls {
   applySettings(): void {
     this.readSettings();
     this.g.setAlpha(this.opacity);
-    const layout = buildControlLayout(uiRight(), this.scale, this.leftHanded);
+    const layout = buildControlLayout(uiRight(), this.scale, this.leftHanded, this.offsets);
     for (const b of this.buttons) {
       const slot = layout.find((x) => x.key === b.key);
       if (!slot) continue;

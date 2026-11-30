@@ -16,77 +16,98 @@ export const TILE_KEYS = {
 export function generateTileTextures(scene: Phaser.Scene): void {
   const rng = new Rng('foundry-tiles');
 
+  // Floors stay cool, dark and quiet so the lit walls read instantly.
   for (let i = 0; i < 3; i++) {
     makeTexture(scene, `tile_floor_${i}`, 32, 32, (ctx) => {
-      rect(ctx, 0, 0, 32, 32, 0x252c37);
-      vGradient(ctx, 1, 1, 30, 30, 3, 0x333b48, 0x272e39);
-      // Bevel: lit top/left, shaded bottom/right.
-      rect(ctx, 2, 1, 28, 1, C.stoneLit, 0.65);
-      rect(ctx, 1, 2, 1, 27, C.stoneLit, 0.45);
-      rect(ctx, 2, 30, 28, 1, C.void, 0.5);
-      rect(ctx, 30, 2, 1, 27, C.void, 0.45);
-      // Corner rivets.
-      for (const [x, y] of [[3, 3], [26, 3], [3, 26], [26, 26]] as [number, number][]) {
-        rect(ctx, x, y, 3, 3, darken(C.stoneLit, 0.15));
-        rect(ctx, x, y, 1, 1, C.silver, 0.8);
+      rect(ctx, 0, 0, 32, 32, 0x0a0f17);
+      vGradient(ctx, 1, 1, 30, 30, 3, 0x1a2230, 0x141b26);
+      // Faint bevel only: the floor must not compete with walls.
+      rect(ctx, 2, 1, 28, 1, 0x27354b, 0.5);
+      rect(ctx, 1, 2, 1, 27, 0x232f42, 0.4);
+      rect(ctx, 2, 30, 28, 1, 0x070b11, 0.75);
+      rect(ctx, 30, 2, 1, 27, 0x070b11, 0.65);
+      // Recessed tread studs.
+      for (const [x, y] of [[6, 6], [24, 6], [6, 24], [24, 24]] as [number, number][]) {
+        rect(ctx, x, y, 2, 2, 0x2b3a50, 0.65);
+        rect(ctx, x, y, 1, 1, 0x3a4b65, 0.55);
       }
       if (i === 0) {
-        // Subtle center seam.
-        rect(ctx, 15, 8, 2, 16, C.void, 0.18);
-        rect(ctx, 16, 9, 1, 14, C.stoneLit, 0.2);
+        // Drain seam.
+        rect(ctx, 15, 7, 2, 18, 0x080c12, 0.7);
+        rect(ctx, 16, 8, 1, 16, 0x26334a, 0.45);
       } else if (i === 1) {
-        // Vent grate.
-        for (let y = 12; y <= 20; y += 4) {
-          rect(ctx, 10, y, 12, 2, C.void, 0.55);
-          rect(ctx, 10, y, 12, 1, C.stoneLit, 0.3);
-        }
+        // Recessed vent.
+        roundRect(ctx, 10, 12, 12, 9, 2, 0x0b1018, 0.8);
+        for (let y = 14; y <= 19; y += 3) rect(ctx, 11, y, 10, 1, 0x2a374d, 0.65);
       } else {
-        // Cracked plate with a bolt patch.
-        line(ctx, 7, 24, 13, 17, C.void, 1, 0.45);
-        line(ctx, 13, 17, 12, 11, C.void, 1, 0.35);
-        roundRect(ctx, 19, 16, 8, 7, 2, C.slate, 0.8);
-        rect(ctx, 22, 18, 2, 2, C.silver, 0.7);
+        // Hairline crack with a bolted patch.
+        line(ctx, 8, 25, 14, 18, 0x070b11, 1, 0.55);
+        line(ctx, 14, 18, 13, 12, 0x070b11, 1, 0.4);
+        roundRect(ctx, 19, 17, 8, 7, 2, 0x1d2839, 0.9);
+        rect(ctx, 21, 19, 2, 2, 0x31405a, 0.7);
       }
-      noise(ctx, 2, 2, 28, 28, C.void, 0.03, rng.float.bind(rng), 0.5);
+      noise(ctx, 2, 2, 28, 28, 0x05080d, 0.05, rng.float.bind(rng), 0.5);
     });
   }
 
+  // Walls are warm, bright concrete with a strong lip and a black base.
   for (let i = 0; i < 3; i++) {
     makeTexture(scene, `tile_wall_${i}`, 32, 32, (ctx) => {
-      rect(ctx, 0, 0, 32, 32, 0x171c25);
-      // Top face catches the light.
-      vGradient(ctx, 0, 0, 32, 11, 0, 0x66758d, 0x3f4a5c);
-      rect(ctx, 0, 0, 32, 2, C.silver, 0.55);
-      rect(ctx, 0, 10, 32, 2, C.void, 0.55);
-      // Front face: beveled panels.
-      rect(ctx, 0, 12, 32, 20, 0x252c37);
-      for (let y = 13; y < 31; y += 6) {
-        roundRect(ctx, 1, y, 30, 5, 1.5, 0x2f3743);
-        rect(ctx, 2, y + 1, 28, 1, C.stone, 0.55);
-        rect(ctx, 2, y + 4, 28, 1, C.void, 0.35);
-        const off = ((y - 13) / 6) % 2 === 0 ? 0 : 7;
-        rect(ctx, 10 + off, y, 1, 5, C.void, 0.35);
-        rect(ctx, 21 + off, y, 1, 5, C.void, 0.35);
+      rect(ctx, 0, 0, 32, 32, 0x0a0e14);
+      // Lit top face.
+      vGradient(ctx, 0, 0, 32, 12, 0, 0xaab3c2, 0x6d788a);
+      rect(ctx, 0, 0, 32, 2, 0xdde4ee, 0.85);
+      rect(ctx, 0, 2, 32, 1, 0x8d97a9, 0.8);
+      rect(ctx, 0, 10, 32, 2, 0x1a202b, 0.9);
+      // Front face with stone courses.
+      vGradient(ctx, 0, 13, 32, 19, 1, 0x525d6f, 0x3a4454);
+      for (let y = 14; y < 29; y += 5) {
+        rect(ctx, 0, y, 32, 1, 0x232b37, 0.7);
+        rect(ctx, 0, y + 1, 32, 1, 0x6c788c, 0.3);
+      }
+      rect(ctx, 10, 13, 1, 18, 0x232b37, 0.55);
+      rect(ctx, 22, 13, 1, 18, 0x232b37, 0.55);
+      for (const [x, y] of [[4, 17], [27, 17], [4, 27], [27, 27]] as [number, number][]) {
+        ellipse(ctx, x, y, 1.3, 1.3, 0x1d242f);
+        ellipse(ctx, x - 0.3, y - 0.3, 0.7, 0.7, 0xaeb8c8, 0.8);
       }
       if (i === 1) {
-        // Pipe run.
-        rect(ctx, 0, 15, 32, 4, 0x3f4a5c);
-        rect(ctx, 0, 15, 32, 1, C.steel, 0.7);
-        for (let x = 3; x < 32; x += 9) roundRect(ctx, x, 14, 3, 6, 1, C.slate);
+        // Pipe run with clamps.
+        rect(ctx, 0, 20, 32, 4, 0x69758a);
+        rect(ctx, 0, 20, 32, 1, 0x9fa9ba, 0.8);
+        for (let x = 3; x < 32; x += 9) roundRect(ctx, x, 19, 3, 6, 1, 0x333c4b);
       } else if (i === 2) {
-        // Vent and warning strip.
-        for (let x = 4; x < 28; x += 4) rect(ctx, x, 15, 2, 8, C.void, 0.55);
-        rect(ctx, 0, 25, 32, 3, C.gold, 0.35);
-        rect(ctx, 3, 26, 4, 1, C.ink, 0.7);
-        rect(ctx, 12, 26, 4, 1, C.ink, 0.7);
-        rect(ctx, 21, 26, 4, 1, C.ink, 0.7);
+        // Vent slats and a warning stripe.
+        for (let x = 4; x < 28; x += 4) rect(ctx, x, 15, 2, 6, 0x1b222d, 0.7);
+        rect(ctx, 0, 25, 32, 3, C.gold, 0.45);
+        for (let x = 3; x < 29; x += 9) rect(ctx, x, 26, 4, 1, C.ink, 0.75);
       } else {
-        line(ctx, 6, 14, 9, 22, C.void, 1, 0.4);
+        line(ctx, 7, 14, 10, 21, 0x252d3a, 1, 0.5);
+        line(ctx, 10, 21, 9, 28, 0x252d3a, 1, 0.4);
       }
-      noise(ctx, 0, 12, 32, 19, C.stone, 0.04, rng.float.bind(rng), 0.5);
-      rect(ctx, 0, 30, 32, 2, C.void, 0.55);
+      noise(ctx, 0, 13, 32, 16, 0x1c2430, 0.06, rng.float.bind(rng), 0.5);
+      // Contact base: the darkest band on the map.
+      rect(ctx, 0, 28, 32, 1, 0x0a0f17, 0.85);
+      rect(ctx, 0, 29, 32, 3, 0x05070b, 0.95);
     });
   }
+
+  makeTexture(scene, 'tile_wall_shade', 32, 14, (ctx) => {
+    const g = ctx.createLinearGradient(0, 0, 0, 14);
+    g.addColorStop(0, 'rgba(0,0,0,0.58)');
+    g.addColorStop(0.5, 'rgba(0,0,0,0.24)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 32, 14);
+  });
+
+  makeTexture(scene, 'tile_wall_shade_side', 12, 32, (ctx) => {
+    const g = ctx.createLinearGradient(0, 0, 12, 0);
+    g.addColorStop(0, 'rgba(0,0,0,0.42)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 12, 32);
+  });
 
   for (let f = 0; f < 2; f++) {
     makeTexture(scene, `tile_lava_${f}`, 32, 32, (ctx) => {

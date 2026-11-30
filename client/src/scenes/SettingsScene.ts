@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { VIEW_H, VIEW_W } from '@shared';
 import { C } from '../art/palette';
 import { Sfx } from '../audio/sfx';
+import { buzz } from '../haptics';
 import { applyTouchSettings } from '../input/TouchControls';
 import { loadSettings, saveSettings, type Settings } from '../settings';
 import { button, label, panel, textStyle } from '../ui/theme';
@@ -30,14 +31,12 @@ export class SettingsScene extends Phaser.Scene {
     this.scene.pause(this.from);
 
     // Swallow clicks on the dimmed backdrop.
-    this.add
-      .rectangle(VIEW_W / 2, VIEW_H / 2, uiWidth(), VIEW_H, C.void, 0.72)
-      .setInteractive();
+    this.add.rectangle(VIEW_W / 2, VIEW_H / 2, uiWidth(), VIEW_H, C.void, 0.72).setInteractive();
 
     const x = VIEW_W / 2 - 280;
-    const y = 56;
+    const y = 34;
     const w = 560;
-    const h = 424;
+    const h = 470;
     panel(this, x, y, w, h, C.ink, 0.97);
 
     label(this, VIEW_W / 2, y + 30, 'CONTROLS', {
@@ -47,7 +46,7 @@ export class SettingsScene extends Phaser.Scene {
       align: 'center',
       letterSpacing: 4,
     }).setOrigin(0.5);
-    label(this, VIEW_W / 2, y + 58, 'CHANGES APPLY TO THE TOUCH HUD IMMEDIATELY', {
+    label(this, VIEW_W / 2, y + 56, 'CHANGES APPLY TO THE TOUCH HUD IMMEDIATELY', {
       size: 9,
       color: C.steel,
       align: 'center',
@@ -57,7 +56,7 @@ export class SettingsScene extends Phaser.Scene {
     const s = loadSettings();
     const labelX = x + 28;
     const optionsX = x + w - 28 - 3 * 110 - 2 * 8;
-    const rowY = [y + 92, y + 156, y + 220, y + 284];
+    const rowY = [y + 80, y + 136, y + 192, y + 248, y + 304];
 
     this.row(labelX, rowY[0] as number, 'BUTTON SIZE');
     this.options(
@@ -109,17 +108,37 @@ export class SettingsScene extends Phaser.Scene {
       (value) => this.set({ aimPad: value }),
     );
 
+    this.row(labelX, rowY[4] as number, 'VIBRATION');
+    this.options(
+      optionsX,
+      rowY[4] as number,
+      [
+        { label: 'ON', value: true },
+        { label: 'OFF', value: false },
+      ],
+      s.haptics,
+      (value) => this.set({ haptics: value }),
+    );
+
     label(
       this,
       x + 28,
-      y + 344,
-      s.aimPad
-        ? 'Drag the empty side to look / aim without firing.'
-        : 'Aim pad off: drag FIRE to aim and shoot.',
+      y + 350,
+      s.aimPad ? 'Empty side drag looks / aims without firing.' : 'Aim pad off: drag FIRE to aim and shoot.',
       { size: 10, color: C.silver },
     );
 
-    button(this, VIEW_W / 2 - 100, y + h - 52, 200, 40, 'DONE', () => this.close(), C.gold);
+    button(
+      this,
+      x + 30,
+      y + 414,
+      250,
+      44,
+      'POSITION BUTTONS',
+      () => this.openPositions(),
+      C.ice,
+    );
+    button(this, x + w - 30 - 200, y + 414, 200, 44, 'DONE', () => this.close(), C.gold);
 
     this.input.keyboard?.on('keydown-ESC', () => this.close());
     this.input.keyboard?.on('keydown-BACKSPACE', () => this.close());
@@ -151,7 +170,12 @@ export class SettingsScene extends Phaser.Scene {
       g.lineStyle(active ? 2 : 1.5, active ? C.gold : C.steel, active ? 1 : 0.55);
       g.strokeRoundedRect(bx + 0.75, y + 0.75, w - 1.5, h - 1.5, 10);
       this.add
-        .text(bx + w / 2, y + h / 2, opt.label, textStyle({ size: 10, color: active ? C.gold : C.silver, bold: true }))
+        .text(
+          bx + w / 2,
+          y + h / 2,
+          opt.label,
+          textStyle({ size: 10, color: active ? C.gold : C.silver, bold: true }),
+        )
         .setOrigin(0.5);
       const zone = this.add.zone(bx, y, w, h).setOrigin(0, 0).setInteractive({ useHandCursor: true });
       zone.on('pointerdown', () => {
@@ -165,7 +189,14 @@ export class SettingsScene extends Phaser.Scene {
   private set(patch: Partial<Settings>): void {
     saveSettings(patch);
     applyTouchSettings();
+    if (patch.haptics) buzz(24);
     this.scene.restart({ from: this.from });
+  }
+
+  private openPositions(): void {
+    if (this.scene.isActive('ControlsEdit')) return;
+    Sfx.play('ui_click');
+    this.scene.launch('ControlsEdit', { from: 'Settings' });
   }
 
   private close(): void {

@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { CLASSES, VIEW_H, VIEW_W } from '@shared';
 import { C, css } from '../art/palette';
-import { playerKey } from '../art/sprites';
+import { PLAYER_ART_SCALE, playerKey } from '../art/sprites';
 import { TouchControls } from '../input/TouchControls';
 import { session } from '../net/Session';
 import { label, panel, textStyle } from '../ui/theme';
@@ -51,7 +51,7 @@ export class NetHudScene extends Phaser.Scene {
     const coarse = navigator.maxTouchPoints > 0;
 
     panel(this, 18, 16, 274, 74, C.ink, 0.86);
-    this.add.image(46, 52, playerKey(def.id, 'down', 'idle', 0)).setScale(1.45).setDepth(2);
+    this.add.image(46, 52, playerKey(def.id, 'down', 'idle', 0)).setScale(1.45 / PLAYER_ART_SCALE).setDepth(2);
     this.nameText = label(this, 78, 24, def.name.toUpperCase(), {
       size: 13,
       color: def.color,

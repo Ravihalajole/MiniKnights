@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { TILE_SIZE, Tile, type DungeonFloor, type DungeonRoom } from '@shared';
 import { C } from '../art/palette';
+import { paintWallShadows } from '../art/tileShade';
 
 interface RoomLayer {
   rt: Phaser.GameObjects.RenderTexture;
@@ -56,6 +57,7 @@ export class DungeonView {
         else rt.batchDraw(`tile_floor_${variant}`, vx, vy);
       }
     }
+    paintWallShadows(rt, this.floor, { x: room.x, y: room.y, w: room.w, h: room.h });
     rt.endDraw();
     const tint = THEME_TINT[this.floor.theme];
     if (tint && tint !== 0xffffff) {

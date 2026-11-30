@@ -9,6 +9,13 @@ export interface ControlSlot {
   r: number;
 }
 
+export interface ControlOffset {
+  x: number;
+  y: number;
+}
+
+export type ControlOffsets = Partial<Record<ControlKey, ControlOffset>>;
+
 /** Base layout, anchored to the bottom-right of the 960-wide design screen. */
 const BASE: (Omit<ControlSlot, 'x' | 'y'> & { dx: number; dy: number })[] = [
   { key: 'fire', dx: -84, dy: -88, r: 46 },
@@ -29,21 +36,31 @@ export function controlScale(scale: number): number {
  * Build the touch button layout for a screen whose gameplay area ends at
  * `rightEdge`. `scale` grows the buttons and their spacing together so they
  * never overlap; `leftHanded` mirrors the whole cluster around the 960 px
- * design centre, which keeps the same edge padding on wide phones.
+ * design centre; `offsets` nudges individual buttons from their default slot.
+ * Every button is clamped fully on-screen, even with a stale saved offset.
  */
 export function buildControlLayout(
   rightEdge: number,
   scale: number,
   leftHanded: boolean,
+  offsets: ControlOffsets = {},
 ): ControlSlot[] {
   const s = controlScale(scale);
+  const minX = VIEW_W - rightEdge; // left screen edge in centred UI space
+  const maxX = rightEdge; // right screen edge
   return BASE.map((b) => {
-    const x = rightEdge + b.dx * s;
+    const offset = offsets[b.key];
+    const ox = offset && Number.isFinite(offset.x) ? offset.x : 0;
+    const oy = offset && Number.isFinite(offset.y) ? offset.y : 0;
+    const r = b.r * s;
+    const baseX = rightEdge + b.dx * s + ox;
+    const baseY = VIEW_H + b.dy * s + oy;
+    const x = leftHanded ? VIEW_W - baseX : baseX;
     return {
       key: b.key,
-      x: leftHanded ? VIEW_W - x : x,
-      y: VIEW_H + b.dy * s,
-      r: b.r * s,
+      x: Math.min(maxX - r - 4, Math.max(minX + r + 4, x)),
+      y: Math.min(VIEW_H - r - 4, Math.max(r + 4, baseY)),
+      r,
     };
   });
 }
