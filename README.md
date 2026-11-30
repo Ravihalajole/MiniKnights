@@ -3,8 +3,9 @@
 A LAN multiplayer 2D action game for Android and the browser. One authoritative
 Node process runs the match — inside the Android app when a phone hosts, or on a
 computer when one is available. Phones join over Wi-Fi or a hotspot with a
-four-letter room code. All art is generated procedurally at boot and all audio is synthesized
-with Web Audio — the repository contains no binary game assets.
+four-letter room code. Characters, FX and UI are generated procedurally at boot,
+all audio is synthesized with Web Audio, and the home screen uses one painted
+backdrop (`client/public/art/menu-hall.jpg`).
 
 - **PvP arena** — first to 5 rounds, perk draft between rounds, crates, hazards,
   sudden death, dash knockback and a slow-motion final kill.
@@ -46,8 +47,8 @@ docs/      GDD, SRS, architecture, art/audio spec, roadmap
 
 ## Testing
 
-`npm run verify` runs TypeScript in strict mode and the Vitest suite (214 tests,
-32 files): protocol fuzzing, dungeon/arena map validation, collision, weapons,
+`npm run verify` runs TypeScript in strict mode and the Vitest suite (220 tests,
+33 files): protocol fuzzing, dungeon/arena map validation, collision, weapons,
 perk matrix, co-op and PvP match flow, room lifecycle, host migration,
 reconnect, avatar look packing and unlocks, profile persistence/XP, quality
 tiers and snapshot budgets.
@@ -77,5 +78,5 @@ instead with `npm start`.
 
 Phases 1–5 are code-complete: movement, combat, procedural art/audio, co-op
 dungeon, PvP arena, and the networking stack. Phase 6 (Android packaging,
-performance, robustness, profile and cosmetics) is in progress at `0.7.3`; the
+performance, robustness, profile and cosmetics) is in progress at `0.7.4`; the
 physical multi-device gates need real phones.

@@ -172,6 +172,7 @@ over LAN via `ws://<ip>:8080/ws` and load the client from `http://<ip>:8080`.
 | FR-UI-08 | Avatar cosmetics MUST unlock by profile level, and a locked item MUST never be equipped from a tampered save. | Look packing/unlock tests |
 | FR-UI-09 | A player's look MUST be relayed to the lobby and to every `MatchStart`, so remote avatars match on all phones. | Protocol + room tests; two-phone check |
 | FR-UI-10 | XP MUST be awarded once per finished online match or co-op run, and shown as a level/XP reward. | Profile reward tests; on-device match check |
+| FR-UI-11 | The main menu MUST draw the painted dungeon-camp background full-bleed and arrange controls in side columns, keeping the campfire and title unclipped. | `backdrop.test.ts`; no gaps at 16:9/wide aspects; all actions tap-reachable |
 
 ### 3.6 Packaging & deployment (FR-PKG)
 

@@ -1218,6 +1218,38 @@ classic LAN game browser:
 - [ ] Confirm browser guests still join through the HTTP QR/manual flow, and
       that a network which blocks broadcasts falls back cleanly.
 
+## P6-14 Painted home screen (0.7.4)
+
+The menu previously drew a flat slate backdrop. It now uses the painted dungeon
+camp as a full-bleed background and arranges every control around the art so the
+campfire stays visible:
+
+- `client/public/art/menu-hall.jpg` (2000×1116) is loaded once as `menu-bg`.
+  `client/src/ui/backdrop.ts` computes a cover rectangle, so 16:9, wide phone
+  and tall windows all fill without gaps; a 46% vertical focus keeps the fire in
+  view and only crops the outer rune wall.
+- The title sits in the dark central arch. Play controls form a left column
+  (solo, host/join, rejoin, profile), and the four classes form a compact right
+  roster with portrait, role, HP/speed and a `CLASS BRIEF` panel. A bottom bar
+  holds sound/performance toggles, art/audio/bestiary/controls and key hints.
+- All previous actions, shortcuts (H/J/R/P/G/L/B/C/M/F2/1–4) and the
+  deep-link/rejoin flow are unchanged. Tapping the selected class still starts
+  the sandbox.
+- `client/test/backdrop.test.ts` covers the cover maths and verifies the shipped
+  asset is a wide JPEG.
+
+**DoD**
+
+- [x] `npm run verify` (220 tests / 33 files), typecheck clean.
+- [x] `npm run build` copies `art/menu-hall.jpg` into `client/dist/art/`.
+- [ ] On a phone: confirm the art fills the screen with no bars, the campfire is
+      visible between the two columns, and the title is readable over the arch.
+- [ ] Confirm every menu action is reachable by touch (solo, host, join,
+      rejoin when present, profile, four class rows, both toggles and four tools)
+      and that no control overlaps another.
+- [ ] Confirm rotation/aspect changes and a browser window still fill the
+      background without gaps.
+
 ## Phase 6 Gate
 
 ```bash

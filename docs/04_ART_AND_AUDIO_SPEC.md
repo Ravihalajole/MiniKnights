@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Version | 1.3 (0.7.0 avatars) |
+| Version | 1.4 (0.7.4 home art) |
 | Date | 2026-11-29 |
 | Style | Smooth chibi art (2× supersampled), rounded silhouettes, glossy visors, lit walls |
-| Asset source | 100% procedural at runtime (Canvas pixel matrices + Web Audio synthesis) |
-| Binary assets | **None.** No PNG/JPG/MP3/WAV/font files at runtime |
+| Asset source | Procedural at runtime (Canvas pixel matrices + Web Audio synthesis), plus one painted menu backdrop |
+| Binary assets | One JPEG: `client/public/art/menu-hall.jpg`. No other image, audio or font files |
 
 ---
 
@@ -295,6 +295,9 @@ perk damage, green for heal. Rise 28 px, 700 ms, 80 ms punch scale.
   enemies as 2 px `Blood` dots only when within 300 px (co-op), boss skull icon.
 - Touch buttons: 88 px diameter primary, 72 px secondary, 8 px gap, 60% opacity idle → 90% on
   press, with a 2 px `Bone` glyph drawn procedurally (not text) for fire/dash/swap/skill.
+- Home screen: one painted 2000×1116 dungeon-camp JPEG is drawn with a cover fit
+  (`client/src/ui/backdrop.ts`), a 14% `Void` wash and drifting embers. Play controls sit in the
+  left column, the class roster in the right column, and the campfire stays visible between them.
 - Safe areas: read `env(safe-area-inset-*)` via a hidden DOM probe and apply to HUD margins.
 
 ---
