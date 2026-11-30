@@ -11,6 +11,8 @@ import {
   needsServerAddress,
   savePlayerName,
 } from '../net/NetClient';
+import { guestHint, isLoopbackAddress, phoneHostAddress } from '../net/phonehost';
+import { phoneHostSupported, startPhoneHost } from '../native';
 import { ClassPicker } from '../net/ClassPicker';
 import { HtmlField } from '../net/HtmlField';
 import { session } from '../net/Session';
@@ -26,7 +28,10 @@ export class HostScene extends Phaser.Scene {
   private mode: Mode = 'coop';
   private nameField!: HtmlField;
   private addressField: HtmlField | null = null;
+  private serverHint: Phaser.GameObjects.Text | null = null;
+  private serverBtn: { text: Phaser.GameObjects.Text; setActive: (on: boolean) => void } | null = null;
   private needsServer = false;
+  private phoneHosting = false;
   private picker!: ClassPicker;
   private countText!: Phaser.GameObjects.Text;
   private error!: Phaser.GameObjects.Text;
@@ -63,7 +68,7 @@ export class HostScene extends Phaser.Scene {
     }).setOrigin(0.5);
 
     if (this.needsServer) {
-      label(this, VIEW_W / 2, 84, 'A computer on this Wi-Fi runs the arena server.', {
+      label(this, VIEW_W / 2, 84, 'Host on this phone, or connect to a computer running npm start.', {
         size: 11,
         color: C.silver,
         align: 'center',
@@ -103,15 +108,20 @@ export class HostScene extends Phaser.Scene {
 
     if (this.needsServer) {
       label(this, LEFT, yServer, 'SERVER ADDRESS', { size: 10, color: C.steel, letterSpacing: 2 });
+      if (phoneHostSupported()) {
+        this.serverBtn = button(this, LEFT + WIDTH - 150, yServer - 6, 150, 24, 'RUN SERVER', () => {
+          void this.ensurePhoneServer();
+        }, C.leaf);
+      }
       this.addressField = new HtmlField(this, LEFT, yServer + 18, WIDTH, 28, {
         maxLength: 40,
         placeholder: '192.168.1.20:8080',
       });
       this.addressField.value = loadHostAddress();
-      label(this, LEFT, yServer + 48, 'Run npm start on that computer. Remembered for next time.', {
+      this.serverHint = label(this, LEFT, yServer + 48, this.defaultServerHint(), {
         size: 8,
         color: C.steel,
-      });
+      }).setWordWrapWidth(WIDTH);
     }
 
     label(this, LEFT, yName, 'CALLSIGN', { size: 10, color: C.steel, letterSpacing: 2 });
@@ -181,6 +191,41 @@ export class HostScene extends Phaser.Scene {
     this.refreshCount();
   }
 
+  private defaultServerHint(): string {
+    return phoneHostSupported()
+      ? 'Leave blank to host on this phone, or run npm start on a computer.'
+      : 'Run npm start on that computer. Remembered for next time.';
+  }
+
+  /**
+   * Boot the authoritative server inside the app, then point this client at it.
+   * Reuses an already-running server, so pressing the button twice is harmless.
+   */
+  private async ensurePhoneServer(): Promise<boolean> {
+    if (this.busy) return false;
+    this.setBusy(true, 'Starting the arena server on this phone…');
+    try {
+      const host = await startPhoneHost();
+      const address = phoneHostAddress(host.port);
+      if (this.addressField) this.addressField.value = address;
+      applyHostAddress(address);
+      this.phoneHosting = true;
+      this.serverBtn?.setActive(true);
+      this.serverBtn?.text.setText('SERVER ON');
+      this.serverHint?.setText(guestHint(host.primary, host.port));
+      this.serverHint?.setColor(css(C.gold));
+      this.setBusy(false, '');
+      Sfx.play('ui_confirm');
+      return true;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      console.warn('[MK] phone host failed', err);
+      this.setBusy(false, message);
+      Sfx.play('ui_error');
+      return false;
+    }
+  }
+
   private setBusy(on: boolean, text = ''): void {
     this.busy = on;
     this.error.setColor(css(on ? C.silver : C.blood));
@@ -200,6 +245,12 @@ export class HostScene extends Phaser.Scene {
       return;
     }
     if (this.needsServer) {
+      const typed = (this.addressField?.value ?? '').trim();
+      // Blank or loopback means "host here": boot the embedded server first.
+      if ((!typed || isLoopbackAddress(typed)) && !this.phoneHosting) {
+        const started = await this.ensurePhoneServer();
+        if (!started) return;
+      }
       const address = applyHostAddress(this.addressField?.value ?? '');
       if (!address) {
         this.setBusy(false, 'Enter the server address, e.g. 192.168.1.20:8080.');

@@ -17,7 +17,7 @@ jobs:
   build:
     name: Build debug APK
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -34,7 +34,8 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           # setup-android splits this on spaces; newlines become one package name.
-          packages: 'platforms;android-36 build-tools;36.0.0 platform-tools'
+          # NDK + CMake are required by the embedded Node.js runtime.
+          packages: 'platforms;android-36 build-tools;36.0.0 platform-tools ndk;27.3.13750724 cmake;3.22.1'
 
       - uses: gradle/actions/setup-gradle@v4
 
@@ -44,7 +45,7 @@ jobs:
       - name: Verify
         run: npm run verify
 
-      - name: Build web client
+      - name: Build web client + phone host bundle
         run: npm run build
 
       - name: Sync Capacitor

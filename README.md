@@ -1,8 +1,9 @@
 # MiniKnights
 
-A LAN multiplayer 2D action game for Android and the browser. One Node process
-is authoritative; phones join over Wi-Fi or a hotspot with a four-letter room
-code. All art is generated procedurally at boot and all audio is synthesized
+A LAN multiplayer 2D action game for Android and the browser. One authoritative
+Node process runs the match — inside the Android app when a phone hosts, or on a
+computer when one is available. Phones join over Wi-Fi or a hotspot with a
+four-letter room code. All art is generated procedurally at boot and all audio is synthesized
 with Web Audio — the repository contains no binary game assets.
 
 - **PvP arena** — first to 5 rounds, perk draft between rounds, crates, hazards,
@@ -43,8 +44,8 @@ docs/      GDD, SRS, architecture, art/audio spec, roadmap
 
 ## Testing
 
-`npm run verify` runs TypeScript in strict mode and the Vitest suite (121 tests,
-18 files): protocol fuzzing, dungeon/arena map validation, collision, weapons,
+`npm run verify` runs TypeScript in strict mode and the Vitest suite (128 tests,
+20 files): protocol fuzzing, dungeon/arena map validation, collision, weapons,
 perk matrix, co-op and PvP match flow, room lifecycle, host migration,
 reconnect, quality tiers and snapshot budgets.
 
@@ -55,8 +56,9 @@ time, bandwidth, drops and memory.
 
 See **[README_ANDROID_BUILD.md](README_ANDROID_BUILD.md)**. The short version:
 push to GitHub, download the `miniknights-debug-apk` artifact from the Android
-APK workflow, install it on the phones, and run the host on a PC or on the
-phone's Ubuntu environment.
+APK workflow, and install it on the phones. One phone taps **RUN SERVER** on the
+Host screen and the others join with its LAN address; a PC can host instead with
+`npm start`.
 
 ## Docs
 

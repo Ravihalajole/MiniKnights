@@ -2,23 +2,47 @@
 
 MiniKnights ships as a Capacitor Android shell around the same web client the
 browser runs. The shell adds a landscape fullscreen window, a wake lock, a
-native back button and cleartext LAN networking. **The game server is not in the
-APK**: one device (a PC, or a phone running the Ubuntu environment) hosts
-`npm start`, and every phone connects to it over Wi-Fi or a hotspot.
-
-> **The APK is a client, not a server.** "Create room" asks the game server to
-> open a room; it does not start a server on the phone. On the Host screen enter
-> the address of the computer running `npm start` (for example
-> `192.168.1.20:8080`). It is remembered, so later launches skip the step.
+native back button, cleartext LAN networking **and the authoritative game
+server**, so one phone can host a match and the others join it. No computer is
+required. A computer (or the Ubuntu environment on a phone) can still host
+instead, which is handy for bigger screens and debugging.
 
 ## What you get
 
 - `miniknights-debug.apk` — installable, signed with the standard Android debug
   key. Good for testing on your own devices, not for Play Store upload.
-- App id `com.miniknights.game`, version `0.5.2` (versionCode 7).
-- Landscape, edge-to-edge fullscreen (status and navigation bars hidden), screen kept
-  awake during a match. The canvas matches the phone aspect instead of letterboxing.
+- App id `com.miniknights.game`, version `0.6.0` (versionCode 8), arm64 only.
+- Landscape, edge-to-edge fullscreen (status and navigation bars hidden), screen
+  kept awake during a match. The canvas matches the phone aspect instead of
+  letterboxing.
+- **Host on this phone**: the Node server runs inside the app, guests connect to
+  `ws://<host-ip>:8080`.
 - Launcher icon and splash screens generated from `tools/brand.ts`.
+
+The embedded server is the same `server/src` code as `npm start`, bundled to
+`client/dist/nodejs/index.js` by `npm run build:mobile`. One source of truth,
+two ways to run it.
+
+## Hosting, three ways
+
+| Who hosts | Guests do |
+|---|---|
+| **This phone** (no extra hardware) | Join screen → server address `192.168.x.x:8080` + the 4-letter code. |
+| A computer on the same Wi-Fi | `npm start`, then join with that computer's address. |
+| A browser tab on the host computer | Open `http://<pc-ip>:8080`, play in the browser. |
+
+### Hosting on the phone
+
+1. Open **HOST A LAN GAME**.
+2. Either tap **RUN SERVER**, or leave the address field blank and tap
+   **CREATE ROOM** — the app boots the server for you.
+3. The screen shows `Guests: 192.168.x.x:8080`. Read that address and the room
+   code out to the other players, or use **COPY ADDRESS** in the lobby.
+4. Keep the app open while you host. Android freezes backgrounded processes, so
+   the match would stall if you switch away.
+
+The first start takes a second or two (the Node runtime boots). After that the
+server stays up for the rest of the app session, so hosting again is instant.
 
 ## Option A — GitHub Actions (recommended)
 
@@ -29,7 +53,7 @@ GitHub and let the workflow build the APK:
    ```bash
    git init
    git add .
-   git commit -m "MiniKnights 0.5.0"
+   git commit -m "MiniKnights 0.6.0"
    git branch -M main
    git remote add origin https://github.com/<you>/MiniKnights.git
    git push -u origin main
@@ -46,24 +70,26 @@ GitHub and let the workflow build the APK:
 
 The workflow (`.github/workflows/android.yml`) runs `npm ci`, `npm run verify`,
 `npm run build`, `npx cap sync android`, then
-`./gradlew assembleDebug`. It installs JDK 21, Android SDK platform 36 and
-build-tools 36.0.0, and caches Gradle.
+`./gradlew assembleDebug`. It installs JDK 21, Android SDK platform 36,
+build-tools 36.0.0, **NDK 27.3.13750724 and CMake 3.22.1** (the Node runtime is
+native code), and caches Gradle.
 
 ### Cutting a version
 
 Bump the version in **one** place, `shared/src/version.ts`, then update
 `versionCode`/`versionName` in `android/app/build.gradle` and `package.json`.
-`/health`, the menu and the server all read the shared constant.
+`/health`, the menu, the server and the phone-host bundle all read the same
+value.
 
 ## Option B — local build
 
-Prerequisites: Node 22+, JDK 21, Android SDK with platform 36 and build-tools
-36.0.0 (`ANDROID_HOME` set).
+Prerequisites: Node 22+, JDK 21, Android SDK with platform 36, build-tools
+36.0.0, NDK 27.3.13750724 and CMake 3.22.1 (`ANDROID_HOME` set).
 
 ```bash
 npm ci
-npm run verify          # typecheck + 121 unit tests
-npm run build           # client/dist
+npm run verify          # typecheck + 128 unit tests
+npm run build           # client/dist + the phone-host bundle
 npm run cap:sync        # copies dist + plugins into android/
 cd android && sh gradlew assembleDebug
 ```
@@ -74,21 +100,27 @@ One-shot equivalent: `npm run android:apk`.
 On a machine without a local `node_modules/.bin` (some Android mounts forbid
 symlinks) every script goes through `tools/run.mjs`, which falls back to
 `/root/mk_deps`. `npm run cap:sync` invokes the Capacitor CLI by path for the
-same reason.
+same reason. If the mount also forbids executing files, `tools/build-mobile.mjs`
+finds an executable `esbuild` elsewhere instead of failing.
 
 ## Install and play over a hotspot
 
-1. **Host** on a computer (or the Ubuntu environment on a phone):
-   ```bash
-   npm start          # listens on 0.0.0.0:8080
-   ```
-   Note the LAN address printed at boot (`http://192.168.x.x:8080`).
-2. Connect every phone to the same Wi-Fi network, or enable the host phone's
-   hotspot and connect the others to it.
-3. Open MiniKnights → **JOIN** → enter the four-letter room code and the host
-   address (`192.168.x.x:8080`). The address is remembered for next time.
-4. The host creates a room (PvP arena or co-op dungeon), everyone readies up,
-   and the match starts.
+1. Turn on the hotspot on the phone that will host, or put every phone on the
+   same Wi-Fi.
+2. Open MiniKnights on the host → **HOST A LAN GAME** → **RUN SERVER** (or just
+   leave the address blank) → **CREATE ROOM**.
+3. On the other phones → **JOIN** → the address shown on the host
+   (`192.168.x.x:8080`) and the four-letter room code.
+4. Everyone readies up and the match starts.
+
+If a PC hosts instead:
+
+```bash
+npm start          # listens on 0.0.0.0:8080
+```
+
+Note the LAN address printed at boot (`http://192.168.x.x:8080`) and type it on
+the Join screen. The address is remembered for next time.
 
 > The app allows cleartext HTTP/WS because the host is a private LAN address.
 > It never contacts the public internet.
@@ -109,16 +141,20 @@ encoder lives in `tools/png.ts`.
 | Symptom | Fix |
 |---|---|
 | `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | The installed build used another key. Uninstall the old app, then install again. |
+| `INSTALL_FAILED_NO_MATCHING_ABIS` | This build ships `arm64-v8a` only (it embeds Node). Every phone from the last several years is arm64; a 32-bit-only device is not supported. |
 | App opens to a black screen | Check `adb logcat` for WebGL errors. Phaser falls back to Canvas automatically; compare with `?renderer=canvas` in Chrome on the same phone to isolate the renderer. |
-| "Could not reach the host" after CREATE ROOM | The APK has no server of its own. Run `npm start` on a computer on the same Wi-Fi and type its address (`ip:8080`) on the Host screen. |
+| "Could not reach the host" after CREATE ROOM | Tap **RUN SERVER** first, or clear the address field so the app hosts on this phone. If you meant to use a computer, check `npm start` is running and the address is `ip:8080`. |
+| "The phone server could not start" | Port 8080 is already taken on the phone, or the runtime failed to boot. Restart the app and try again; `adb logcat` shows the Node log. |
+| Hosting stops when I switch apps | Expected: Android freezes background processes. Keep the game in the foreground while hosting. |
+| Guests cannot reach the hosting phone | Same Wi-Fi/hotspot, and "client isolation"/"AP isolation" must be off on the hotspot. Some carriers block phone-to-phone traffic on their hotspots. |
 | "No room with that code" | The code is case-insensitive but must be four letters; confirm the host is still running. |
 | Connects in Chrome but not in the APK | Phone and host are on different subnets, or the host firewall blocks TCP 8080. Disable client isolation on the router/hotspot. |
 | "Your game is a different version" | Rebuild the APK and reload the browser tab; client and server must be the same commit. |
 | Screen dims mid-match | Keep-awake needs the app in the foreground; check battery saver is not killing the app. |
-| Back button exits instead of pausing | Only the in-match scene intercepts back. Menus use the platform default. |
+| Back gesture does nothing | Builds before 0.5.2 had no back handler. Install 0.6.0+; back pauses in a match and goes back one screen in menus. |
 | Icon still shows the old artwork | Uninstall/reinstall, or clear the launcher cache; Android caches adaptive icons aggressively. |
-| Black bars on the sides or a visible status bar | Builds before 0.5.1 letterboxed 16:9. Uninstall the old app, install 0.5.1+, and the canvas fills the display. |
-| Gradle cannot find SDK 36 | Install `platforms;android-36` and `build-tools;36.0.0`, or let the GitHub workflow do it. |
+| Black bars on the sides or a visible status bar | Builds before 0.5.1 letterboxed 16:9. Uninstall the old app, install 0.6.0+, and the canvas fills the display. |
+| Gradle cannot find SDK 36 / NDK | Install `platforms;android-36`, `build-tools;36.0.0`, `ndk;27.3.13750724`, `cmake;3.22.1`, or let the GitHub workflow do it. |
 
 ## Release signing (later)
 

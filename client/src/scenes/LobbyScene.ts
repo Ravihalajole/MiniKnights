@@ -14,6 +14,7 @@ import {
 import { C, css } from '../art/palette';
 import { Sfx } from '../audio/sfx';
 import { drawQr } from '../net/QrView';
+import { isLoopbackAddress } from '../net/phonehost';
 import { session } from '../net/Session';
 import { button, label, panel } from '../ui/theme';
 import { centerUiCamera, uiLeft, uiWidth } from '../view';
@@ -28,6 +29,9 @@ export class LobbyScene extends Phaser.Scene {
   private codeText!: Phaser.GameObjects.Text;
   private hintText!: Phaser.GameObjects.Text;
   private statusText!: Phaser.GameObjects.Text;
+  private scanLabel!: Phaser.GameObjects.Text;
+  private copyBtn: { text: Phaser.GameObjects.Text } | null = null;
+  private phoneShare = false;
   private readyBtn!: { text: Phaser.GameObjects.Text; setActive: (on: boolean) => void };
   private startBtn!: { text: Phaser.GameObjects.Text; setActive: (on: boolean) => void };
   private shareText!: Phaser.GameObjects.Text;
@@ -92,7 +96,7 @@ export class LobbyScene extends Phaser.Scene {
     }).setOrigin(0.5);
 
     panel(this, 24, 110, 264, 360, C.ink, 0.86);
-    label(this, 40, 122, 'SCAN TO JOIN', { size: 10, color: C.steel, letterSpacing: 2 });
+    this.scanLabel = label(this, 40, 122, 'SCAN TO JOIN', { size: 10, color: C.steel, letterSpacing: 2 });
     this.shareText = label(this, 156, 366, 'building link…', {
       size: 9,
       color: C.silver,
@@ -100,7 +104,7 @@ export class LobbyScene extends Phaser.Scene {
     })
       .setOrigin(0.5, 0)
       .setWordWrapWidth(236);
-    button(this, 40, 404, 232, 28, 'COPY LINK', () => void this.copyLink(), C.ice);
+    this.copyBtn = button(this, 40, 404, 232, 28, 'COPY LINK', () => void this.copyLink(), C.ice);
     label(this, 40, 438, 'ARENA VOTE · PVP', { size: 9, color: C.steel, letterSpacing: 1 });
 
     panel(this, 304, 110, 632, 360, C.ink, 0.86);
@@ -344,6 +348,11 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   private async loadShare(code: string): Promise<void> {
+    const override = window.__MK_HOST__;
+    if (override && isLoopbackAddress(override)) {
+      await this.loadPhoneShare(override);
+      return;
+    }
     let host = window.location.host;
     if (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost') {
       try {
@@ -362,15 +371,40 @@ export class LobbyScene extends Phaser.Scene {
     this.qr = drawQr(this, this.shareUrl, 156, 240, 200);
   }
 
+  /**
+   * Hosting inside the APK: the phone serves game traffic but no web page, so a
+   * link would lead nowhere. Show the address the guests must type instead.
+   */
+  private async loadPhoneShare(address: string): Promise<void> {
+    let shown = address;
+    try {
+      const res = await fetch(`http://${address}/api/net`, { cache: 'no-store' });
+      const info = (await res.json()) as { port?: number; lan?: string[] };
+      const ip = info.lan?.[0];
+      if (ip) shown = `${ip}:${info.port ?? 8080}`;
+    } catch (err) {
+      console.warn('[MK] could not read phone host address', err);
+    }
+    this.shareUrl = shown;
+    this.phoneShare = true;
+    this.scanLabel.setText('HOST ADDRESS');
+    this.copyBtn?.text.setText('COPY ADDRESS');
+    this.shareText.setText(`${shown}\nTYPE THIS ON THE OTHER PHONES`);
+    this.qr?.destroy();
+    this.qr = null;
+  }
+
   private async copyLink(): Promise<void> {
     if (!this.shareUrl) return;
     try {
       await navigator.clipboard.writeText(this.shareUrl);
-      this.hintText.setText('LINK COPIED — SEND IT TO YOUR FRIENDS');
+      this.hintText.setText(
+        this.phoneShare ? 'ADDRESS COPIED — TYPE IT ON THE OTHER PHONES' : 'LINK COPIED — SEND IT TO YOUR FRIENDS',
+      );
       Sfx.play('ui_confirm');
     } catch (err) {
       console.warn('[MK] clipboard blocked', err);
-      this.hintText.setText('COPY BLOCKED — READ THE LINK UNDER THE QR');
+      this.hintText.setText('COPY BLOCKED — READ THE ADDRESS UNDER THE LABEL');
       Sfx.play('ui_error');
     }
   }

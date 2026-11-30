@@ -16,6 +16,12 @@ const config: CapacitorConfig = {
     // http origin so ws://<lan-ip>:8080 is not blocked as mixed content.
     androidScheme: 'http',
   },
+  plugins: {
+    // The embedded Node server boots only when the player hosts on the phone.
+    Nodejs: {
+      startMode: 'manual',
+    },
+  },
 };
 
 export default config;

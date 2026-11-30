@@ -1,41 +1,14 @@
 import { createServer } from 'node:http';
-import { WebSocketServer } from 'ws';
 import { encodeQr } from '@shared';
 import { config, lanAddresses, primaryLan } from './config';
 import { createHttpHandler } from './http';
-import { Connection } from './net/connection';
 import { Manager } from './net/manager';
+import { attachGameSocket } from './net/socket';
 import { logger } from './util/logger';
 
 const manager = new Manager();
 const httpServer = createServer(createHttpHandler(manager));
-const wss = new WebSocketServer({ noServer: true, maxPayload: config.maxMessageBytes });
-const live = new Set<Connection>();
-
-httpServer.on('upgrade', (req, socket, head) => {
-  const path = new URL(req.url ?? '/', 'http://localhost').pathname;
-  if (path !== '/ws') {
-    socket.destroy();
-    return;
-  }
-  wss.handleUpgrade(req, socket, head, (ws) => {
-    const conn = new Connection(ws, req);
-    live.add(conn);
-    manager.attach(conn);
-    const onClose = conn.onClose;
-    conn.onClose = (c) => {
-      live.delete(c);
-      onClose(c);
-    };
-    logger.debug('connection-open', { conn: conn.id, remote: conn.remote });
-  });
-});
-
-wss.on('error', (err) => logger.error('ws-server-error', { err: err.message }));
-
-const heartbeat = setInterval(() => {
-  for (const conn of [...live]) conn.heartbeat();
-}, config.heartbeatMs);
+const socket = attachGameSocket(httpServer, manager);
 
 function qrAscii(text: string): string[] {
   try {
@@ -87,9 +60,8 @@ function shutdown(signal: string): void {
   if (shuttingDown) return;
   shuttingDown = true;
   logger.info('shutdown', { signal });
-  clearInterval(heartbeat);
+  socket.close();
   manager.shutdown();
-  wss.close();
   httpServer.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 1500);
 }

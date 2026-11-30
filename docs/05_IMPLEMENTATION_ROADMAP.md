@@ -785,6 +785,33 @@ cd android && ./gradlew assembleDebug
 - [ ] Two phones on a hotspot complete a co-op run and a PvP match.
 - [ ] `npm run verify` passes from a clean clone.
 
+## P6-06 Phone-hosted server (embedded Node)
+
+Requested after the Phase 6 gate: *"can't one phone host, and another join?"*
+Until this point the APK shipped only the client, so hosting always needed a
+computer running `npm start`.
+
+- [x] `server/src/net/socket.ts`: one `/ws` upgrade + heartbeat wiring, shared by the desktop and
+      the phone server.
+- [x] `server/src/net/mobileServer.ts` + `server/src/mobile.ts`: the game server without static
+      file hosting, plus `/api/net` so the app can display its own LAN address.
+- [x] `tools/build-mobile.mjs`: esbuild bundles it into `client/dist/nodejs/index.js` (311 KB).
+- [x] `@capawesome/capacitor-nodejs` (Node 24) runs the bundle on a background thread,
+      `startMode: 'manual'` so it only boots when the player hosts.
+- [x] Host screen: **RUN SERVER**; a blank address auto-hosts on CREATE ROOM; the screen shows
+      `Guests: <ip>:8080`.
+- [x] Lobby shows the host address (no dead link or QR) when the phone is the server.
+- [x] `client/src/net/phonehost.ts`: loopback detection and guest-hint formatting, with tests.
+- [x] Server tests: `/api/net`, the hello/welcome handshake, and "no static page served".
+- [ ] Two-phone hotspot test: host on the phone, guest joins, co-op + PvP.
+
+**DoD**
+
+- [x] The same `server/src` code runs on the phone and on a PC; no second implementation.
+- [x] The bundle runs under plain Node (`PORT=8099 node client/dist/nodejs/index.js` answers
+      `/api/net`) and inside the Capacitor runtime.
+- [ ] A guest joins a phone-hosted room over a hotspot and finishes a match.
+
 ## Phase 6 Gate
 
 ```bash
@@ -792,7 +819,7 @@ npm run verify
 npm run build
 npx cap sync android
 cd android && ./gradlew assembleDebug
-# install app-debug.apk on 2 phones, host on PC, play over hotspot
+# install app-debug.apk on 2 phones, host on one of them, play over hotspot
 ```
 
 **3-bullet checklist**
@@ -805,7 +832,7 @@ cd android && ./gradlew assembleDebug
 
 | Check | Result |
 |---|---|
-| `npm run verify` | 121 tests pass (18 files), typecheck clean |
+| `npm run verify` | 128 tests pass (20 files), typecheck clean |
 | `npm run build` | 1.44 MB JS (407 KB gzip) + 4 lazy Capacitor chunks |
 | `npm run gen:brand` | 15 launcher PNGs (legacy + adaptive foreground, 5 densities) and 11 splash screens |
 | `npm run cap:sync` | copies `dist/`, registers the App and Keep Awake plugins |
@@ -819,7 +846,9 @@ cd android && ./gradlew assembleDebug
 | Display | canvas fills the screen: 1200x540 on a 20:9 phone, 960-wide UI centred, bars hidden by `MainActivity` |
 | Back gesture | one `backButton` dispatcher walks the active scenes (`handleBack`), so menus navigate and the root menu exits the app |
 | Server address | APK Host/Join screens ask for `ip:8080`, persist it and point `wsUrl()` at that machine |
-| CI | `.github/workflows/android.yml` builds the debug APK on JDK 21 / SDK 36 and uploads the artifact |
+| Phone host | `server/src/mobile.ts` bundled to 311 KB; `/api/net` + hello/welcome verified by tests; same protocol as the PC server |
+| Phone host bundle | runs under plain Node (`PORT=8099 node client/dist/nodejs/index.js`) and answers `/api/net` |
+| CI | `.github/workflows/android.yml` builds the debug APK on JDK 21 / SDK 36 / NDK 27.3 / CMake 3.22 and uploads the artifact |
 
 **Deviations from the original plan**
 
@@ -841,10 +870,19 @@ cd android && ./gradlew assembleDebug
   hardware; the 10-minute soak and the automated reconnect/migration tests cover the code paths.
 - Texture atlas consolidation and a measured allocation audit were not attempted yet; the
   procedural texture set is already generated once at boot and shared through the texture cache.
+- Phone hosting embeds a Node runtime, so the APK grows by tens of MB and ships only the
+  `arm64-v8a` slice. The host must keep the app in the foreground because Android freezes
+  backgrounded processes; a foreground service is the follow-up if players need otherwise.
+- The embedded runtime can only boot once per app launch (plugin limitation). Leaving a room and
+  hosting again is fine because the server stays up; a hard restart of the server needs an app
+  restart.
+- A phone host is also a player, so it could tamper with its own build. The server stays
+  authoritative for every other player; a neutral PC host is still the anti-cheat option for
+  competitive matches.
 
-**Remaining before "Project complete":** install the CI artifact on two phones, play a co-op
-run and a PvP match over a hotspot, and record FPS, 1% low, heap growth and airplane-mode
-recovery on the weakest device.
+**Remaining before "Project complete":** install the CI artifact on two phones, host on one of
+them, play a co-op run and a PvP match over a hotspot, and record FPS, 1% low, heap growth and
+airplane-mode recovery on the weakest device.
 
 ---
 
