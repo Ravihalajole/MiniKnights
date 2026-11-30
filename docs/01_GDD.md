@@ -325,12 +325,18 @@ projectile trails capped at 6 px. When >50 projectiles, trails disable automatic
 
 ## 10. Progression & Meta
 
-- **No permanent upgrades.** Co-op gold buys in-run items only (weapons, heals, revive tokens).
+- **Cosmetics, not power.** Co-op gold buys in-run items only (weapons, heals, revive tokens).
+  Nothing earned outside a match changes damage, speed or health.
 - **Perks** are per-match in PvP, per-floor in co-op (shrine blessings).
-- **Unlocks:** all 4 classes and all 14 weapons available from first launch. Discovery is
-  through play, not grind.
-- **Stats screen:** damage dealt, accuracy, revives, damage taken, crates opened, barrels
-  detonated. Stored only in memory for the session (no accounts).
+- **Unlocks:** all 4 classes and all 14 weapons available from first launch. Suit colours,
+  patterns and headgear unlock at levels 1–10, so play earns style rather than stats.
+- **Player profile:** callsign, class, suit look (colour + pattern + headgear) and lifetime
+  online stats persist on the device. XP comes from finished PvP matches and co-op runs; the
+  level curve caps at 20. The look is sent to the room at join and on change, so other players
+  see the same avatar in the lobby and in the match.
+- **Match stats:** scoreboard kills/deaths for PvP and damage/kills/revives for co-op are shown
+  in-match. The profile keeps lifetime matches, wins, kills, deaths, deepest co-op floor and
+  play time; no account or cloud sync is required.
 
 ---
 

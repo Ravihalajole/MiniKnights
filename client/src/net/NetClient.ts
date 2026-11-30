@@ -1,4 +1,5 @@
 import { isNative } from '../native';
+import { loadProfile, saveProfile } from '../profile';
 import { normalizeHost } from './address';
 import {
   PROTOCOL_VERSION,
@@ -13,7 +14,6 @@ export type Snapshot = Extract<S2C, { t: 'snap' }>;
 export type NetStatus = 'idle' | 'connecting' | 'open' | 'reconnecting' | 'closed' | 'failed';
 
 const RECENT_KEY = 'mk.recent.v1';
-const NAME_KEY = 'mk.name.v1';
 const HOST_KEY = 'mk.host.v1';
 const RECONNECT_MS = 20_000;
 
@@ -23,19 +23,11 @@ export interface RecentHost {
 }
 
 export function loadPlayerName(): string {
-  try {
-    return localStorage.getItem(NAME_KEY) ?? '';
-  } catch {
-    return '';
-  }
+  return loadProfile().name;
 }
 
 export function savePlayerName(name: string): void {
-  try {
-    localStorage.setItem(NAME_KEY, name);
-  } catch {
-    /* ignore */
-  }
+  saveProfile({ name });
 }
 
 export function loadHostAddress(): string {
@@ -129,6 +121,7 @@ export class NetClient {
   playerId = 0;
   name = '';
   classId: ClassId = 'knight';
+  look = 0;
   room: RoomView | null = null;
   match: MatchStart | null = null;
   lastSnap: Snapshot | null = null;
@@ -165,9 +158,10 @@ export class NetClient {
     for (const fn of this.statusListeners) fn(status);
   }
 
-  connect(name: string, classId: ClassId): Promise<void> {
+  connect(name: string, classId: ClassId, look = 0): Promise<void> {
     this.name = name;
     this.classId = classId;
+    this.look = look;
     this.manualClose = false;
     this.token = '';
     this.playerId = 0;
@@ -216,7 +210,7 @@ export class NetClient {
         }
       }, 8000);
       ws.onopen = () => {
-        const hello: C2S = { t: 'hello', v: PROTOCOL_VERSION, name: this.name, classId: this.classId };
+        const hello: C2S = { t: 'hello', v: PROTOCOL_VERSION, name: this.name, classId: this.classId, look: this.look };
         if (reconnect && this.token) hello.token = this.token;
         ws.send(JSON.stringify(hello));
       };

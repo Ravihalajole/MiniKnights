@@ -18,5 +18,7 @@ export * from './maps/dungeon_collision';
 export * from './maps/dungeon_validate';
 export * from './coop';
 export * from './protocol';
+export * from './cosmetics';
+export * from './progression';
 export * from './qr';
 export * from './version';

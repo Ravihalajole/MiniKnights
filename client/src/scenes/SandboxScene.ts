@@ -24,6 +24,7 @@ import { World } from '../game/World';
 import { InputRouter } from '../input/InputRouter';
 import { qualityConfig } from '../quality';
 import { loadSettings, saveSettings } from '../settings';
+import { loadProfile } from '../profile';
 import type { PlayerHooks } from '../game/Player';
 
 export class SandboxScene extends Phaser.Scene {
@@ -138,6 +139,7 @@ export class SandboxScene extends Phaser.Scene {
       hooks,
       this.juice,
       loadSettings().autoFire,
+      loadProfile().look,
     );
     this.rig.snapTo(spawn.x, spawn.y);
     this.ambient = new Ambient(this, cam, qualityConfig().ambientParticles);

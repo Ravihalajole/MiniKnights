@@ -71,7 +71,7 @@ export class Room {
     code: string,
     mode: Mode,
     maxPlayers: number,
-    host: { conn: Connection; name: string; classId: ClassId; token: string },
+    host: { conn: Connection; name: string; classId: ClassId; look: number; token: string },
     hooks: RoomHooks,
   ) {
     this.code = code;
@@ -83,7 +83,7 @@ export class Room {
       const check = validateMap(this.map);
       if (!check.ok) logger.error('map-invalid', { room: code, errors: check.errors.join(' | ') });
     }
-    const player = this.createPlayer(host.conn, host.name, host.classId);
+    const player = this.createPlayer(host.conn, host.name, host.classId, host.look);
     if (player) {
       player.token = host.token;
       this.players.set(player.id, player);
@@ -91,7 +91,7 @@ export class Room {
     }
   }
 
-  private createPlayer(conn: Connection, name: string, classId: ClassId): PlayerEnt | null {
+  private createPlayer(conn: Connection, name: string, classId: ClassId, look = 0): PlayerEnt | null {
     let id = 1;
     while (this.players.has(id) && id <= this.maxPlayers) id++;
     if (id > this.maxPlayers) return null;
@@ -101,6 +101,7 @@ export class Room {
       token: '',
       name,
       classId,
+      look,
       ready: false,
       connected: true,
       ping: 0,
@@ -141,10 +142,10 @@ export class Room {
     };
   }
 
-  addPlayer(conn: Connection, name: string, classId: ClassId, token: string): { player?: PlayerEnt; error?: string } {
+  addPlayer(conn: Connection, name: string, classId: ClassId, token: string, look = 0): { player?: PlayerEnt; error?: string } {
     if (this.state !== 'lobby') return { error: 'IN_PROGRESS' };
     if (this.players.size >= this.maxPlayers) return { error: 'ROOM_FULL' };
-    const player = this.createPlayer(conn, name, classId);
+    const player = this.createPlayer(conn, name, classId, look);
     if (!player) return { error: 'ROOM_FULL' };
     player.token = token;
     this.players.set(player.id, player);
@@ -185,6 +186,18 @@ export class Room {
         p.classId = msg.classId;
         p.maxHp = CLASSES[msg.classId].maxHp;
         p.hp = p.maxHp;
+        this.broadcastRoom();
+        return;
+      }
+      case 'profile': {
+        if (this.state !== 'lobby') return this.err(p, 'IN_PROGRESS');
+        if (msg.name !== undefined) p.name = msg.name;
+        if (msg.classId !== undefined) {
+          p.classId = msg.classId;
+          p.maxHp = CLASSES[msg.classId].maxHp;
+          p.hp = p.maxHp;
+        }
+        if (msg.look !== undefined) p.look = msg.look;
         this.broadcastRoom();
         return;
       }
@@ -421,6 +434,7 @@ export class Room {
         id: p.id,
         name: p.name,
         classId: p.classId,
+        look: p.look,
         ready: p.ready,
         connected: p.connected,
         ping: p.ping,

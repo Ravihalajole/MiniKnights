@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { VIEW_H, VIEW_W, isCode, normalizeCode, type ClassId } from '@shared';
 import { C, css } from '../art/palette';
 import { Sfx } from '../audio/sfx';
-import { loadSettings } from '../settings';
+import { loadSettings, saveSettings } from '../settings';
 import { ClassPicker } from '../net/ClassPicker';
 import { HtmlField } from '../net/HtmlField';
 import {
@@ -180,6 +180,7 @@ export class JoinScene extends Phaser.Scene {
       return;
     }
     savePlayerName(name);
+    saveSettings({ classId: this.classId });
     this.setBusy(true, 'Knocking on the door…');
     try {
       await session.join(name, this.classId, code);

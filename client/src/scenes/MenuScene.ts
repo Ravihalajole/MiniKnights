@@ -1,9 +1,10 @@
 import Phaser from 'phaser';
 import { CLASSES, CLASS_LIST, GAME_LABEL, GAME_VERSION, VIEW_H, VIEW_W, type ClassId } from '@shared';
 import { C, css } from '../art/palette';
-import { PLAYER_ART_SCALE, playerKey } from '../art/sprites';
+import { PLAYER_ART_SCALE, ensurePlayerLook, playerKey } from '../art/sprites';
 import { Sfx } from '../audio/sfx';
 import { loadSettings, saveSettings } from '../settings';
+import { loadProfile } from '../profile';
 import { exitApp } from '../native';
 import { button, label, panel, textStyle } from '../ui/theme';
 import { centerUiCamera, uiLeft, uiRight, uiWidth } from '../view';
@@ -16,6 +17,7 @@ const GAP = 16;
 export class MenuScene extends Phaser.Scene {
   private selected = 0;
   private cards: Phaser.GameObjects.Graphics[] = [];
+  private cardSprites: Phaser.GameObjects.Image[] = [];
   private cardTexts: Phaser.GameObjects.Text[][] = [];
   private muteText!: Phaser.GameObjects.Text;
   private perfText!: Phaser.GameObjects.Text;
@@ -33,6 +35,7 @@ export class MenuScene extends Phaser.Scene {
       CLASS_LIST.findIndex((c) => c.id === loadSettings().classId),
     );
     this.cards = [];
+    this.cardSprites = [];
     this.cardTexts = [];
 
     this.drawBackdrop();
@@ -49,6 +52,7 @@ export class MenuScene extends Phaser.Scene {
     button(this, 186, VIEW_H - 42, 150, 28, 'AUDIO LAB  [L]', () => this.open('Audio'), C.arcane);
     button(this, 348, VIEW_H - 42, 150, 28, 'BESTIARY  [B]', () => this.open('Bestiary'), C.leaf);
     button(this, 510, VIEW_H - 42, 150, 28, 'CONTROLS  [C]', () => this.openControls(), C.ice);
+    button(this, 672, VIEW_H - 42, 150, 28, 'PROFILE  [P]', () => this.openProfile(), C.gold);
 
     this.muteText = label(this, VIEW_W - 24, 22, '', {
       size: 11,
@@ -75,7 +79,8 @@ export class MenuScene extends Phaser.Scene {
       kb.on('keydown-ENTER', () => this.start());
       kb.on('keydown-SPACE', () => this.start());
       kb.on('keydown-M', () => this.toggleMute());
-      kb.on('keydown-P', () => this.togglePerf());
+      kb.on('keydown-P', () => this.openProfile());
+      kb.on('keydown-F2', () => this.togglePerf());
       kb.on('keydown-G', () => this.open('Art'));
       kb.on('keydown-L', () => this.open('Audio'));
       kb.on('keydown-B', () => this.open('Bestiary'));
@@ -91,7 +96,22 @@ export class MenuScene extends Phaser.Scene {
     }
 
     this.refreshCards();
+    this.events.on(Phaser.Scenes.Events.RESUME, this.refreshCardLooks, this);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.events.off(Phaser.Scenes.Events.RESUME, this.refreshCardLooks, this);
+    });
     this.cameras.main.fadeIn(220, 11, 14, 20);
+  }
+
+  /** The profile may have changed while the menu was paused. */
+  private refreshCardLooks(): void {
+    const look = loadProfile().look;
+    this.cardSprites.forEach((sprite, i) => {
+      const def = CLASS_LIST[i];
+      if (!def) return;
+      ensurePlayerLook(this, def.id, look);
+      sprite.setTexture(playerKey(def.id, 'down', 'idle', 0, look));
+    });
   }
 
   /** Android back on the root screen closes the app. */
@@ -189,15 +209,19 @@ export class MenuScene extends Phaser.Scene {
   private drawCards(): void {
     const totalW = CARD_W * 4 + GAP * 3;
     const x0 = (VIEW_W - totalW) / 2;
+    const look = loadProfile().look;
     CLASS_LIST.forEach((def, i) => {
       const x = x0 + i * (CARD_W + GAP);
       const bg = this.add.graphics();
       this.cards.push(bg);
 
-      this.add
-        .image(x + CARD_W / 2, CARD_Y + 62, playerKey(def.id, 'down', 'idle', 0))
-        .setScale(2.6 / PLAYER_ART_SCALE)
-        .setDepth(3);
+      ensurePlayerLook(this, def.id, look);
+      this.cardSprites.push(
+        this.add
+          .image(x + CARD_W / 2, CARD_Y + 62, playerKey(def.id, 'down', 'idle', 0, look))
+          .setScale(2.6 / PLAYER_ART_SCALE)
+          .setDepth(3),
+      );
       const name = label(this, x + CARD_W / 2, CARD_Y + 106, def.name.toUpperCase(), {
         size: 16,
         color: def.color,
@@ -287,7 +311,7 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private refreshPerf(): void {
-    this.perfText.setText(loadSettings().lowPerf ? 'PERF LOW  [P]' : 'PERF HIGH  [P]');
+    this.perfText.setText(loadSettings().lowPerf ? 'PERF LOW  [F2]' : 'PERF HIGH  [F2]');
     this.perfText.setColor(css(loadSettings().lowPerf ? C.gold : C.steel));
   }
 
@@ -306,6 +330,12 @@ export class MenuScene extends Phaser.Scene {
     if (this.scene.isActive('Settings')) return;
     Sfx.play('ui_click');
     this.scene.launch('Settings', { from: 'Menu' });
+  }
+
+  private openProfile(): void {
+    if (this.scene.isActive('Profile')) return;
+    Sfx.play('ui_click');
+    this.scene.launch('Profile', { from: 'Menu' });
   }
 
   private openNet(key: 'Host' | 'Join'): void {

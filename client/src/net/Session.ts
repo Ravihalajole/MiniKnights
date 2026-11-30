@@ -1,5 +1,6 @@
 import type { ClassId, Mode, S2C } from '@shared';
 import { NetClient } from './NetClient';
+import { loadProfile } from '../profile';
 
 const HOST_TIMEOUT_MS = 8000;
 
@@ -48,7 +49,7 @@ class Session {
     this.name = name;
     this.classId = classId;
     try {
-      await this.net.connect(name, classId);
+      await this.net.connect(name, classId, loadProfile().look);
       const room = this.waitForRoom();
       if (!this.net.send({ t: 'create', mode, maxPlayers, mapId: mode === 'coop' ? 'dungeon' : 'foundry' })) {
         throw new Error('The socket closed before the room was created.');
@@ -68,7 +69,7 @@ class Session {
     this.name = name;
     this.classId = classId;
     try {
-      await this.net.connect(name, classId);
+      await this.net.connect(name, classId, loadProfile().look);
       const room = this.waitForRoom();
       if (!this.net.send({ t: 'join', code })) {
         throw new Error('The socket closed before the join was sent.');

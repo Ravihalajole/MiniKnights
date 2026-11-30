@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Version | 1.2 (0.6.8 smooth pass) |
+| Version | 1.3 (0.7.0 avatars) |
 | Date | 2026-11-29 |
 | Style | Smooth chibi art (2× supersampled), rounded silhouettes, glossy visors, lit walls |
 | Asset source | 100% procedural at runtime (Canvas pixel matrices + Web Audio synthesis) |
@@ -161,6 +161,25 @@ textures at 32×32 → under 300 KB of GPU memory. Generate into 2 atlases per c
 **Enemies:** Slime (2 frames squash), Turret (3 rotation frames), Charger (4 walk), Archer (4
 walk + 2 shoot), Bomber (4 walk, fuse flash), Shielder (4 walk, shield 2 states), Summoner (4
 float), Boss (idle 4, slam 3, sweep 4, summon 3, hurt 1, death 6) at 96×96.
+
+### 3.4a Player avatars and cosmetics (0.7.0)
+
+A **look** is one packed integer: bits 0–3 suit colour, 4–5 pattern, 6–8 headgear. Colour 0
+keeps the class palette; colours 1–8 are fixed suit palettes. Patterns are painted over the bean
+body and under the badge/visor; headgear replaces or sits beside the class hat. A look therefore
+survives the wire in a single number and never needs its own entity fields.
+
+- **Textures:** the default look keeps the historical `p_<class>_<dir>_<state>_<frame>` keys.
+  Any other look lazily forges `p_<class>_l<look>_<dir>_<state>_<frame>` (24 frames per class,
+  ~0.4 MB) the first time that look is seen, and reuses it for the session. Generated once per
+  player, never per frame.
+- **Preview:** `paintPlayerPreview()` paints a single 3× frame for the profile screen. The screen
+  removes the previous preview key before replacing it, so browsing colours does not leak
+  textures.
+- **Readability:** patterns and hats stay inside the 32×32 art box with the 1 px `Void` outline;
+  the visor and class badge are drawn last so a pattern never hides aim state.
+- **Unlock levels** live in `shared/src/cosmetics.ts` and are enforced by the profile screen and
+  by save sanitising: colours at levels 1–10, patterns at 1/2/4/7, headgear at 1/1/3/5/9.
 
 ### 3.5 Tile generation & autotiling
 

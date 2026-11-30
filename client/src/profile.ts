@@ -1,0 +1,183 @@
+import {
+  DEFAULT_LOOK,
+  MAX_NAME_LENGTH,
+  clampLookToLevel,
+  decodeLook,
+  encodeLook,
+  isValidLook,
+  levelInfo,
+  matchXp,
+} from '@shared';
+
+export interface ProfileStats {
+  /** Finished online matches. */
+  matches: number;
+  wins: number;
+  kills: number;
+  deaths: number;
+  /** Deepest co-op floor reached. */
+  bestFloor: number;
+  /** Lifetime XP; level is derived from this. */
+  xp: number;
+  playMs: number;
+}
+
+export interface Profile {
+  name: string;
+  look: number;
+  stats: ProfileStats;
+}
+
+export interface MatchOutcome {
+  mode: 'pvp' | 'coop';
+  won: boolean;
+  kills: number;
+  deaths: number;
+  floors: number;
+  durationMs: number;
+}
+
+export interface MatchReward {
+  xp: number;
+  levelBefore: number;
+  levelAfter: number;
+  leveledUp: boolean;
+}
+
+const KEY = 'mk.profile.v1';
+const LEGACY_NAME_KEY = 'mk.name.v1';
+
+const EMPTY_STATS: ProfileStats = {
+  matches: 0,
+  wins: 0,
+  kills: 0,
+  deaths: 0,
+  bestFloor: 0,
+  xp: 0,
+  playMs: 0,
+};
+
+let cache: Profile | null = null;
+
+export function emptyProfile(): Profile {
+  return { name: '', look: DEFAULT_LOOK, stats: { ...EMPTY_STATS } };
+}
+
+/** Trim, strip control characters and cap the callsign at the server limit. */
+export function sanitizeProfileName(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return value
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, MAX_NAME_LENGTH);
+}
+
+function cleanStat(value: unknown): number {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0) return 0;
+  return Math.min(1_000_000_000, Math.floor(n));
+}
+
+export function sanitizeStats(input: unknown): ProfileStats {
+  if (!input || typeof input !== 'object') return { ...EMPTY_STATS };
+  const raw = input as Record<string, unknown>;
+  return {
+    matches: cleanStat(raw['matches']),
+    wins: Math.min(cleanStat(raw['wins']), cleanStat(raw['matches'])),
+    kills: cleanStat(raw['kills']),
+    deaths: cleanStat(raw['deaths']),
+    bestFloor: Math.min(99, cleanStat(raw['bestFloor'])),
+    xp: cleanStat(raw['xp']),
+    playMs: Math.min(999_999_999_999, cleanStat(raw['playMs'])),
+  };
+}
+
+export function sanitizeProfile(input: unknown): Profile {
+  const base = emptyProfile();
+  if (!input || typeof input !== 'object') return base;
+  const raw = input as Record<string, unknown>;
+  const look = raw['look'];
+  const stats = sanitizeStats(raw['stats']);
+  const packed = isValidLook(look) ? look : typeof look === 'number' ? encodeLook(decodeLook(look)) : DEFAULT_LOOK;
+  return {
+    name: sanitizeProfileName(raw['name']),
+    // A tampered save must not wear cosmetics above its level.
+    look: clampLookToLevel(packed, levelInfo(stats.xp).level),
+    stats,
+  };
+}
+
+export function loadProfile(): Profile {
+  if (cache) return cache;
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      cache = sanitizeProfile(JSON.parse(raw));
+      return cache;
+    }
+  } catch (err) {
+    console.warn('[MK] profile read failed', err);
+  }
+  // Migrate the pre-profile callsign so existing players keep their name.
+  let legacy = '';
+  try {
+    legacy = sanitizeProfileName(localStorage.getItem(LEGACY_NAME_KEY) ?? '');
+  } catch {
+    /* storage unavailable */
+  }
+  cache = { ...emptyProfile(), name: legacy };
+  return cache;
+}
+
+export function saveProfile(patch: Partial<Profile>): Profile {
+  const current = loadProfile();
+  const next = sanitizeProfile({
+    ...current,
+    ...patch,
+    stats: patch.stats ? { ...current.stats, ...patch.stats } : current.stats,
+  });
+  cache = next;
+  try {
+    localStorage.setItem(KEY, JSON.stringify(next));
+    if (next.name) localStorage.setItem(LEGACY_NAME_KEY, next.name);
+  } catch (err) {
+    console.warn('[MK] profile write failed', err);
+  }
+  return next;
+}
+
+export function profileLevel(profile: Profile = loadProfile()): number {
+  return levelInfo(profile.stats.xp).level;
+}
+
+/**
+ * Apply one finished match to the saved profile. Callers must guard against
+ * recording the same match twice; this function always increments.
+ */
+export function recordMatch(outcome: MatchOutcome): MatchReward {
+  const current = loadProfile();
+  const stats = { ...current.stats };
+  const before = levelInfo(stats.xp).level;
+  const xp = matchXp({
+    mode: outcome.mode,
+    won: outcome.won,
+    kills: outcome.kills,
+    floors: outcome.floors,
+  });
+  stats.matches += 1;
+  if (outcome.won) stats.wins += 1;
+  stats.kills += Math.max(0, Math.floor(outcome.kills));
+  stats.deaths += Math.max(0, Math.floor(outcome.deaths));
+  stats.bestFloor = Math.max(stats.bestFloor, Math.max(0, Math.floor(outcome.floors)));
+  stats.playMs += Math.max(0, Math.floor(outcome.durationMs));
+  stats.xp += xp;
+  saveProfile({ stats });
+  const after = levelInfo(stats.xp).level;
+  return { xp, levelBefore: before, levelAfter: after, leveledUp: after > before };
+}
+
+/** Test-only reset. */
+export function resetProfileCache(): void {
+  cache = null;
+}

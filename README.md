@@ -10,6 +10,8 @@ with Web Audio — the repository contains no binary game assets.
   sudden death, dash knockback and a slow-motion final kill.
 - **Co-op dungeon** — seeded floors, elites, bosses, revives and shrines.
 - **Four classes** — knight, wizard, rogue, engineer, each with two weapons.
+- **Player profile** — callsign, suit colours, patterns, headgear, XP levels, unlocks and a
+  lifetime stats card. Your look is shown to everyone in the lobby and in matches.
 
 ## Quick start
 
@@ -44,10 +46,11 @@ docs/      GDD, SRS, architecture, art/audio spec, roadmap
 
 ## Testing
 
-`npm run verify` runs TypeScript in strict mode and the Vitest suite (128 tests,
-20 files): protocol fuzzing, dungeon/arena map validation, collision, weapons,
+`npm run verify` runs TypeScript in strict mode and the Vitest suite (202 tests,
+29 files): protocol fuzzing, dungeon/arena map validation, collision, weapons,
 perk matrix, co-op and PvP match flow, room lifecycle, host migration,
-reconnect, quality tiers and snapshot budgets.
+reconnect, avatar look packing and unlocks, profile persistence/XP, quality
+tiers and snapshot budgets.
 
 Soak tests drive real WebSocket clients against a real server and report tick
 time, bandwidth, drops and memory.
@@ -72,5 +75,5 @@ Host screen and the others join with its LAN address; a PC can host instead with
 
 Phases 1–5 are code-complete: movement, combat, procedural art/audio, co-op
 dungeon, PvP arena, and the networking stack. Phase 6 (Android packaging,
-performance and robustness) is in progress; the physical multi-device gates
-need real phones.
+performance, robustness, profile and cosmetics) is in progress at `0.7.0`; the
+physical multi-device gates need real phones.

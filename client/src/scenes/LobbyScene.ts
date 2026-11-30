@@ -12,10 +12,12 @@ import {
   type S2C,
 } from '@shared';
 import { C, css } from '../art/palette';
+import { ensurePlayerLook, playerKey } from '../art/sprites';
 import { Sfx } from '../audio/sfx';
 import { drawQr } from '../net/QrView';
 import { isLoopbackAddress } from '../net/phonehost';
 import { session } from '../net/Session';
+import { saveSettings } from '../settings';
 import { button, label, panel } from '../ui/theme';
 import { centerUiCamera, uiLeft, uiWidth } from '../view';
 
@@ -111,6 +113,8 @@ export class LobbyScene extends Phaser.Scene {
     label(this, 320, 122, 'KNIGHTS', { size: 10, color: C.steel, letterSpacing: 2 });
     this.statusText = label(this, 920, 122, '', { size: 9, color: C.leaf, align: 'right' }).setOrigin(1, 0);
     this.list = this.add.container(0, 0);
+
+    button(this, uiWidth() - 190, 12, 160, 28, 'PROFILE', () => this.openProfile(), C.gold);
 
     this.readyBtn = button(this, 304, 486, 196, 40, 'READY', () => this.toggleReady(), C.leaf);
     this.startBtn = button(this, 516, 486, 196, 40, 'START MATCH', () => this.startMatch(), C.gold);
@@ -253,6 +257,11 @@ export class LobbyScene extends Phaser.Scene {
     bg.strokeRect(320.5, y + 0.5, 599, ROW_H - 5);
     this.list.add(bg);
 
+    ensurePlayerLook(this, p.classId, p.look ?? 0);
+    this.list.add(
+      this.add.image(858, y + 18, playerKey(p.classId, 'down', 'idle', 0, p.look ?? 0)).setScale(0.46),
+    );
+
     const name = `${p.name}${p.id === selfId ? ' (YOU)' : ''}`;
     this.list.add(
       label(this, 338, y + 5, name, { size: 12, color: p.connected ? C.bone : C.steel, bold: true }),
@@ -322,10 +331,17 @@ export class LobbyScene extends Phaser.Scene {
       zone.on('pointerdown', () => {
         if (self.classId === id) return;
         session.net.send({ t: 'class', classId: id });
+        saveSettings({ classId: id });
         Sfx.play('ui_click');
       });
       this.classPickerRow.push(g, t, zone);
     });
+  }
+
+  private openProfile(): void {
+    if (this.scene.isActive('Profile')) return;
+    Sfx.play('ui_click');
+    this.scene.launch('Profile', { from: 'Lobby' });
   }
 
   private toggleReady(): void {

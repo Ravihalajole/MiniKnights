@@ -3,6 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('phaser', () => ({ default: {} }));
 
 import { generateAllTextures, requiredKeys } from '../src/art/textures';
+import { ensurePlayerLook, paintPlayerPreview, playerKey } from '../src/art/sprites';
+import { DIRS, FRAMES, STATES } from '../src/art/sprites';
+import { encodeLook } from '@shared';
 
 /**
  * Minimal 2D context that records nothing and never throws. The art pass only
@@ -84,6 +87,28 @@ describe('procedural art pass', () => {
     for (const key of requiredKeys()) {
       expect(scene._keys.has(key), key).toBe(true);
     }
+  });
+
+  it('forges on-demand frames for a custom avatar look', () => {
+    const scene = fakeScene();
+    generateAllTextures(scene as never);
+    const look = encodeLook({ color: 3, pattern: 2, hat: 4 });
+    expect(scene._keys.has(playerKey('knight', 'down', 'idle', 0, look))).toBe(false);
+
+    ensurePlayerLook(scene as never, 'knight', look);
+    for (const dir of DIRS) {
+      for (const state of STATES) {
+        for (let frame = 0; frame < FRAMES[state]; frame++) {
+          expect(scene._keys.has(playerKey('knight', dir, state, frame, look)), `${dir}/${state}/${frame}`).toBe(true);
+        }
+      }
+    }
+    // The default class set is untouched and still uses the historical key.
+    expect(scene._keys.has(playerKey('knight', 'down', 'idle', 0))).toBe(true);
+
+    const preview = paintPlayerPreview(scene as never, 'knight', look, 0);
+    expect(scene._keys.has(preview)).toBe(true);
+    expect(preview).toContain('pv_knight');
   });
 
   it('keeps the modern control glyphs in the audit', () => {

@@ -16,7 +16,7 @@ import { Room } from '../room/room';
 import type { PlayerEnt } from '../room/state';
 
 interface Session {
-  hello: { name: string; classId: ClassId } | null;
+  hello: { name: string; classId: ClassId; look?: number } | null;
   room: Room | null;
   player: PlayerEnt | null;
   token: string | null;
@@ -107,7 +107,7 @@ export class Manager {
         const room = this.rooms.get(record.code);
         const player = room?.rebind(msg.token, conn);
         if (room && player) {
-          session.hello = { name: player.name, classId: player.classId };
+          session.hello = { name: player.name, classId: player.classId, look: player.look };
           session.room = room;
           session.player = player;
           session.token = msg.token;
@@ -130,7 +130,7 @@ export class Manager {
     }
 
     const token = newToken();
-    session.hello = { name: msg.name, classId: msg.classId };
+    session.hello = { name: msg.name, classId: msg.classId, look: msg.look ?? 0 };
     session.token = token;
     conn.send({
       t: 'welcome',
@@ -165,6 +165,7 @@ export class Manager {
       conn,
       name: hello.name,
       classId: hello.classId,
+      look: hello.look ?? 0,
       token,
     }, {
       onEmpty: (r) => {
@@ -210,7 +211,7 @@ export class Manager {
       conn.sendError('NO_ROOM', errorText('NO_ROOM'));
       return;
     }
-    const result = room.addPlayer(conn, hello.name, hello.classId, token);
+    const result = room.addPlayer(conn, hello.name, hello.classId, token, hello.look ?? 0);
     if (!result.player) {
       conn.sendError(result.error ?? 'ROOM_FULL', errorText(result.error ?? 'ROOM_FULL'));
       return;

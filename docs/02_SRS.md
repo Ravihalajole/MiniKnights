@@ -167,6 +167,10 @@ over LAN via `ws://<ip>:8080/ws` and load the client from `http://<ip>:8080`.
 | FR-UI-04 | Pause MUST be host-controlled in multiplayer with a 3-2-1 resume countdown. | Non-host pause requests notify host |
 | FR-UI-05 | Settings MUST include shake intensity, damage numbers, auto-fire, mute, and low-perf mode, persisted locally. | Values survive app restart |
 | FR-UI-06 | All interactive UI MUST have pressed/hover/disabled states and be operable with mouse and touch. | Manual pass |
+| FR-UI-07 | The profile MUST persist callsign, class, suit colour, pattern, headgear, XP and lifetime stats on the device, and survive an app restart. | `profile.test.ts`; relaunch check |
+| FR-UI-08 | Avatar cosmetics MUST unlock by profile level, and a locked item MUST never be equipped from a tampered save. | Look packing/unlock tests |
+| FR-UI-09 | A player's look MUST be relayed to the lobby and to every `MatchStart`, so remote avatars match on all phones. | Protocol + room tests; two-phone check |
+| FR-UI-10 | XP MUST be awarded once per finished online match or co-op run, and shown as a level/XP reward. | Profile reward tests; on-device match check |
 
 ### 3.6 Packaging & deployment (FR-PKG)
 

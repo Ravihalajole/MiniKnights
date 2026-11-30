@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { CLASSES, type ClassId, type WeaponDef } from '@shared';
+import { CLASSES, decodeLook, sanitizeLook, suitColor, type ClassId, type WeaponDef } from '@shared';
 import { C, css, darken, lighten } from './palette';
 import { ellipse, line, makeTexture, outline, polygon, rect, roundRect, softShadow } from './pixel';
 
@@ -90,12 +90,7 @@ function drawVisor(ctx: CanvasRenderingContext2D, dir: Dir, bob: number): void {
   rect(ctx, x + w - 3, 13 + bob, 2, 2, C.blue, 0.5);
 }
 
-function drawKnight(
-  ctx: CanvasRenderingContext2D,
-  dir: Dir,
-  bob: number,
-  color: number,
-): void {
+function drawKnightHelmet(ctx: CanvasRenderingContext2D, dir: Dir, bob: number): void {
   // Plumed helm with cheek guards and a gold crest.
   roundRect(ctx, 7, 5 + bob, 18, 5, 2.5, C.steel);
   roundRect(ctx, 8, 5 + bob, 16, 2, 1, C.silver);
@@ -107,14 +102,11 @@ function drawKnight(
     ellipse(ctx, 26.5, 16 + bob, 3, 4.5, C.silver);
     ellipse(ctx, 26.5, 15 + bob, 2, 2.5, C.bone, 0.7);
   }
-  // Chest crest
-  polygon(ctx, [[16, 19 + bob], [19, 21 + bob], [16, 24 + bob], [13, 21 + bob]], C.gold, 0.9);
-  rect(ctx, 15, 20 + bob, 2, 2, C.white, 0.8);
 }
 
-function drawWizard(
+function drawWizardHat(
   ctx: CanvasRenderingContext2D,
-  dir: Dir,
+  _dir: Dir,
   bob: number,
   color: number,
 ): void {
@@ -124,38 +116,23 @@ function drawWizard(
   polygon(ctx, [[18, 0 + bob], [21, 7 + bob], [17, 7 + bob]], darken(color, 0.24));
   rect(ctx, 12, 5 + bob, 9, 2, C.gold);
   rect(ctx, 16, 2 + bob, 2, 2, C.white, 0.85);
-  // Star badge
-  polygon(ctx, [[16, 18 + bob], [18, 21 + bob], [16, 24 + bob], [14, 21 + bob]], C.ice, 0.9);
-  ellipse(ctx, 16, 21 + bob, 1.5, 1.5, C.white);
 }
 
-function drawRogue(
+function drawRogueHood(
   ctx: CanvasRenderingContext2D,
-  dir: Dir,
+  _dir: Dir,
   bob: number,
   color: number,
 ): void {
-  // Hood with pointed ears, shadowed face, and a leaf clasp.
+  // Hood with pointed ears and a soft rim light.
   roundRect(ctx, 7, 4 + bob, 18, 10, 6, darken(C.moss, 0.2));
   polygon(ctx, [[7, 6 + bob], [8, 0 + bob], [12, 5 + bob]], color);
   polygon(ctx, [[25, 6 + bob], [24, 0 + bob], [20, 5 + bob]], color);
   roundRect(ctx, 8, 5 + bob, 16, 3, 1.5, lighten(color, 0.12), 0.4);
-  if (dir !== 'up') {
-    roundRect(ctx, 11, 18 + bob, 11, 3, 1.5, darken(color, 0.55), 0.85);
-    ellipse(ctx, 16, 22 + bob, 2, 2, C.leaf);
-    line(ctx, 13, 23 + bob, 20, 20 + bob, C.leaf, 1, 0.7);
-  } else {
-    rect(ctx, 15, 20 + bob, 2, 4, C.leaf, 0.8);
-  }
 }
 
-function drawEngineer(
-  ctx: CanvasRenderingContext2D,
-  dir: Dir,
-  bob: number,
-  color: number,
-): void {
-  // Hard hat with a bright brim and a wrench chest badge.
+function drawEngineerHelmet(ctx: CanvasRenderingContext2D, dir: Dir, bob: number): void {
+  // Hard hat with a bright brim.
   roundRect(ctx, 8, 2 + bob, 16, 7, 4, C.gold);
   roundRect(ctx, 10, 3 + bob, 5, 3, 1.5, C.white, 0.45);
   roundRect(ctx, 6, 7 + bob, 20, 2, 1, C.orange);
@@ -164,9 +141,88 @@ function drawEngineer(
     roundRect(ctx, 11, 11 + bob, 10, 8, 3, C.slate);
     rect(ctx, 15, 13 + bob, 2, 4, C.steel);
   }
+}
+
+function drawClassBadge(ctx: CanvasRenderingContext2D, classId: ClassId, dir: Dir, bob: number): void {
+  if (classId === 'knight') {
+    polygon(ctx, [[16, 19 + bob], [19, 21 + bob], [16, 24 + bob], [13, 21 + bob]], C.gold, 0.9);
+    rect(ctx, 15, 20 + bob, 2, 2, C.white, 0.8);
+    return;
+  }
+  if (classId === 'wizard') {
+    polygon(ctx, [[16, 18 + bob], [18, 21 + bob], [16, 24 + bob], [14, 21 + bob]], C.ice, 0.9);
+    ellipse(ctx, 16, 21 + bob, 1.5, 1.5, C.white);
+    return;
+  }
+  if (classId === 'rogue') {
+    if (dir !== 'up') {
+      roundRect(ctx, 11, 18 + bob, 11, 3, 1.5, C.void, 0.55);
+      ellipse(ctx, 16, 22 + bob, 2, 2, C.leaf);
+      line(ctx, 13, 23 + bob, 20, 20 + bob, C.leaf, 1, 0.7);
+    } else {
+      rect(ctx, 15, 20 + bob, 2, 4, C.leaf, 0.8);
+    }
+    return;
+  }
   ellipse(ctx, 16, 21 + bob, 3, 3, C.steel);
   rect(ctx, 15, 19 + bob, 2, 5, C.silver);
   rect(ctx, 16, 21 + bob, 3, 2, C.silver);
+}
+
+/** Suit patterns are painted over the bean, under the badge and visor. */
+function drawPattern(
+  ctx: CanvasRenderingContext2D,
+  dir: Dir,
+  bob: number,
+  suit: number,
+  pattern: number,
+): void {
+  if (pattern <= 0) return;
+  const x = dir === 'side' ? 9 : 8;
+  const w = dir === 'side' ? 15 : 16;
+  if (pattern === 1) {
+    // Chest band sits just below the visor so it reads from every direction.
+    rect(ctx, x, 19 + bob, w, 4, lighten(suit, 0.34), 0.85);
+    rect(ctx, x, 23 + bob, w, 1, darken(suit, 0.38), 0.6);
+  } else if (pattern === 2) {
+    rect(ctx, x, 22 + bob, w, 3, darken(suit, 0.58), 0.95);
+    rect(ctx, x + 1, 22.5 + bob, w - 2, 1, lighten(suit, 0.25), 0.35);
+    rect(ctx, 14, 22 + bob, 4, 3, C.gold);
+    rect(ctx, 15, 23 + bob, 2, 1, C.ink, 0.65);
+  } else {
+    rect(ctx, x, 19 + bob, w, 1.5, C.ice, 0.75);
+    ellipse(ctx, 16, 23 + bob, 2.4, 2.4, C.ice);
+    ellipse(ctx, 16, 23 + bob, 1.1, 1.1, C.white);
+  }
+}
+
+function drawBeanie(ctx: CanvasRenderingContext2D, _dir: Dir, bob: number, suit: number): void {
+  roundRect(ctx, 6, 2 + bob, 20, 9, 4, darken(suit, 0.3));
+  rect(ctx, 6, 8 + bob, 20, 3, lighten(suit, 0.32));
+  for (let x = 9; x < 25; x += 4) rect(ctx, x, 3 + bob, 1.5, 5, darken(suit, 0.55), 0.45);
+  ellipse(ctx, 16, 1 + bob, 2.3, 2.3, C.bone);
+}
+
+function drawCap(ctx: CanvasRenderingContext2D, dir: Dir, bob: number, suit: number): void {
+  roundRect(ctx, 7, 3 + bob, 18, 6, 3, suit);
+  roundRect(ctx, 8, 4 + bob, 16, 2, 1, lighten(suit, 0.28), 0.7);
+  rect(ctx, 6, 8 + bob, 20, 2, darken(suit, 0.42));
+  if (dir === 'up') {
+    roundRect(ctx, 7, 9 + bob, 18, 2, 1, darken(suit, 0.42));
+  } else {
+    roundRect(ctx, 19, 8 + bob, 9, 3, 1.5, darken(suit, 0.5));
+  }
+  rect(ctx, 14, 4 + bob, 3, 1, C.white, 0.35);
+}
+
+function drawCrown(ctx: CanvasRenderingContext2D, _dir: Dir, bob: number): void {
+  polygon(
+    ctx,
+    [[7, 8 + bob], [8, 1 + bob], [12, 4 + bob], [16, 0 + bob], [20, 4 + bob], [24, 1 + bob], [25, 8 + bob]],
+    C.gold,
+  );
+  rect(ctx, 7, 7 + bob, 18, 2, darken(C.gold, 0.28));
+  for (const x of [10, 16, 22]) ellipse(ctx, x, 2.5 + bob, 1.2, 1.2, C.ice);
 }
 
 function drawBodyFrame(
@@ -175,8 +231,10 @@ function drawBodyFrame(
   dir: Dir,
   state: AnimState,
   frame: number,
+  lookValue: number,
 ): void {
-  const color = CLASSES[classId].color;
+  const look = decodeLook(lookValue);
+  const color = suitColor(classId, lookValue);
   const bob = state === 'idle' && frame === 1 ? -1 : 0;
   const step = state === 'walk' ? ([0, 2, 0, -2][frame] ?? 0) : 0;
   const lean = state === 'attack' ? 1 : 0;
@@ -186,39 +244,95 @@ function drawBodyFrame(
   drawBackpack(ctx, dir, bob, color);
   drawLegs(ctx, dir, step, bob, color);
   drawBody(ctx, dir, bob, color);
+  drawPattern(ctx, dir, bob, color, look.pattern);
   // Headgear first, then the visor, so hoods and helmets frame the glass.
-  if (classId === 'knight') drawKnight(ctx, dir, bob, color);
-  else if (classId === 'wizard') drawWizard(ctx, dir, bob, color);
-  else if (classId === 'rogue') drawRogue(ctx, dir, bob, color);
-  else drawEngineer(ctx, dir, bob, color);
+  if (look.hat === 0) {
+    if (classId === 'knight') drawKnightHelmet(ctx, dir, bob);
+    else if (classId === 'wizard') drawWizardHat(ctx, dir, bob, color);
+    else if (classId === 'rogue') drawRogueHood(ctx, dir, bob, color);
+    else drawEngineerHelmet(ctx, dir, bob);
+  } else if (look.hat === 2) {
+    drawBeanie(ctx, dir, bob, color);
+  } else if (look.hat === 3) {
+    drawCap(ctx, dir, bob, color);
+  } else if (look.hat === 4) {
+    drawCrown(ctx, dir, bob);
+  }
+  drawClassBadge(ctx, classId, dir, bob);
   drawVisor(ctx, dir, bob);
   ctx.restore();
 }
 
-export function playerKey(classId: ClassId, dir: Dir, state: AnimState, frame: number): string {
-  return `p_${classId}_${dir}_${state}_${frame}`;
+export function playerKey(
+  classId: ClassId,
+  dir: Dir,
+  state: AnimState,
+  frame: number,
+  look = 0,
+): string {
+  return look === 0
+    ? `p_${classId}_${dir}_${state}_${frame}`
+    : `p_${classId}_l${look}_${dir}_${state}_${frame}`;
+}
+
+function generateLookTextures(scene: Phaser.Scene, classId: ClassId, look: number): void {
+  for (const dir of DIRS) {
+    for (const state of STATES) {
+      const count = FRAMES[state];
+      for (let frame = 0; frame < count; frame++) {
+        makeTexture(
+          scene,
+          playerKey(classId, dir, state, frame, look),
+          32,
+          32,
+          (ctx) => {
+            drawBodyFrame(ctx, classId, dir, state, frame, look);
+            outline(ctx, 32, 32, C.void);
+          },
+          { artScale: PLAYER_ART_SCALE, superSample: 2 },
+        );
+      }
+    }
+  }
+}
+
+/**
+ * Forge every animation frame for one class/look pair. Textures are global to
+ * the Phaser game, so a look only costs memory once per session. Colours are
+ * baked into the art (not tinted) so class badges and visors stay readable.
+ */
+export function ensurePlayerLook(scene: Phaser.Scene, classId: ClassId, lookValue: number): void {
+  const look = sanitizeLook(lookValue);
+  if (scene.textures.exists(playerKey(classId, 'down', 'idle', 0, look))) return;
+  generateLookTextures(scene, classId, look);
+}
+
+/** A single-frame, higher-resolution portrait for the profile screen. */
+export function paintPlayerPreview(
+  scene: Phaser.Scene,
+  classId: ClassId,
+  lookValue: number,
+  frame: number,
+): string {
+  const look = sanitizeLook(lookValue);
+  const key = `pv_${classId}_${look}_${frame}`;
+  makeTexture(
+    scene,
+    key,
+    32,
+    32,
+    (ctx) => {
+      drawBodyFrame(ctx, classId, 'down', 'idle', frame, look);
+      outline(ctx, 32, 32, C.void);
+    },
+    { artScale: 3, superSample: 2 },
+  );
+  return key;
 }
 
 export function generatePlayerTextures(scene: Phaser.Scene): void {
   for (const classId of Object.keys(CLASSES) as ClassId[]) {
-    for (const dir of DIRS) {
-      for (const state of STATES) {
-        const count = FRAMES[state];
-        for (let frame = 0; frame < count; frame++) {
-          makeTexture(
-            scene,
-            playerKey(classId, dir, state, frame),
-            32,
-            32,
-            (ctx) => {
-              drawBodyFrame(ctx, classId, dir, state, frame);
-              outline(ctx, 32, 32, C.void);
-            },
-            { artScale: PLAYER_ART_SCALE, superSample: 2 },
-          );
-        }
-      }
-    }
+    generateLookTextures(scene, classId, 0);
   }
 
   makeTexture(scene, 'shadow', 32, 12, (ctx) => {

@@ -129,6 +129,7 @@ export class ArenaMatch implements GameMatch, ArenaHost {
         id: f.p.id,
         name: f.p.name,
         classId: f.p.classId,
+        look: f.p.look,
         spawn: { x: f.p.body.x, y: f.p.body.y },
       })),
       round: 1,

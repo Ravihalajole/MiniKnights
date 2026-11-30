@@ -6,6 +6,7 @@ import {
   makeEnt,
   parseClientMessage,
   sanitizeName,
+  encodeLook,
   isCode,
   normalizeCode,
   type Ent,
@@ -24,6 +25,28 @@ describe('protocol guards', () => {
     const bad = parseClientMessage({ t: 'hello', v: 99, name: 'X', classId: 'knight' });
     expect(bad.ok).toBe(false);
     if (!bad.ok) expect(bad.code).toBe('VERSION');
+  });
+
+  it('carries a validated avatar look in hello and profile edits', () => {
+    const look = encodeLook({ color: 2, pattern: 1, hat: 3 });
+    const hello = parseClientMessage({ t: 'hello', v: PROTOCOL_VERSION, name: 'Ace', classId: 'rogue', look });
+    expect(hello.ok).toBe(true);
+    if (hello.ok && hello.msg.t === 'hello') expect(hello.msg.look).toBe(look);
+
+    const badHello = parseClientMessage({ t: 'hello', v: PROTOCOL_VERSION, name: 'Ace', classId: 'rogue', look: 999 });
+    expect(badHello.ok).toBe(false);
+
+    const profile = parseClientMessage({ t: 'profile', name: '  New  Name ', classId: 'wizard', look });
+    expect(profile.ok).toBe(true);
+    if (profile.ok && profile.msg.t === 'profile') {
+      expect(profile.msg.name).toBe('New Name');
+      expect(profile.msg.classId).toBe('wizard');
+      expect(profile.msg.look).toBe(look);
+    }
+
+    expect(parseClientMessage({ t: 'profile' }).ok).toBe(false);
+    expect(parseClientMessage({ t: 'profile', classId: 'ninja' }).ok).toBe(false);
+    expect(parseClientMessage({ t: 'profile', look: -2 }).ok).toBe(false);
   });
 
   it('sanitizes names and validates room codes', () => {

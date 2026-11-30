@@ -54,6 +54,7 @@ export class Player {
     hooks: PlayerHooks,
     juice: Juice,
     autoFire: boolean,
+    look = 0,
   ) {
     this.classId = classId;
     this.spawn = new Phaser.Math.Vector2(x, y);
@@ -64,7 +65,7 @@ export class Player {
     this.maxHp = CLASSES[classId].maxHp;
     this.hp = this.maxHp;
     this.loadout = new Loadout({ onSwap: hooks.onSwap, onReload: hooks.onReload });
-    this.view = new PlayerView(scene, classId, x, y);
+    this.view = new PlayerView(scene, classId, x, y, look);
   }
 
   get def(): WeaponDef {

@@ -1082,6 +1082,49 @@ PvP and co-op drew the muzzle and played the sound but never moved the camera.
       light, that teammates' shots do not move the camera, and that vibration
       still fires only for your own shots.
 
+## P6-10 Player profile, avatars and progression (0.7.0)
+
+0.6.x identified a player by callsign and class only. 0.7.0 adds a device-local profile and a
+small cosmetic progression layer: suit colours, patterns and headgear that unlock with level
+and are visible to everyone in the lobby and in matches.
+
+- `shared/src/cosmetics.ts` packs colour (4 bits), pattern (2 bits) and headgear (3 bits) into
+  one look integer, with decode/validate/clamp helpers and a shared unlock table.
+- `shared/src/progression.ts` owns the 20-level curve, XP payouts and `levelInfo()`; `matchXp()`
+  caps one match so a single run cannot skip tiers.
+- Protocol: `hello.look`, a `profile` C2S message (name/class/look, lobby only),
+  `LobbyPlayer.look`, and `MatchStart.players[].look`. The server stores the look on
+  `PlayerEnt` and relays it; no per-snapshot cost.
+- `client/src/profile.ts` persists name/look/XP/stats in `mk.profile.v1`, migrates the old
+  `mk.name.v1` callsign, sanitises stats and strips cosmetics above the saved level.
+- `client/src/art/sprites.ts` paints the suit colour, pattern and headgear. Default looks keep
+  the old texture keys; custom looks are forged lazily (24 frames/class) and reused.
+- `ProfileScene` shows an animated preview, callsign, class picker, colour/pattern/headgear
+  selectors with level locks, XP bar, lifetime stats and reset/done actions. It opens from the
+  menu (`P`) and from the lobby; lobby edits push a `profile` message immediately.
+- PvP `matchEnd` and co-op `run.result` award XP and stats once per match; the match HUD
+  announces `+XP · LEVEL n`.
+- Menu class cards, lobby rows, HUD portraits, net HUD party icons and remote players all use
+  the saved/relayed look.
+
+**DoD**
+
+- [x] `shared/test/cosmetics.test.ts`: every look round-trips, invalid values are rejected,
+      class-colour fallback holds, unlock gates and level clamping are covered, and the XP
+      curve/payout cap is tested.
+- [x] `client/test/profile.test.ts`: legacy name migration, sanitising, persistence, locked
+      cosmetics, PvP win level-up and co-op floor/stat accumulation.
+- [x] `server/test/protocol.test.ts`: `hello.look` and `profile` validation, name trimming and
+      rejection of empty/invalid edits.
+- [x] `server/test/room.test.ts`: host/guest looks survive to `MatchStart`, and a lobby profile
+      edit updates name/class/look on the room view.
+- [x] `client/test/art.test.ts`: lazy custom-look frames and the profile preview texture.
+- [x] `npm run verify` (202 tests / 29 files), typecheck clean.
+- [x] `npm run build` and `npm run cap:sync` produce the web bundle and Android assets.
+- [ ] On-device: save a look on one phone, confirm it in the lobby list and on both phones in
+      a PvP/co-op match; earn XP, unlock a pattern/hat, and confirm locked rows cannot be
+      equipped. Confirm the name survives an app restart and the preview does not leak memory.
+
 ## Phase 6 Gate
 
 ```bash

@@ -21,6 +21,7 @@ import {
   type YouState,
 } from '@shared';
 import { C } from '../art/palette';
+import { recordMatch } from '../profile';
 import { Sfx } from '../audio/sfx';
 import { Ambient } from '../game/Ambient';
 import { ArenaView } from '../game/ArenaView';
@@ -103,6 +104,9 @@ export class NetGameScene extends Phaser.Scene {
   private aim = 0;
   private serverAim = 0;
   private exiting = false;
+  private outcomeRecorded = false;
+  private matchStartedAt = Date.now();
+  private bestFloor = 1;
   private fatal = false;
   /** Edge buttons are repeated for a few frames so a dropped input cannot swallow them. */
   private dashUntil = 0;
@@ -126,6 +130,9 @@ export class NetGameScene extends Phaser.Scene {
   create(): void {
     this.cameras.main.setBackgroundColor(C.void);
     this.exiting = false;
+    this.outcomeRecorded = false;
+    this.matchStartedAt = Date.now();
+    this.bestFloor = 1;
     this.fatal = false;
     this.feed = [];
     this.snapCount = 0;
@@ -135,6 +142,7 @@ export class NetGameScene extends Phaser.Scene {
     this.tapFire = false;
     this.net = session.net;
     this.match = this.net.match;
+    this.bestFloor = this.match?.floor ?? 1;
     this.playerId = this.net.playerId;
     this.roomCode = this.net.room?.code ?? '----';
     this.you = this.net.lastSnap?.you ?? { ...EMPTY_YOU, id: this.playerId };
@@ -235,6 +243,10 @@ export class NetGameScene extends Phaser.Scene {
       this.interpolator.push(msg);
       if (this.coop) {
         this.run = msg.run ?? this.run;
+        if (msg.run) {
+          this.bestFloor = Math.max(this.bestFloor, msg.run.floor);
+          if (msg.run.result && !this.outcomeRecorded) this.recordCoop(msg.run);
+        }
         if (msg.run && msg.run.doorMask !== this.predictor.lockedMask) {
           this.predictor.setLockedMask(msg.run.doorMask);
           this.dungeon?.setDoorMask(msg.run.doorMask);
@@ -265,11 +277,15 @@ export class NetGameScene extends Phaser.Scene {
     } else if (msg.t === 'err') {
       this.setStatus(msg.message, C.blood, 4000);
     } else if (msg.t === 'matchEnd') {
-      if (this.coop) this.backToLobby();
-      else if (msg.winnerId === null) this.backToLobby();
-      else {
-        this.pvpResult = { winnerId: msg.winnerId, stats: msg.stats };
-        this.setStatus('', C.gold, 1);
+      if (this.coop) {
+        // Normally the final snapshot (run.result) already recorded this; keep
+        // the matchEnd path as a fallback so a dropped snapshot cannot lose XP.
+        if (!this.outcomeRecorded && this.run?.result) this.recordCoop(this.run);
+        this.backToLobby();
+      } else {
+        if (!this.outcomeRecorded) this.recordPvp(msg.winnerId, msg.stats);
+        if (msg.winnerId === null) this.backToLobby();
+        else this.pvpResult = { winnerId: msg.winnerId, stats: msg.stats };
       }
     }
   }
@@ -585,6 +601,43 @@ export class NetGameScene extends Phaser.Scene {
       .setDepth(1001);
     this.input.once('pointerdown', () => this.scene.start('Menu'));
     this.input.keyboard?.once('keydown-ESC', () => this.scene.start('Menu'));
+  }
+
+  private recordPvp(winnerId: number | null, stats: { id: number; name: string; kills: number; deaths: number }[]): void {
+    const mine = stats.find((s) => s.id === this.playerId);
+    if (!mine) return;
+    this.outcomeRecorded = true;
+    const reward = recordMatch({
+      mode: 'pvp',
+      won: winnerId === this.playerId,
+      kills: mine.kills,
+      deaths: mine.deaths,
+      floors: 0,
+      durationMs: Date.now() - this.matchStartedAt,
+    });
+    this.announceReward(reward);
+  }
+
+  private recordCoop(run: NonNullable<NetGameScene['run']>): void {
+    if (this.outcomeRecorded) return;
+    this.outcomeRecorded = true;
+    const mine = run.stats?.find((s) => s.id === this.playerId);
+    const reward = recordMatch({
+      mode: 'coop',
+      won: run.result === 'victory',
+      kills: mine?.kills ?? 0,
+      deaths: 0,
+      floors: Math.max(run.floor, this.bestFloor),
+      durationMs: run.elapsedMs || Date.now() - this.matchStartedAt,
+    });
+    this.announceReward(reward);
+  }
+
+  private announceReward(reward: { xp: number; levelAfter: number; leveledUp: boolean }): void {
+    const text = reward.leveledUp
+      ? `LEVEL ${reward.levelAfter} · +${reward.xp} XP`
+      : `+${reward.xp} XP · LEVEL ${reward.levelAfter}`;
+    this.setStatus(text, C.gold, 4500);
   }
 
   backToLobby(): void {

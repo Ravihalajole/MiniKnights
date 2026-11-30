@@ -157,6 +157,7 @@ export class Match implements GameMatch {
         id: p.id,
         name: p.name,
         classId: p.classId,
+        look: p.look,
         spawn: { x: p.body.x, y: p.body.y },
       })),
       round: 1,

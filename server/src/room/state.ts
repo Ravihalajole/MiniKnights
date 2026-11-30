@@ -8,6 +8,8 @@ export interface PlayerEnt {
   token: string;
   name: string;
   classId: ClassId;
+  /** Packed avatar look from cosmetics.ts. */
+  look: number;
   ready: boolean;
   connected: boolean;
   ping: number;

@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { MAX_PLAYERS_PVP, VIEW_H, VIEW_W, type ClassId, type Mode } from '@shared';
 import { C, css } from '../art/palette';
 import { Sfx } from '../audio/sfx';
-import { loadSettings } from '../settings';
+import { loadSettings, saveSettings } from '../settings';
 import {
   applyHostAddress,
   defaultName,
@@ -262,6 +262,7 @@ export class HostScene extends Phaser.Scene {
       applyHostAddress('');
     }
     savePlayerName(name);
+    saveSettings({ classId: this.classId });
     this.setBusy(true, 'Opening the room…');
     try {
       await session.host(name, this.classId, this.maxPlayers, this.mode);
