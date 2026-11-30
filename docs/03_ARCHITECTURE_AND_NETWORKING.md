@@ -151,7 +151,9 @@ MiniKnights/
 │   │   │   ├── sfx.ts          # 26 recipes
 │   │   │   └── music.ts
 │   │   ├── net/
-│   │   │   ├── NetClient.ts    # ws lifecycle, reconnect, ping
+│   │   │   ├── NetClient.ts    # ws lifecycle, reconnect, ping, recent rooms
+│   │   │   ├── joinLink.ts     # miniknights:// link parse/build
+│   │   │   ├── deepLinks.ts    # cold/warm app links → pending join
 │   │   │   ├── protocol.ts     # typed send/receive
 │   │   │   ├── Predictor.ts    # local movement + reconciliation
 │   │   │   ├── Interpolator.ts # snapshot buffer + render clock
@@ -295,6 +297,12 @@ BootScene (generate art/audio, audit textures)
 `NetGameScene` never owns gameplay truth. It owns `NetView` / `ArenaEntities`, `CameraRig`,
 `Lighting`, `Juice`, and `InputRouter`; the HUD is a separate scene so pausing the match scene
 freezes the world view without tearing down the overlay.
+
+Phone joins can skip manual typing: the lobby QR encodes
+`miniknights://join?code=...&host=...`; Android delivers it through `App.getLaunchUrl` or
+`appUrlOpen`, `deepLinks.ts` queues it, and Menu/Join/Lobby consume it and auto-connect. The
+same queue is left untouched while a match is running. `mk.recent.v1` keeps the last host and
+code so the menu can rejoin in one tap.
 
 ### 3.2 Render pipeline per frame
 

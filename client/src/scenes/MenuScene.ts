@@ -5,6 +5,9 @@ import { PLAYER_ART_SCALE, ensurePlayerLook, playerKey } from '../art/sprites';
 import { Sfx } from '../audio/sfx';
 import { loadSettings, saveSettings } from '../settings';
 import { loadProfile } from '../profile';
+import { onJoinTarget, takePendingJoin } from '../net/deepLinks';
+import { recentHosts } from '../net/NetClient';
+import type { JoinTarget } from '../net/joinLink';
 import { exitApp } from '../native';
 import { button, label, panel, textStyle } from '../ui/theme';
 import { centerUiCamera, uiLeft, uiRight, uiWidth } from '../view';
@@ -22,6 +25,7 @@ export class MenuScene extends Phaser.Scene {
   private muteText!: Phaser.GameObjects.Text;
   private perfText!: Phaser.GameObjects.Text;
   private startLabel!: Phaser.GameObjects.Text;
+  private offJoinLink: (() => void) | null = null;
 
   constructor() {
     super('Menu');
@@ -47,6 +51,7 @@ export class MenuScene extends Phaser.Scene {
     this.startLabel = start.text;
     button(this, VIEW_W / 2 - 150, 440, 145, 30, 'HOST LAN  [H]', () => this.openNet('Host'), C.ice);
     button(this, VIEW_W / 2 + 5, 440, 145, 30, 'JOIN LAN  [J]', () => this.openNet('Join'), C.leaf);
+    this.drawRecent();
 
     button(this, 24, VIEW_H - 42, 150, 28, 'ART GALLERY  [G]', () => this.open('Art'), C.blue);
     button(this, 186, VIEW_H - 42, 150, 28, 'AUDIO LAB  [L]', () => this.open('Audio'), C.arcane);
@@ -87,6 +92,7 @@ export class MenuScene extends Phaser.Scene {
       kb.on('keydown-C', () => this.openControls());
       kb.on('keydown-H', () => this.openNet('Host'));
       kb.on('keydown-J', () => this.openNet('Join'));
+      kb.on('keydown-R', () => this.rejoin());
       for (let i = 0; i < 4; i++) {
         kb.on(`keydown-${['ONE', 'TWO', 'THREE', 'FOUR'][i]}`, () => {
           this.selected = i;
@@ -96,11 +102,54 @@ export class MenuScene extends Phaser.Scene {
     }
 
     this.refreshCards();
-    this.events.on(Phaser.Scenes.Events.RESUME, this.refreshCardLooks, this);
+    this.events.on(Phaser.Scenes.Events.RESUME, this.onResume, this);
+    this.offJoinLink = onJoinTarget(() => this.consumeJoinLink());
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      this.events.off(Phaser.Scenes.Events.RESUME, this.refreshCardLooks, this);
+      this.events.off(Phaser.Scenes.Events.RESUME, this.onResume, this);
+      this.offJoinLink?.();
+      this.offJoinLink = null;
     });
+    this.consumeJoinLink();
     this.cameras.main.fadeIn(220, 11, 14, 20);
+  }
+
+  private onResume(): void {
+    this.refreshCardLooks();
+    this.consumeJoinLink();
+  }
+
+  /** Leave the link queued while the menu is paused behind Profile. */
+  private consumeJoinLink(): void {
+    if (!this.scene.isActive()) return;
+    const target = takePendingJoin();
+    if (target) this.time.delayedCall(0, () => this.openJoinTarget(target));
+  }
+
+  /** One tap from the menu back into the last room. */
+  private drawRecent(): void {
+    const last = recentHosts().find((r) => r.host);
+    if (!last) return;
+    button(
+      this,
+      VIEW_W / 2 - 210,
+      472,
+      420,
+      24,
+      `REJOIN ${last.code} · ${last.host}`,
+      () => this.openJoinTarget({ code: last.code, host: last.host }),
+      C.leaf,
+    );
+  }
+
+  private rejoin(): void {
+    const last = recentHosts().find((r) => r.host);
+    if (last) this.openJoinTarget({ code: last.code, host: last.host });
+  }
+
+  private openJoinTarget(target: JoinTarget): void {
+    if (!this.scene.isActive()) return;
+    Sfx.play('ui_click');
+    this.scene.start('Join', { code: target.code, host: target.host, auto: true });
   }
 
   /** The profile may have changed while the menu was paused. */

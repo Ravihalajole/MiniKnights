@@ -1150,6 +1150,38 @@ with every shot.
       camera does not move or zoom, while getting hit / explosions still shake
       (and `SHAKE 0` removes those too).
 
+## P6-12 One-tap LAN joins (0.7.2)
+
+Typing `192.168.x.x:8080` and a four-letter code was the slowest part of starting
+a phone game. The host now publishes a link the guest app can open directly:
+
+- `miniknights://join?code=ABCD&host=192.168.1.20:8080` is registered as an
+  Android VIEW intent on `MainActivity`.
+- Phone-hosted lobbies draw a QR code for that link. Desktop/browser-hosted
+  lobbies keep the HTTP link QR and now remember the address with the room code.
+- Cold launch (`App.getLaunchUrl`) and warm links (`appUrlOpen`) both feed the
+  same pending-target queue. Menu, Join and Lobby consume it and auto-connect;
+  a link that arrives during a match waits for the next menu (2-minute expiry).
+- **REJOIN `<CODE>`** on the menu reuses the remembered address and code in one
+  tap; the Join screen's recent chips fill both fields, and **PASTE LINK** reads
+  a link, address or code from the clipboard as a fallback when scanning is not
+  available.
+- `mk.recent.v1` entries gained an optional `host`; old code-only entries still
+  load, and malformed entries are ignored.
+
+**DoD**
+
+- [x] `npm run verify` (208 tests / 31 files), typecheck clean.
+- [x] `npm run build` and `npm run cap:sync` produce the web bundle and Android assets.
+- [ ] On-device: host on phone A, scan the lobby QR with phone B's camera, confirm
+      the app opens on Join and reaches the lobby without typing.
+- [ ] Reopen the app on phone B, tap **REJOIN**, and confirm it returns to a new
+      room from the same host address.
+- [ ] Send the copied join link through a chat app, copy it on phone B, and use
+      **PASTE LINK**; confirm it fills both fields and joins.
+- [ ] Confirm a link opened while in a match does not interrupt the match and is
+      offered by the menu afterwards.
+
 ## Phase 6 Gate
 
 ```bash

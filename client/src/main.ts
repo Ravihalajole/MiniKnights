@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { createGame } from './config';
 import { Sfx } from './audio/sfx';
 import { loadSettings } from './settings';
+import { initJoinLinks } from './net/deepLinks';
 import { session } from './net/Session';
 import { installBackHandler } from './back';
 
@@ -19,6 +20,7 @@ if (!parent) {
   const game = createGame('game');
   window.__MK = { game, sfx: Sfx, session };
   installBackHandler(game);
+  void initJoinLinks();
   const settings = loadSettings();
   Sfx.setMuted(settings.muted);
   Sfx.setVolume(settings.volume);

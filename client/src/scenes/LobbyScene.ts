@@ -15,6 +15,8 @@ import { C, css } from '../art/palette';
 import { ensurePlayerLook, playerKey } from '../art/sprites';
 import { Sfx } from '../audio/sfx';
 import { drawQr } from '../net/QrView';
+import { onJoinTarget, takePendingJoin } from '../net/deepLinks';
+import { joinLink, type JoinTarget } from '../net/joinLink';
 import { isLoopbackAddress } from '../net/phonehost';
 import { session } from '../net/Session';
 import { saveSettings } from '../settings';
@@ -27,6 +29,7 @@ const LIST_Y = 148;
 export class LobbyScene extends Phaser.Scene {
   private off: (() => void) | null = null;
   private offStatus: (() => void) | null = null;
+  private offJoinLink: (() => void) | null = null;
   private list!: Phaser.GameObjects.Container;
   private codeText!: Phaser.GameObjects.Text;
   private hintText!: Phaser.GameObjects.Text;
@@ -34,6 +37,7 @@ export class LobbyScene extends Phaser.Scene {
   private scanLabel!: Phaser.GameObjects.Text;
   private copyBtn: { text: Phaser.GameObjects.Text } | null = null;
   private phoneShare = false;
+  private phoneLink = false;
   private readyBtn!: { text: Phaser.GameObjects.Text; setActive: (on: boolean) => void };
   private startBtn!: { text: Phaser.GameObjects.Text; setActive: (on: boolean) => void };
   private shareText!: Phaser.GameObjects.Text;
@@ -122,9 +126,13 @@ export class LobbyScene extends Phaser.Scene {
 
     this.off = net.onMessage((msg) => this.onMessage(msg));
     this.offStatus = net.onStatus((status) => this.onStatus(status));
+    this.offJoinLink = onJoinTarget(() => this.consumeJoinLink());
+    this.events.on(Phaser.Scenes.Events.RESUME, this.consumeJoinLink, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.off?.();
       this.offStatus?.();
+      this.offJoinLink?.();
+      this.events.off(Phaser.Scenes.Events.RESUME, this.consumeJoinLink, this);
       this.qr?.destroy();
     });
 
@@ -338,6 +346,22 @@ export class LobbyScene extends Phaser.Scene {
     });
   }
 
+  /** A join link opened while waiting in another lobby switches rooms. */
+  private consumeJoinLink(): void {
+    if (this.leaving || !this.scene.isActive()) return;
+    const target = takePendingJoin();
+    if (target) this.goJoinLink(target);
+  }
+
+  private goJoinLink(target: JoinTarget): void {
+    if (this.leaving || !this.scene.isActive()) return;
+    if (session.net.room?.code === target.code) return;
+    this.leaving = true;
+    session.leave();
+    Sfx.play('ui_click');
+    this.scene.start('Join', { code: target.code, host: target.host, auto: true });
+  }
+
   private openProfile(): void {
     if (this.scene.isActive('Profile')) return;
     Sfx.play('ui_click');
@@ -366,7 +390,7 @@ export class LobbyScene extends Phaser.Scene {
   private async loadShare(code: string): Promise<void> {
     const override = window.__MK_HOST__;
     if (override && isLoopbackAddress(override)) {
-      await this.loadPhoneShare(override);
+      await this.loadPhoneShare(override, code);
       return;
     }
     let host = window.location.host;
@@ -389,9 +413,10 @@ export class LobbyScene extends Phaser.Scene {
 
   /**
    * Hosting inside the APK: the phone serves game traffic but no web page, so a
-   * link would lead nowhere. Show the address the guests must type instead.
+   * link would lead nowhere. Show a `miniknights://` link instead — scanning it
+   * opens the app with the address and room code already filled in.
    */
-  private async loadPhoneShare(address: string): Promise<void> {
+  private async loadPhoneShare(address: string, code: string): Promise<void> {
     let shown = address;
     try {
       const res = await fetch(`http://${address}/api/net`, { cache: 'no-store' });
@@ -401,13 +426,25 @@ export class LobbyScene extends Phaser.Scene {
     } catch (err) {
       console.warn('[MK] could not read phone host address', err);
     }
-    this.shareUrl = shown;
     this.phoneShare = true;
-    this.scanLabel.setText('HOST ADDRESS');
-    this.copyBtn?.text.setText('COPY ADDRESS');
-    this.shareText.setText(`${shown}\nTYPE THIS ON THE OTHER PHONES`);
+    const usable = shown !== '' && !isLoopbackAddress(shown);
+    if (!usable) {
+      this.shareUrl = shown;
+      this.phoneLink = false;
+      this.scanLabel.setText('HOST ADDRESS');
+      this.copyBtn?.text.setText('COPY ADDRESS');
+      this.shareText.setText(`${shown}\nTYPE THIS ON THE OTHER PHONES`);
+      this.qr?.destroy();
+      this.qr = null;
+      return;
+    }
+    this.shareUrl = joinLink(code, shown);
+    this.phoneLink = true;
+    this.scanLabel.setText('SCAN TO JOIN');
+    this.copyBtn?.text.setText('COPY JOIN LINK');
+    this.shareText.setText(`${shown}\nSCAN THE QR OR SEND THE LINK`);
     this.qr?.destroy();
-    this.qr = null;
+    this.qr = drawQr(this, this.shareUrl, 156, 240, 200);
   }
 
   private async copyLink(): Promise<void> {
@@ -415,7 +452,11 @@ export class LobbyScene extends Phaser.Scene {
     try {
       await navigator.clipboard.writeText(this.shareUrl);
       this.hintText.setText(
-        this.phoneShare ? 'ADDRESS COPIED — TYPE IT ON THE OTHER PHONES' : 'LINK COPIED — SEND IT TO YOUR FRIENDS',
+        this.phoneLink
+          ? 'JOIN LINK COPIED — SCAN THE QR OR SEND IT'
+          : this.phoneShare
+            ? 'ADDRESS COPIED — TYPE IT ON THE OTHER PHONES'
+            : 'LINK COPIED — SEND IT TO YOUR FRIENDS',
       );
       Sfx.play('ui_confirm');
     } catch (err) {

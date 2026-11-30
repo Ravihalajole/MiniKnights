@@ -112,8 +112,8 @@ over LAN via `ws://<ip>:8080/ws` and load the client from `http://<ip>:8080`.
 | ID | Requirement | Acceptance |
 |---|---|---|
 | FR-NET-01 | Server MUST auto-detect and display all non-internal IPv4 addresses and select the most likely LAN IP. | Host screen shows e.g. `192.168.1.24:8080` |
-| FR-NET-02 | Host screen MUST show room code and a scannable QR encoding `http://<ip>:8080/?room=<CODE>`. | Phone camera opens join screen with code prefilled |
-| FR-NET-03 | Client MUST join a room by code or QR deep link within 2 s on LAN. | Join succeeds; invalid code shows inline error |
+| FR-NET-02 | Host lobby MUST show the room code and a scannable QR. Browser-hosted lobbies encode `http://<ip>:8080/?room=<CODE>`; phone-hosted lobbies encode `miniknights://join?code=<CODE>&host=<ip>:<port>`. | Scanning opens the join screen/app with the address and code prefilled |
+| FR-NET-03 | Client MUST join a room by code, shared link or QR deep link within 2 s on LAN, and MUST offer one-tap rejoin of the last room. | Join succeeds; invalid code shows inline error; rejoin remembers host and code |
 | FR-NET-04 | Lobby MUST support username (1–12 chars, profanity-free fallback), class select, ready toggle, mode select (co-op/PvP), and start by host. | 4 clients ready → host starts; non-host cannot start |
 | FR-NET-05 | Server MUST enforce mode player caps: co-op 1–4, PvP 2–6; extra joins get a clear rejection. | 5th co-op join rejected with message |
 | FR-NET-06 | Server MUST run at a fixed 30 Hz tick and send snapshots at 15 Hz. | Server telemetry logs actual Hz within ±2 |

@@ -2,6 +2,8 @@ import { isNative } from '../native';
 import { loadProfile, saveProfile } from '../profile';
 import { normalizeHost } from './address';
 import {
+  isCode,
+  normalizeCode,
   PROTOCOL_VERSION,
   type C2S,
   type ClassId,
@@ -19,6 +21,8 @@ const RECONNECT_MS = 20_000;
 
 export interface RecentHost {
   code: string;
+  /** Remembered `host:port`; empty for browser-hosted rooms and old entries. */
+  host: string;
   at: number;
 }
 
@@ -72,17 +76,41 @@ export function recentHosts(): RecentHost[] {
   try {
     const raw = localStorage.getItem(RECENT_KEY);
     if (!raw) return [];
-    const list = JSON.parse(raw) as RecentHost[];
-    return Array.isArray(list) ? list.slice(0, 4) : [];
+    const list = JSON.parse(raw) as unknown;
+    if (!Array.isArray(list)) return [];
+    const out: RecentHost[] = [];
+    for (const item of list) {
+      if (!item || typeof item !== 'object') continue;
+      const row = item as { code?: unknown; host?: unknown; at?: unknown };
+      const code = normalizeCode(typeof row.code === 'string' ? row.code : '');
+      if (!isCode(code)) continue;
+      out.push({
+        code,
+        host: normalizeHost(typeof row.host === 'string' ? row.host : ''),
+        at: Number(row.at) || 0,
+      });
+    }
+    return out.slice(0, 4);
   } catch {
     return [];
   }
 }
 
-function rememberHost(code: string): void {
+/** Where this client is currently connected, for the rejoin list. */
+function currentHost(): string {
+  const override = window.__MK_HOST__;
+  if (override) return normalizeHost(override);
+  const saved = loadHostAddress();
+  if (saved) return saved;
+  return window.location.protocol.startsWith('http') ? window.location.host : '';
+}
+
+function rememberHost(code: string, host: string): void {
   try {
-    const list = recentHosts().filter((h) => h.code !== code);
-    list.unshift({ code, at: Date.now() });
+    const all = recentHosts();
+    const previous = all.find((h) => h.code === code);
+    const list = all.filter((h) => h.code !== code);
+    list.unshift({ code, host: normalizeHost(host) || previous?.host || '', at: Date.now() });
     localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 4)));
   } catch {
     /* ignore */
@@ -261,7 +289,7 @@ export class NetClient {
     } else if (msg.t === 'room') {
       this.room = msg.room;
       if (msg.youId > 0) this.playerId = msg.youId;
-      rememberHost(msg.room.code);
+      rememberHost(msg.room.code, currentHost());
     } else if (msg.t === 'start') {
       this.match = msg.match;
       this.snaps = [];

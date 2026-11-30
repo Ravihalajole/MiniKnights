@@ -14,6 +14,9 @@ import {
   recentHosts,
   savePlayerName,
 } from '../net/NetClient';
+import { normalizeHost } from '../net/address';
+import { onJoinTarget, takePendingJoin } from '../net/deepLinks';
+import { parseJoinLink, type JoinTarget } from '../net/joinLink';
 import { session } from '../net/Session';
 import { button, label, panel } from '../ui/theme';
 import { centerUiCamera, uiLeft, uiWidth } from '../view';
@@ -27,19 +30,24 @@ export class JoinScene extends Phaser.Scene {
   private error!: Phaser.GameObjects.Text;
   private busy = false;
   private autoCode = '';
+  private autoHost = '';
+  private offJoinLink: (() => void) | null = null;
 
   constructor() {
     super('Join');
   }
 
-  create(data: { code?: string } = {}): void {
+  create(data: { code?: string; host?: string; auto?: boolean } = {}): void {
     this.cameras.main.setBackgroundColor(C.void);
     centerUiCamera(this.cameras.main);
     this.busy = false;
     this.classId = loadSettings().classId;
     const params = new URLSearchParams(window.location.search);
-    const fromLink = normalizeCode(data.code ?? params.get('room') ?? '');
+    const queued = data.code || data.host ? null : takePendingJoin();
+    const fromLink = normalizeCode(data.code ?? queued?.code ?? params.get('room') ?? '');
     this.autoCode = isCode(fromLink) ? fromLink : '';
+    this.autoHost = data.host ?? queued?.host ?? params.get('host') ?? '';
+    const auto = Boolean(data.auto || queued || params.has('room'));
 
     const g = this.add.graphics();
     g.fillStyle(0x10141d, 1);
@@ -56,7 +64,7 @@ export class JoinScene extends Phaser.Scene {
       align: 'center',
       letterSpacing: 5,
     }).setOrigin(0.5);
-    label(this, VIEW_W / 2, 84, 'Type the four letters shown on the host screen.', {
+    label(this, VIEW_W / 2, 84, 'Scan the host QR code, or type the four letters below.', {
       size: 11,
       color: C.silver,
       align: 'center',
@@ -80,16 +88,19 @@ export class JoinScene extends Phaser.Scene {
     this.nameField.value = loadPlayerName() || defaultName(this.classId);
 
     const server = needsServerAddress();
-    label(this, 492, 192, server ? 'SERVER ADDRESS' : 'HOST ADDRESS (OPTIONAL)', {
+    label(this, 492, 192, server ? 'SERVER ADDRESS' : 'HOST (OPTIONAL)', {
       size: 9,
       color: C.steel,
       letterSpacing: 1,
     });
+    button(this, 590, 182, 108, 26, 'PASTE LINK', () => void this.pasteLink(), C.ice);
     this.addressField = new HtmlField(this, 492, 210, 206, 30, {
       maxLength: 40,
       placeholder: '192.168.1.20:8080',
     });
-    if (server) this.addressField.value = window.__MK_HOST__ ?? loadHostAddress();
+    if (server || this.autoHost) {
+      this.addressField.value = this.autoHost || window.__MK_HOST__ || loadHostAddress();
+    }
 
     label(this, 262, 226, 'CLASS', { size: 10, color: C.steel, letterSpacing: 2 });
     this.picker = new ClassPicker(this, 262, 244, 436, 36, this.classId, (id) => {
@@ -117,15 +128,27 @@ export class JoinScene extends Phaser.Scene {
           .setInteractive({ useHandCursor: true });
         chip.on('pointerdown', () => {
           this.codeField.value = r.code;
+          if (r.host) this.addressField.value = r.host;
+          this.notice(r.host ? `${r.code} · ${r.host}` : r.code, C.silver);
           Sfx.play('ui_click');
         });
       });
     }
-    label(this, VIEW_W / 2, VIEW_H - 18, 'Tip: scanning the host QR code fills the code for you.', {
+    label(this, VIEW_W / 2, VIEW_H - 18, 'Scan the host QR code, tap PASTE LINK, or pick a recent room.', {
       size: 10,
       color: C.steel,
       align: 'center',
     }).setOrigin(0.5, 1);
+
+    this.offJoinLink = onJoinTarget((target) => {
+      if (!this.scene.isActive() || this.busy) return;
+      takePendingJoin();
+      this.applyJoinTarget(target, true);
+    });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.offJoinLink?.();
+      this.offJoinLink = null;
+    });
 
     const kb = this.input.keyboard;
     if (kb) {
@@ -139,12 +162,67 @@ export class JoinScene extends Phaser.Scene {
       });
     }
 
-    if (this.autoCode) {
+    if (this.autoCode && auto) {
       this.time.delayedCall(500, () => {
         if (!this.busy && this.scene.isActive()) void this.join();
       });
     }
     this.cameras.main.fadeIn(200, 11, 14, 20);
+  }
+
+  private notice(text: string, color: number): void {
+    this.error.setColor(css(color));
+    this.error.setText(text);
+  }
+
+  /** A QR/deep link can arrive while this screen is already open. */
+  private applyJoinTarget(target: JoinTarget, auto: boolean): void {
+    if (!this.scene.isActive() || this.busy) return;
+    this.autoCode = target.code;
+    this.autoHost = target.host;
+    this.codeField.value = target.code;
+    if (target.host) this.addressField.value = target.host;
+    this.notice(`JOINING ${target.code}…`, C.ice);
+    Sfx.play('ui_click');
+    if (!auto) return;
+    this.time.delayedCall(200, () => {
+      if (!this.busy && this.scene.isActive()) void this.join();
+    });
+  }
+
+  /** Paste a join link, address or room code from a chat message. */
+  private async pasteLink(): Promise<void> {
+    if (this.busy) return;
+    let text = '';
+    try {
+      text = await navigator.clipboard.readText();
+    } catch (err) {
+      console.warn('[MK] clipboard read blocked', err);
+      this.notice('CLIPBOARD BLOCKED — TYPE THE ROOM CODE', C.blood);
+      Sfx.play('ui_error');
+      return;
+    }
+    const target = parseJoinLink(text);
+    if (target) {
+      this.applyJoinTarget(target, true);
+      return;
+    }
+    const code = normalizeCode(text);
+    if (isCode(code)) {
+      this.codeField.value = code;
+      this.notice(`ROOM ${code} FILLED — TAP JOIN`, C.silver);
+      Sfx.play('ui_click');
+      return;
+    }
+    const host = normalizeHost(text);
+    if (host) {
+      this.addressField.value = host;
+      this.notice(`ADDRESS ${host} FILLED`, C.silver);
+      Sfx.play('ui_click');
+      return;
+    }
+    this.notice('NO JOIN LINK OR ROOM CODE IN THE CLIPBOARD', C.blood);
+    Sfx.play('ui_error');
   }
 
   private setBusy(on: boolean, text = ''): void {
