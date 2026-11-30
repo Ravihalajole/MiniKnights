@@ -48,6 +48,22 @@ describe('phone-hosted server', () => {
     }
   });
 
+  it('lets the WebView read its own address across origins', async () => {
+    const server = await startMobileServer({ port: 0, host: '127.0.0.1' });
+    try {
+      const url = `http://127.0.0.1:${server.port}/api/net`;
+      const preflight = await fetch(url, { method: 'OPTIONS', headers: { origin: 'http://localhost' } });
+      expect(preflight.status).toBe(204);
+      expect(preflight.headers.get('access-control-allow-origin')).toBe('*');
+
+      const res = await fetch(url, { headers: { origin: 'http://localhost' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('access-control-allow-origin')).toBe('*');
+    } finally {
+      await server.close();
+    }
+  });
+
   it('serves no web page, only the game socket', async () => {
     const server = await startMobileServer({ port: 0, host: '127.0.0.1' });
     try {
