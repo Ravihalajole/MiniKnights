@@ -11,7 +11,7 @@ instead, which is handy for bigger screens and debugging.
 
 - `miniknights-debug.apk` — installable, signed with the standard Android debug
   key. Good for testing on your own devices, not for Play Store upload.
-- App id `com.miniknights.game`, version `0.6.8` (versionCode 16), arm64 only.
+- App id `com.miniknights.game`, version `0.6.9` (versionCode 17), arm64 only.
 - Landscape, edge-to-edge fullscreen (status and navigation bars hidden), screen
   kept awake during a match. The canvas matches the phone aspect instead of
   letterboxing.

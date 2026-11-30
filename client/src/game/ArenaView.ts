@@ -16,8 +16,10 @@ export class ArenaView {
   private torches: Torch[] = [];
   private props = new Map<number, Phaser.GameObjects.Image[]>();
   private rt: Phaser.GameObjects.RenderTexture;
+  private map: MapDef;
 
   constructor(scene: Phaser.Scene, map: MapDef) {
+    this.map = map;
     this.rt = scene.add.renderTexture(0, 0, MAP_PX_W, MAP_PX_H).setOrigin(0, 0).setDepth(0);
     this.rt.beginDraw();
     for (let y = 0; y < map.height; y++) {
@@ -85,9 +87,26 @@ export class ArenaView {
     else this.rt.batchDraw(`tile_floor_${variant}`, px, py);
   }
 
-  /** Repaint one tile in place (sudden-death crumble). */
+  /**
+   * Repaint a tile and its neighbours, then re-stamp the surrounding wall
+   * shadows so a lava/crumble tile does not leave a stale shadow behind.
+   */
   setTile(x: number, y: number, t: number): void {
-    this.rt.draw(this.tileKey(t, x, y), x * TILE_SIZE, y * TILE_SIZE);
+    const { width, height, tiles } = this.map;
+    if (x < 0 || y < 0 || x >= width || y >= height) return;
+    tiles[y * width + x] = t;
+    const x0 = Math.max(0, x - 1);
+    const y0 = Math.max(0, y - 1);
+    const x1 = Math.min(width - 1, x + 1);
+    const y1 = Math.min(height - 1, y + 1);
+    this.rt.beginDraw();
+    for (let vy = y0; vy <= y1; vy++) {
+      for (let vx = x0; vx <= x1; vx++) {
+        this.rt.batchDraw(this.tileKey(tiles[vy * width + vx] ?? Tile.Floor, vx, vy), vx * TILE_SIZE, vy * TILE_SIZE);
+      }
+    }
+    paintWallShadows(this.rt, this.map, { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 });
+    this.rt.endDraw();
   }
 
   private tileKey(t: number, x: number, y: number): string {

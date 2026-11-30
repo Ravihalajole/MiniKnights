@@ -1064,6 +1064,24 @@ on-screen by `buildControlLayout()`.
       smooth character edges at phone scale, feel fire/dash/damage vibration,
       and drag the four buttons in `CONTROLS → POSITION BUTTONS`.
 
+## P6-09 Light recoil kick in every mode (0.6.9)
+
+The 0.6.8 fire shake felt heavy on a phone, and it only existed in the sandbox:
+PvP and co-op drew the muzzle and played the sound but never moved the camera.
+
+- Sandbox non-pellet shake `0.7 → 0.32`, pellet `2.2 → 1.1`, laser `1.4 → 0.6`.
+- Camera punches `0.012 / 0.035 / 0.015 → 0.005 / 0.016 / 0.006`.
+- Network local `EV.Shot` now applies `juice.shake(0.32)` plus a `rig.punch(0.005)`;
+  shots fired by other players still never shake your camera.
+- The existing `shake` setting still scales every kick.
+
+**DoD**
+
+- [x] `npm run verify` (185 tests / 27 files), typecheck clean.
+- [ ] On-device: fire every weapon class solo, PvP and co-op; confirm the kick is
+      light, that teammates' shots do not move the camera, and that vibration
+      still fires only for your own shots.
+
 ## Phase 6 Gate
 
 ```bash

@@ -275,7 +275,7 @@ export class NetGameScene extends Phaser.Scene {
   }
 
   private handleEvents(evs: Ev[]): void {
-    this.netView.events(evs, this.playerId, this.juice);
+    this.netView.events(evs, this.playerId, this.juice, () => this.rig.punch(0.005));
     this.arenaEntities?.events(evs, this.playerId, this.juice);
     this.coopView?.events(evs, this.playerId, this.juice);
     for (const e of evs) {
