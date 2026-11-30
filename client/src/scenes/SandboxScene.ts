@@ -236,9 +236,8 @@ export class SandboxScene extends Phaser.Scene {
     const angle = angles[0] ?? this.player.aimAngle;
     this.juice.muzzle(x, y, angle, def.glow, def.kind === 'pellet' ? 1.2 : 1);
     this.juice.casing(x, y, angle);
-    // Light weapon kick: noticeable, never a jolt. Shotguns stay the punchiest.
-    this.juice.shake(def.kind === 'pellet' ? 1.1 : 0.32);
-    this.rig.punch(def.kind === 'pellet' ? 0.016 : 0.005);
+    // Firing stays visually loud through muzzle flash, casings and sound, but
+    // never moves the camera. Damage and explosions still shake.
     if (def.kind === 'arcane' || def.kind === 'grenade' || def.kind === 'flame' || def.kind === 'laser') {
       this.lighting.pulse(x, y, 90, def.glow, 150);
     }
@@ -246,8 +245,6 @@ export class SandboxScene extends Phaser.Scene {
 
   private onLaser(def: WeaponDef, x: number, y: number, angle: number): void {
     this.projectiles.laser(def, x, y, angle, this.world, this.world.props);
-    this.juice.shake(0.6);
-    this.rig.punch(0.006);
   }
 
   private onDash(x: number, y: number, angle: number): void {

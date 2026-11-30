@@ -1125,6 +1125,31 @@ and are visible to everyone in the lobby and in matches.
       a PvP/co-op match; earn XP, unlock a pattern/hat, and confirm locked rows cannot be
       equipped. Confirm the name survives an app restart and the preview does not leak memory.
 
+## P6-11 Remove firing camera shake (0.7.1)
+
+The 0.6.9 recoil pass made firing lighter but still moved the camera: a small
+`juice.shake()` plus a `CameraRig.punch()` zoom in solo, and the same pair for
+local shots in PvP/co-op. On a phone this read as the whole screen twitching
+with every shot.
+
+- Sandbox `onShot`: removed the shake and the camera punch for every weapon,
+  including pellet shotguns. Muzzle flash, casing, sound and lighting pulses
+  remain.
+- Sandbox `onLaser`: removed its shake and punch.
+- `NetView.events`: local `EV.Shot` keeps the haptic tick but no longer shakes
+  the camera; the `onLocalShot` callback was removed.
+- `NetGameScene` no longer passes a camera-punch callback.
+- Damage, kill, explosion and boss-death shakes are unchanged; the existing
+  `SHAKE` setting still scales or disables those.
+
+**DoD**
+
+- [x] `npm run verify` (202 tests / 29 files), typecheck clean.
+- [x] `npm run build` and `npm run cap:sync` produce the web bundle and Android assets.
+- [ ] On-device: fire every weapon class in sandbox, PvP and co-op; confirm the
+      camera does not move or zoom, while getting hit / explosions still shake
+      (and `SHAKE 0` removes those too).
+
 ## Phase 6 Gate
 
 ```bash

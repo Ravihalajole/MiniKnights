@@ -188,20 +188,16 @@ export class NetView {
 
   /**
    * Local-owner events get extra feedback; all events are safe to replay once.
-   * `onLocalShot` lets the scene add its camera kick, matching the sandbox.
+   * Firing deliberately never moves the camera.
    */
-  events(evs: Ev[], localId: number, juice: Juice, onLocalShot?: () => void): void {
+  events(evs: Ev[], localId: number, juice: Juice): void {
     for (const e of evs) {
       const kind = e[0];
       if (kind === EV.Shot) {
         juice.muzzle(e[1], e[2], e[3], C.gold, 0.9);
         Sfx.play('pistol', { pitch: 1.05, pan: this.pan(e[1], e[2]) });
         juice.casing(e[1], e[2], e[3] + Math.PI / 2);
-        if (e[4] === localId) {
-          buzz(7);
-          juice.shake(0.32);
-          onLocalShot?.();
-        }
+        if (e[4] === localId) buzz(7);
       } else if (kind === EV.Hit) {
         const victim = e[4];
         const amount = e[3];

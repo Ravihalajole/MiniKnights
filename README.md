@@ -75,5 +75,5 @@ Host screen and the others join with its LAN address; a PC can host instead with
 
 Phases 1–5 are code-complete: movement, combat, procedural art/audio, co-op
 dungeon, PvP arena, and the networking stack. Phase 6 (Android packaging,
-performance, robustness, profile and cosmetics) is in progress at `0.7.0`; the
+performance, robustness, profile and cosmetics) is in progress at `0.7.1`; the
 physical multi-device gates need real phones.
