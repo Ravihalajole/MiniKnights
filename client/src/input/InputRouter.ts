@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { KeyboardMouse, type KeyFrame } from './KeyboardMouse';
-import { consumeTouchEdges, touchState } from './TouchControls';
+import { consumeTouchEdges, tickTouchAim, touchState } from './TouchControls';
 
 export interface InputFrame extends KeyFrame {
   skillPressed: boolean;
@@ -9,6 +9,7 @@ export interface InputFrame extends KeyFrame {
 /** Merges keyboard/mouse and touch into one frame consumed by the player. */
 export class InputRouter {
   private kb: KeyboardMouse;
+  private scene: Phaser.Scene;
   private frame: InputFrame = {
     moveX: 0,
     moveY: 0,
@@ -27,10 +28,12 @@ export class InputRouter {
   };
 
   constructor(scene: Phaser.Scene) {
+    this.scene = scene;
     this.kb = new KeyboardMouse(scene);
   }
 
   read(playerX: number, playerY: number, camera: Phaser.Cameras.Scene2D.Camera): InputFrame {
+    tickTouchAim(this.scene.time.now);
     const kb = this.kb.read(playerX, playerY, camera);
     const f = this.frame;
 

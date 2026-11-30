@@ -107,6 +107,8 @@ export class NetGameScene extends Phaser.Scene {
   /** Edge buttons are repeated for a few frames so a dropped input cannot swallow them. */
   private dashUntil = 0;
   private reloadUntil = 0;
+  /** A tap may land on a frame with no fixed step; hold it until one is sent. */
+  private tapFire = false;
   /** Boss-death slow motion: presentation clock slows, then catches up. */
   private slowUntil = 0;
   private visualClock = 0;
@@ -130,6 +132,7 @@ export class NetGameScene extends Phaser.Scene {
     this.predError = 0;
     this.acc = 0;
     this.seq = 0;
+    this.tapFire = false;
     this.net = session.net;
     this.match = this.net.match;
     this.playerId = this.net.playerId;
@@ -397,6 +400,7 @@ export class NetGameScene extends Phaser.Scene {
 
     let btn = 0;
     if (frame.firing) btn |= BTN.FIRE;
+    if (frame.firePressed) this.tapFire = true;
     if (frame.dashPressed) this.dashUntil = this.time.now + 120;
     if (this.coop) {
       if (frame.interact) btn |= BTN.INTERACT;
@@ -417,7 +421,12 @@ export class NetGameScene extends Phaser.Scene {
       this.acc -= DT;
       steps++;
       this.seq++;
-      this.predictor.apply({ seq: this.seq, mx: frame.moveX, my: frame.moveY, btn });
+      let stepBtn = btn;
+      if (this.tapFire) {
+        stepBtn |= BTN.FIRE;
+        this.tapFire = false;
+      }
+      this.predictor.apply({ seq: this.seq, mx: frame.moveX, my: frame.moveY, btn: stepBtn });
       this.net.send({
         t: 'input',
         seq: this.seq,
@@ -425,7 +434,7 @@ export class NetGameScene extends Phaser.Scene {
         my: frame.moveY,
         ax,
         ay,
-        btn,
+        btn: stepBtn,
         dt: 1,
       });
     }

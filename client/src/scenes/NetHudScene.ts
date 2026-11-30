@@ -135,7 +135,7 @@ export class NetHudScene extends Phaser.Scene {
       .setVisible(false);
 
     const hint = coarse
-      ? 'THUMBSTICK MOVE · FIRE AND DRAG TO AIM · DASH / RELOAD'
+      ? 'MOVE · DRAG FIRE TO AIM · TAP TO SHOOT · DASH / RELOAD'
       : 'WASD MOVE · MOUSE AIM · LMB FIRE · SPACE DASH · R RELOAD · ESC LEAVE';
     label(this, VIEW_W / 2, VIEW_H - 12, hint, { size: 9, color: C.silver, align: 'center' })
       .setOrigin(0.5, 1)
@@ -151,7 +151,7 @@ export class NetHudScene extends Phaser.Scene {
 
     this.touch = new TouchControls(this);
     this.touch.setEnabled('use', true);
-    this.touch.setLabel('use', 'RELOAD');
+    this.touch.setIcon('use', 'icon_reload', 'Reload');
     this.touch.setVisible('swap', false);
     this.touch.setVisible('skill', false);
 

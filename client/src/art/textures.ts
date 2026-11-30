@@ -5,6 +5,7 @@ import { generateTileTextures } from './tiles';
 import { generatePropTextures } from './props';
 import { generateFxTextures } from './fx';
 import { generateEnemyTextures } from './enemies';
+import { TOUCH_ICON_KEYS, generateIconTextures } from './icons';
 
 export interface AssetAudit {
   total: number;
@@ -39,6 +40,7 @@ export function requiredKeys(): string[] {
     'enemy_slime', 'enemy_turret', 'enemy_charger', 'enemy_archer', 'enemy_bomber',
     'enemy_shielder', 'enemy_summoner', 'boss_warden', 'boss_core', 'shrine', 'rubble',
   );
+  keys.push(...TOUCH_ICON_KEYS);
   return keys;
 }
 
@@ -51,6 +53,7 @@ export function generateAllTextures(scene: Phaser.Scene): AssetAudit {
   generateMuzzleTexture(scene);
   generateFxTextures(scene);
   generateEnemyTextures(scene);
+  generateIconTextures(scene);
 
   const keys = requiredKeys();
   const missing = keys.filter((k) => !scene.textures.exists(k));

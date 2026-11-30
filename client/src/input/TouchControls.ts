@@ -1,15 +1,21 @@
 import Phaser from 'phaser';
 import { VIEW_H, VIEW_W } from '@shared';
 import { C } from '../art/palette';
+import type { TouchIconKey } from '../art/icons';
 import { uiRight } from '../view';
+import {
+  aimDrag,
+  aimPress,
+  aimRelease,
+  aimTick,
+  createTouchAim,
+  resetTouchAim,
+} from './touchAim';
 
 export const touchState = {
   moveX: 0,
   moveY: 0,
-  aimAngle: 0,
-  aimActive: false,
-  firing: false,
-  firePressed: false,
+  ...createTouchAim(),
   dashPressed: false,
   swapPressed: false,
   reloadPressed: false,
@@ -35,17 +41,18 @@ interface Button {
   x: number;
   y: number;
   r: number;
+  icon: TouchIconKey;
   label: string;
   color: number;
   enabled: boolean;
   visible: boolean;
 }
 
-/** Floating thumbstick + action buttons, drawn in the HUD scene. */
+/** Floating thumbstick + icon action buttons, drawn in the HUD scene. */
 export class TouchControls {
   private scene: Phaser.Scene;
   private g: Phaser.GameObjects.Graphics;
-  private labels: Phaser.GameObjects.Text[] = [];
+  private icons: Phaser.GameObjects.Image[] = [];
   private buttons: Button[];
   private moveId = -1;
   private fireId = -1;
@@ -60,6 +67,7 @@ export class TouchControls {
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
+    resetTouchAim(touchState);
     this.visible =
       navigator.maxTouchPoints > 0 ||
       'ontouchstart' in window ||
@@ -68,11 +76,11 @@ export class TouchControls {
     // Anchor to the real screen edge so thumbs reach them on tall phones.
     const right = uiRight();
     this.buttons = [
-      { key: 'fire', x: right - 84, y: VIEW_H - 88, r: 46, label: 'FIRE', color: C.ember, enabled: true, visible: true },
-      { key: 'dash', x: right - 190, y: VIEW_H - 82, r: 36, label: 'DASH', color: C.ice, enabled: true, visible: true },
-      { key: 'swap', x: right - 88, y: VIEW_H - 196, r: 30, label: 'SWAP', color: C.gold, enabled: true, visible: true },
-      { key: 'use', x: right - 186, y: VIEW_H - 178, r: 30, label: 'GRAB', color: C.silver, enabled: true, visible: true },
-      { key: 'skill', x: right - 276, y: VIEW_H - 248, r: 26, label: 'SKILL', color: C.arcane, enabled: false, visible: true },
+      { key: 'fire', x: right - 84, y: VIEW_H - 88, r: 46, icon: 'icon_fire', label: 'Fire', color: C.ember, enabled: true, visible: true },
+      { key: 'dash', x: right - 190, y: VIEW_H - 82, r: 36, icon: 'icon_dash', label: 'Dash', color: C.ice, enabled: true, visible: true },
+      { key: 'swap', x: right - 88, y: VIEW_H - 196, r: 30, icon: 'icon_swap', label: 'Swap weapon', color: C.gold, enabled: true, visible: true },
+      { key: 'use', x: right - 186, y: VIEW_H - 178, r: 30, icon: 'icon_grab', label: 'Grab', color: C.silver, enabled: true, visible: true },
+      { key: 'skill', x: right - 276, y: VIEW_H - 248, r: 26, icon: 'icon_skill', label: 'Skill', color: C.arcane, enabled: false, visible: true },
     ];
     if (!this.visible) {
       this.g.setVisible(false);
@@ -80,21 +88,24 @@ export class TouchControls {
     }
     scene.input.addPointer(4);
     for (const b of this.buttons) {
-      const t = scene.add
-        .text(b.x, b.y, b.label, {
-          fontFamily: 'monospace',
-          fontSize: '11px',
-          color: b.enabled ? '#d7dee8' : '#6b7a91',
-        })
-        .setOrigin(0.5)
-        .setDepth(1001);
-      this.labels.push(t);
+      const icon = scene.add
+        .image(b.x, b.y, b.icon)
+        .setDepth(1001)
+        .setTint(b.enabled ? C.bone : C.steel)
+        .setAlpha(b.enabled ? 0.9 : 0.4);
+      this.sizeIcon(icon, b);
+      this.icons.push(icon);
     }
     scene.input.on('pointerdown', this.onDown, this);
     scene.input.on('pointermove', this.onMove, this);
     scene.input.on('pointerup', this.onUp, this);
     scene.input.on('pointerupoutside', this.onUp, this);
     this.draw();
+  }
+
+  private sizeIcon(icon: Phaser.GameObjects.Image, b: Button): void {
+    const size = Math.round(b.r * 0.78);
+    icon.setDisplaySize(size, size);
   }
 
   /** Convert a canvas pointer to this (centred) scene's world space. */
@@ -118,11 +129,10 @@ export class TouchControls {
     if (btn) {
       if (!btn.enabled) return;
       if (btn.key === 'fire') {
+        if (this.fireId !== -1) return;
         this.fireId = pointer.id;
         this.fireStart.set(p.x, p.y);
-        touchState.firing = true;
-        touchState.firePressed = true;
-        touchState.aimActive = false;
+        aimPress(touchState, this.scene.time.now);
       } else if (btn.key === 'dash') {
         touchState.dashPressed = true;
       } else if (btn.key === 'swap') {
@@ -167,13 +177,13 @@ export class TouchControls {
     }
     if (pointer.id === this.fireId) {
       const p = this.toWorld(pointer);
-      const dx = p.x - this.fireStart.x;
-      const dy = p.y - this.fireStart.y;
-      if (Math.hypot(dx, dy) > 22) {
-        touchState.aimActive = true;
-        touchState.aimAngle = Math.atan2(dy, dx);
-        this.draw();
-      }
+      const changed = aimDrag(
+        touchState,
+        p.x - this.fireStart.x,
+        p.y - this.fireStart.y,
+        this.scene.time.now,
+      );
+      if (changed) this.draw();
     }
   }
 
@@ -187,8 +197,7 @@ export class TouchControls {
     }
     if (pointer.id === this.fireId) {
       this.fireId = -1;
-      touchState.firing = false;
-      touchState.aimActive = false;
+      aimRelease(touchState, this.scene.time.now);
       this.draw();
     }
     // Only the finger holding GRAB releases the hold: lifting the thumbstick
@@ -226,18 +235,23 @@ export class TouchControls {
       g.fillCircle(b.x, b.y, b.r);
       g.lineStyle(2, b.color, b.enabled ? 0.8 : 0.22);
       g.strokeCircle(b.x, b.y, b.r);
-      if (b.key === 'fire') {
-        g.fillStyle(C.bone, 0.85);
-        g.fillCircle(b.x, b.y, 6);
-        if (this.fireId !== -1 && touchState.aimActive) {
-          g.lineStyle(2, C.ember, 0.65);
-          g.lineBetween(
-            b.x + Math.cos(touchState.aimAngle) * 12,
-            b.y + Math.sin(touchState.aimAngle) * 12,
-            b.x + Math.cos(touchState.aimAngle) * (b.r + 16),
-            b.y + Math.sin(touchState.aimAngle) * (b.r + 16),
-          );
-        }
+
+      const idx = this.buttons.indexOf(b);
+      const icon = this.icons[idx];
+      if (icon) {
+        icon
+          .setTint(b.enabled ? C.bone : C.steel)
+          .setAlpha(b.enabled ? (pressed ? 1 : 0.9) : 0.4);
+      }
+
+      if (b.key === 'fire' && this.fireId !== -1 && touchState.aimDragging) {
+        g.lineStyle(2, C.ember, 0.65);
+        g.lineBetween(
+          b.x + Math.cos(touchState.aimAngle) * 12,
+          b.y + Math.sin(touchState.aimAngle) * 12,
+          b.x + Math.cos(touchState.aimAngle) * (b.r + 16),
+          b.y + Math.sin(touchState.aimAngle) * (b.r + 16),
+        );
       }
       if (b.key === 'dash') {
         const frac = Math.max(0, Math.min(1, 1 - this.dashRatio));
@@ -260,12 +274,17 @@ export class TouchControls {
     this.draw();
   }
 
-  setLabel(key: string, text: string): void {
+  /** Swap a button's glyph, e.g. GRAB → RELOAD in PvP. */
+  setIcon(key: string, iconKey: TouchIconKey, label?: string): void {
     const b = this.buttons.find((x) => x.key === key);
     if (!b) return;
-    b.label = text;
-    const idx = this.buttons.indexOf(b);
-    this.labels[idx]?.setText(text);
+    b.icon = iconKey;
+    if (label) b.label = label;
+    const img = this.icons[this.buttons.indexOf(b)];
+    if (img) {
+      img.setTexture(iconKey);
+      this.sizeIcon(img, b);
+    }
   }
 
   setVisible(key: string, visible: boolean): void {
@@ -273,7 +292,7 @@ export class TouchControls {
     if (!b || b.visible === visible) return;
     b.visible = visible;
     const idx = this.buttons.indexOf(b);
-    this.labels[idx]?.setVisible(visible);
+    this.icons[idx]?.setVisible(visible);
     this.draw();
   }
 
@@ -281,8 +300,6 @@ export class TouchControls {
     const b = this.buttons.find((x) => x.key === key);
     if (b && b.enabled !== enabled) {
       b.enabled = enabled;
-      const idx = this.buttons.indexOf(b);
-      this.labels[idx]?.setColor(enabled ? '#d7dee8' : '#6b7a91');
       this.draw();
     }
   }
@@ -293,6 +310,12 @@ export class TouchControls {
     this.scene.input.off('pointerup', this.onUp, this);
     this.scene.input.off('pointerupoutside', this.onUp, this);
     this.g.destroy();
-    for (const t of this.labels) t.destroy();
+    for (const icon of this.icons) icon.destroy();
+    resetTouchAim(touchState);
   }
+}
+
+/** Advance the latched aim / hold-to-fire timers once per input frame. */
+export function tickTouchAim(now: number): void {
+  aimTick(touchState, now);
 }

@@ -885,6 +885,42 @@ Two reports from the first multi-phone PvP session:
 - [ ] On-device: focus a lobby field with the keyboard open and confirm the HUD
       does not resize; in PvP confirm a bush hides the enemy until they shoot.
 
+## P6-06d Aim-first touch fire + icon buttons (0.6.4)
+
+Two usability reports from phone play:
+
+- **FIRE shot before the thumb aimed.** Pressing the button fired immediately;
+  dragging only changed the aim afterwards, so the first bullet flew at the
+  old/auto-aim angle. `client/src/input/touchAim.ts` now makes FIRE aim-first:
+  pressing never shoots, dragging past a 22 px dead zone sets the angle and
+  *then* starts firing, and a tap (press + release without a drag) fires one
+  shot. Holding still fires after 180 ms for automatic weapons. The last dragged
+  angle is latched for 900 ms after release so the player can line up a shot,
+  let go, and tap FIRE without the server snapping the aim away.
+- **Text on the on-screen buttons was too small.** `client/src/art/icons.ts`
+  generates six tintable 48x48 glyphs (fire/crosshair, dash, swap, grab,
+  reload, skill) during the boot asset forge. `TouchControls` draws them in
+  place of the old labels; PvP swaps GRAB for the reload glyph, co-op keeps the
+  grab glyph for INTERACT. Icons still carry semantic names (`Fire`, `Reload`,
+  `Interact`) for future accessibility work.
+
+`InputRouter` advances the latch/hold timers each input frame. `NetGameScene`
+now sends `BTN.FIRE` for a tap as well as a held trigger, so a one-shot tap
+reaches the authoritative server.
+
+**DoD**
+
+- [x] `client/test/touchAim.test.ts`: press does not fire, dead-zone drag does
+      not fire, first drag aims before firing, release stops and latches,
+      tap keeps the latched angle, tap without a drag is one shot, hold fires
+      after 180 ms, latch expires after 900 ms.
+- [x] Boot asset audit includes all six `icon_*` textures.
+- [x] `npm run verify` (151 tests).
+- [ ] On-device: press FIRE and confirm no bullet leaves until the thumb drags;
+      drag toward an enemy and confirm the first bullet follows the thumb; tap
+      FIRE after aiming and confirm the shot keeps the aim; confirm the buttons
+      show glyphs, not words.
+
 ## Phase 6 Gate
 
 ```bash
