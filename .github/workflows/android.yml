@@ -77,4 +77,5 @@ jobs:
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "- Size: **$size**" >> "$GITHUB_STEP_SUMMARY"
           echo "- Artifact: \`miniknights-debug-apk\`" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Install: \`adb install -r miniknights-debug.apk\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Install: uninstall the previous build first, then \`adb install miniknights-debug.apk\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Hosting: one phone taps RUN SERVER on the Host screen; guests use its \`ip:8080\`" >> "$GITHUB_STEP_SUMMARY"
