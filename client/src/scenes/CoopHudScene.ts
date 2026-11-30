@@ -113,7 +113,7 @@ export class CoopHudScene extends Phaser.Scene {
     this.touch.setIcon('use', 'icon_grab', 'Interact');
     this.touch.setVisible('skill', false);
     const coarse = navigator.maxTouchPoints > 0;
-    label(this, VIEW_W / 2, VIEW_H - 12, coarse ? 'TAP / HOLD: AUTO-AIM · DRAG: MANUAL AIM · DASH · INTERACT' : 'WASD MOVE · MOUSE AIM · LMB FIRE · SPACE DASH · F INTERACT · Q SWAP · ESC LEAVE', {
+    label(this, VIEW_W / 2, VIEW_H - 12, coarse ? 'LEFT: MOVE · RIGHT DRAG: LOOK / AIM · TAP FIRE: AUTO-AIM · GRAB: INTERACT' : 'WASD MOVE · MOUSE AIM · LMB FIRE · SPACE DASH · F INTERACT · Q SWAP · ESC LEAVE', {
       size: 9, color: C.silver, align: 'center',
     }).setOrigin(0.5, 1).setAlpha(0.7);
 

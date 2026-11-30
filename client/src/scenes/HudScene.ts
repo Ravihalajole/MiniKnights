@@ -80,7 +80,7 @@ export class HudScene extends Phaser.Scene {
     this.fpsText = label(this, 18, 112, '', { size: 10, color: C.leaf }).setVisible(false);
 
     const hint = coarse
-      ? 'TAP / HOLD: AUTO-AIM · DRAG: MANUAL AIM · DASH / SWAP / GRAB'
+      ? 'LEFT: MOVE · RIGHT DRAG: LOOK / AIM · TAP FIRE: AUTO-AIM · DRAG FIRE: AIM + SHOOT'
       : 'WASD MOVE · MOUSE AIM · LMB FIRE · SPACE DASH · Q SWAP · R RELOAD · T CYCLE · F GRAB · ESC MENU';
     const hintText = label(this, VIEW_W / 2, VIEW_H - 14, hint, {
       size: 9,

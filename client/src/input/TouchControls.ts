@@ -5,6 +5,9 @@ import type { TouchIconKey } from '../art/icons';
 import { uiRight } from '../view';
 import {
   aimDrag,
+  aimPadDrag,
+  aimPadPress,
+  aimPadRelease,
   aimPress,
   aimRelease,
   aimTick,
@@ -56,9 +59,11 @@ export class TouchControls {
   private buttons: Button[];
   private moveId = -1;
   private fireId = -1;
+  private aimPadId = -1;
   private useId = -1;
   private origin = new Phaser.Math.Vector2();
   private fireStart = new Phaser.Math.Vector2();
+  private aimPadStart = new Phaser.Math.Vector2();
   private knob = new Phaser.Math.Vector2();
   private radius = 58;
   private dashRatio = 0;
@@ -146,10 +151,17 @@ export class TouchControls {
       return;
     }
     if (p.x < 300 && p.y < 130) return;
+    if (p.x > VIEW_W - 170 && p.x < VIEW_W - 10 && p.y < 150) return;
     if (p.x < VIEW_W * 0.45 && this.moveId === -1) {
       this.moveId = pointer.id;
       this.origin.set(p.x, p.y);
       this.knob.set(0, 0);
+      this.draw();
+    } else if (p.x >= VIEW_W * 0.5 && this.aimPadId === -1) {
+      // Empty right side: aim / look pad. It never fires.
+      this.aimPadId = pointer.id;
+      this.aimPadStart.set(p.x, p.y);
+      aimPadPress(touchState);
       this.draw();
     }
   }
@@ -185,6 +197,15 @@ export class TouchControls {
       );
       if (changed) this.draw();
     }
+    if (pointer.id === this.aimPadId) {
+      const p = this.toWorld(pointer);
+      const changed = aimPadDrag(
+        touchState,
+        p.x - this.aimPadStart.x,
+        p.y - this.aimPadStart.y,
+      );
+      if (changed) this.draw();
+    }
   }
 
   private onUp(pointer: Phaser.Input.Pointer): void {
@@ -198,6 +219,11 @@ export class TouchControls {
     if (pointer.id === this.fireId) {
       this.fireId = -1;
       aimRelease(touchState);
+      this.draw();
+    }
+    if (pointer.id === this.aimPadId) {
+      this.aimPadId = -1;
+      aimPadRelease(touchState);
       this.draw();
     }
     // Only the finger holding GRAB releases the hold: lifting the thumbstick
@@ -222,6 +248,23 @@ export class TouchControls {
       g.fillCircle(this.origin.x + this.knob.x, this.origin.y + this.knob.y, 24);
       g.lineStyle(1, C.bone, 0.5);
       g.strokeCircle(this.origin.x + this.knob.x, this.origin.y + this.knob.y, 24);
+    }
+
+    if (this.aimPadId !== -1) {
+      const s = this.aimPadStart;
+      g.fillStyle(C.ink, 0.25);
+      g.fillCircle(s.x, s.y, 48);
+      g.lineStyle(2, C.silver, 0.28);
+      g.strokeCircle(s.x, s.y, 48);
+      if (touchState.aimPadActive) {
+        const len = 24 + touchState.aimLook * 52;
+        const tx = s.x + Math.cos(touchState.aimAngle) * len;
+        const ty = s.y + Math.sin(touchState.aimAngle) * len;
+        g.lineStyle(3, C.ember, 0.55);
+        g.lineBetween(s.x, s.y, tx, ty);
+        g.fillStyle(C.bone, 0.7);
+        g.fillCircle(tx, ty, 7);
+      }
     }
 
     for (const b of this.buttons) {

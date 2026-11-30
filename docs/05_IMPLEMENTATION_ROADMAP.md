@@ -949,6 +949,37 @@ The on-screen hint now reads `TAP / HOLD: AUTO-AIM · DRAG: MANUAL AIM`.
       locks onto it; drag to aim manually, release, then tap and confirm
       auto-aim resumes from the last facing.
 
+## P6-06f Right-side aim pad + camera look (0.6.6)
+
+Aiming always pushed the camera in the aim direction, but the only way to aim
+on touch was to drag FIRE, which also shot. The empty right side is now an aim
+pad:
+
+- **Drag the empty right side** past the 22 px dead zone to aim without
+  firing. The camera look-ahead pushes toward the drag, up to
+  `CAM_LOOKAHEAD_PUSH_PX` (140 px) on top of the default aim look (~53 px), so
+  dragging up reveals more of the map above and so on for every direction.
+  Release keeps the last angle as the auto-aim base and the camera eases back.
+- **FIRE is unchanged:** tap/hold = auto-aim, drag = aim + fire. Dragging FIRE
+  also pushes the camera, so aiming and shooting share the same feel.
+- `TouchControls` draws a ring and direction line while the pad is held. The
+  action buttons and the minimap take priority over the pad.
+- `chooseAim()` now returns `look` alongside the angle; `InputRouter` exposes
+  it as `InputFrame.aimLook`, and `CameraRig.update(..., look)` scales the
+  extra look-ahead. A desktop mouse always reports `look: 0`.
+
+**DoD**
+
+- [x] `client/test/touchAim.test.ts`: the pad aims without firing, ignores
+      dead-zone drags, keeps the angle after release, yields to a simultaneous
+      FIRE drag, and `aimLookStrength()` clamps to 0..1.
+- [x] `client/test/camera.test.ts`: a full look push moves the hero further
+      from the view edge and stays clamped at `look = 1`.
+- [x] `npm run verify`.
+- [ ] On-device: drag the right side up/down/left/right and confirm the camera
+      reveals that direction without firing; release, then tap FIRE and confirm
+      auto-aim starts from the last facing.
+
 ## Phase 6 Gate
 
 ```bash

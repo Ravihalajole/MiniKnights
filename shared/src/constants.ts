@@ -58,6 +58,8 @@ export const MAX_DAMAGE_NUMBERS = 48;
 export const CAM_ZOOM = 1.6;
 export const CAM_LERP = 0.12;
 export const CAM_LOOKAHEAD_PX = 96;
+/** Extra look-ahead at full aim-pad drag, on top of the default aim look. */
+export const CAM_LOOKAHEAD_PUSH_PX = 140;
 /** Total dead-zone in world pixels (half is used on each side of the target). */
 export const CAM_DEADZONE_W = 96;
 export const CAM_DEADZONE_H = 64;

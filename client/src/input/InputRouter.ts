@@ -5,6 +5,8 @@ import { chooseAim } from './touchAim';
 
 export interface InputFrame extends KeyFrame {
   skillPressed: boolean;
+  /** 0 = normal camera look-ahead, 1 = aim pad pushed to its limit. */
+  aimLook: number;
 }
 
 /** Merges keyboard/mouse and touch into one frame consumed by the player. */
@@ -26,6 +28,7 @@ export class InputRouter {
     cycleWeaponPressed: false,
     slotPressed: null,
     skillPressed: false,
+    aimLook: 0,
   };
 
   constructor(scene: Phaser.Scene) {
@@ -49,11 +52,13 @@ export class InputRouter {
     const aim = chooseAim(
       touchState.aimActive,
       touchState.aimAngle,
+      touchState.aimLook,
       kb.aimActive,
       kb.aimAngle,
     );
     f.aimAngle = aim.angle;
     f.aimActive = aim.active;
+    f.aimLook = aim.look;
 
     f.firing = kb.firing || touchState.firing;
     f.firePressed = kb.firePressed || touchState.firePressed;

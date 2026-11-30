@@ -38,8 +38,8 @@ function makeRig(mapW = 1536, mapH = 1152): { cam: FakeCamera; rig: CameraRig } 
   return { cam, rig };
 }
 
-function settle(rig: CameraRig, x: number, y: number, aim = 0, frames = 300): void {
-  for (let i = 0; i < frames; i++) rig.update(1 / 60, x, y, 0, 0, aim);
+function settle(rig: CameraRig, x: number, y: number, aim = 0, frames = 300, look = 0): void {
+  for (let i = 0; i < frames; i++) rig.update(1 / 60, x, y, 0, 0, aim, look);
 }
 
 /** Where the hero lands on screen, using Phaser's worldView formula. */
@@ -115,5 +115,32 @@ describe('camera rig', () => {
     const p = heroScreen(cam, 768, 376);
     const drift = cam.height / 2 - p.y;
     expect(drift).toBeLessThanOrEqual((CAM_DEADZONE_H / 2) * cam.zoom + 1);
+  });
+
+  it('pushes the look-ahead further when the aim pad is dragged', () => {
+    const normal = makeRig();
+    normal.rig.snapTo(768, 500);
+    settle(normal.rig, 768, 500, -Math.PI / 2);
+    const normalHeroY = heroScreen(normal.cam, 768, 500).y;
+
+    const pushed = makeRig();
+    pushed.rig.snapTo(768, 500);
+    settle(pushed.rig, 768, 500, -Math.PI / 2, 300, 1);
+    const pushedHeroY = heroScreen(pushed.cam, 768, 500).y;
+
+    // More world above the hero: the hero sits lower on screen.
+    expect(pushedHeroY).toBeGreaterThan(normalHeroY + 30);
+    // The push is vertical only, so the hero stays horizontally centred.
+    expect(heroScreen(pushed.cam, 768, 500).x).toBeCloseTo(pushed.cam.width / 2, 4);
+  });
+
+  it('clamps the aim-pad look strength', () => {
+    const full = makeRig();
+    full.rig.snapTo(768, 500);
+    settle(full.rig, 768, 500, 0, 300, 1);
+    const capped = makeRig();
+    capped.rig.snapTo(768, 500);
+    settle(capped.rig, 768, 500, 0, 300, 5);
+    expect(capped.cam.scrollX).toBeCloseTo(full.cam.scrollX, 4);
   });
 });

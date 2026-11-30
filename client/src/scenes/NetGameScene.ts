@@ -487,14 +487,14 @@ export class NetGameScene extends Phaser.Scene {
       const follow = this.you.downed || !this.you.alive
         ? (this.spectatePos ?? this.matePos)
         : null;
-      if (follow) this.rig.update(dt, follow.x, follow.y, 0, 0, this.aim);
-      else this.rig.update(dt, b.x, b.y, b.vx, b.vy, this.aim);
+      if (follow) this.rig.update(dt, follow.x, follow.y, 0, 0, this.aim, 0);
+      else this.rig.update(dt, b.x, b.y, b.vx, b.vy, this.aim, frame.aimLook);
       this.interactHint = this.hintAt(b.x, b.y);
       this.coopView?.sync(ents, dt, time);
       this.coopView?.update(time);
       this.dungeon?.update(time, this.run?.roomId ?? 0);
     } else {
-      this.rig.update(dt, b.x, b.y, b.vx, b.vy, this.aim);
+      this.rig.update(dt, b.x, b.y, b.vx, b.vy, this.aim, frame.aimLook);
       this.arena.update(time);
       this.arenaEntities?.sync(ents, dt);
     }

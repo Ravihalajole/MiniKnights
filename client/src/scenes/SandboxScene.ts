@@ -224,6 +224,7 @@ export class SandboxScene extends Phaser.Scene {
       this.player.body.vx,
       this.player.body.vy,
       this.player.aimAngle,
+      frame.aimLook,
     );
     this.lighting.update(time, this.player.body.x, this.player.body.y);
   }

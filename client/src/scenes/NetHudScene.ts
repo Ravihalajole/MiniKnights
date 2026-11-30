@@ -135,7 +135,7 @@ export class NetHudScene extends Phaser.Scene {
       .setVisible(false);
 
     const hint = coarse
-      ? 'TAP / HOLD: AUTO-AIM · DRAG: MANUAL AIM · DASH / RELOAD'
+      ? 'LEFT: MOVE · RIGHT DRAG: LOOK / AIM · TAP FIRE: AUTO-AIM · DRAG FIRE: AIM + SHOOT'
       : 'WASD MOVE · MOUSE AIM · LMB FIRE · SPACE DASH · R RELOAD · ESC LEAVE';
     label(this, VIEW_W / 2, VIEW_H - 12, hint, { size: 9, color: C.silver, align: 'center' })
       .setOrigin(0.5, 1)

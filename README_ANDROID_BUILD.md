@@ -11,15 +11,15 @@ instead, which is handy for bigger screens and debugging.
 
 - `miniknights-debug.apk` — installable, signed with the standard Android debug
   key. Good for testing on your own devices, not for Play Store upload.
-- App id `com.miniknights.game`, version `0.6.5` (versionCode 13), arm64 only.
+- App id `com.miniknights.game`, version `0.6.6` (versionCode 14), arm64 only.
 - Landscape, edge-to-edge fullscreen (status and navigation bars hidden), screen
   kept awake during a match. The canvas matches the phone aspect instead of
   letterboxing.
 - **Host on this phone**: the Node server runs inside the app, guests connect to
   `ws://<host-ip>:8080`.
-- Touch controls: left thumb moves. Tap or hold the crosshair button for
-  auto-aim; drag it to aim manually (the first shot follows your thumb).
-  Buttons are icons.
+- Touch controls: left thumb moves. Drag the empty right side to look and aim
+  without firing; the camera pushes toward the drag. Tap or hold the crosshair
+  button for auto-aim; drag it to aim and shoot. Buttons are icons.
 - Launcher icon and splash screens generated from `tools/brand.ts`.
 
 The embedded server is the same `server/src` code as `npm start`, bundled to

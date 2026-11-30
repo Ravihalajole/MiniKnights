@@ -1,26 +1,33 @@
 /**
- * Aim-first touch fire button.
+ * Touch aim state shared by the FIRE button and the right-side aim pad.
  *
- * Pressing FIRE no longer shoots immediately. Dragging past `AIM_DEADZONE`
- * aims first and only then starts firing, so the first bullet always follows
- * the thumb. A tap (press + release without dragging) fires one shot, and
- * holding still fires after `HOLD_FIRE_MS` for automatic weapons.
+ * FIRE is aim-first: pressing never shoots. Dragging past `AIM_DEADZONE` aims
+ * first and only then starts firing, so the first bullet follows the thumb. A
+ * tap fires one shot and a still hold fires after `HOLD_FIRE_MS`; both leave
+ * manual aim off, so the scene/server auto-aims at the nearest target in its
+ * cone from the last facing.
  *
- * Tapping or holding without dragging does not set an explicit aim, so the
- * scene/server auto-aims at the nearest target in its cone. Dragging overrides
- * auto-aim while the thumb is down; on release the last dragged angle stays as
- * the fallback facing, so the next tap auto-aims from where you were looking.
+ * The empty right side is an aim pad: dragging it sets the facing and pushes
+ * the camera look-ahead toward the drag, without firing. Releasing keeps the
+ * angle as the fallback facing so the next FIRE tap auto-aims from it.
  */
 
 export const AIM_DEADZONE = 22;
 export const HOLD_FIRE_MS = 180;
+/** Drag distance at which the camera look-ahead reaches its maximum. */
+export const AIM_LOOK_FULL_PX = 140;
 
 export interface TouchAimState {
   firing: boolean;
   firePressed: boolean;
   aimActive: boolean;
   aimAngle: number;
+  /** 0 = normal look-ahead, 1 = fully pushed toward the drag direction. */
+  aimLook: number;
+  /** FIRE is being dragged (manual aim + trigger). */
   aimDragging: boolean;
+  /** The right-side aim pad is being dragged (manual aim, no trigger). */
+  aimPadActive: boolean;
   aimPressedAt: number;
 }
 
@@ -30,7 +37,9 @@ export function createTouchAim(): TouchAimState {
     firePressed: false,
     aimActive: false,
     aimAngle: 0,
+    aimLook: 0,
     aimDragging: false,
+    aimPadActive: false,
     aimPressedAt: -1,
   };
 }
@@ -40,13 +49,16 @@ export function resetTouchAim(state: TouchAimState): void {
   state.firePressed = false;
   state.aimActive = false;
   state.aimAngle = 0;
+  state.aimLook = 0;
   state.aimDragging = false;
+  state.aimPadActive = false;
   state.aimPressedAt = -1;
 }
 
 export interface AimChoice {
   angle: number;
   active: boolean;
+  look: number;
 }
 
 /**
@@ -58,19 +70,30 @@ export interface AimChoice {
 export function chooseAim(
   touchActive: boolean,
   touchAngle: number,
+  touchLook: number,
   pointerActive: boolean,
   pointerAngle: number,
 ): AimChoice {
-  if (touchActive) return { angle: touchAngle, active: true };
-  if (pointerActive) return { angle: pointerAngle, active: true };
-  return { angle: touchAngle, active: false };
+  if (touchActive) return { angle: touchAngle, active: true, look: touchLook };
+  if (pointerActive) return { angle: pointerAngle, active: true, look: 0 };
+  return { angle: touchAngle, active: false, look: 0 };
+}
+
+/** Map a drag distance to the extra camera look-ahead, clamped to 0..1. */
+export function aimLookStrength(dx: number, dy: number): number {
+  const d = Math.hypot(dx, dy);
+  if (d <= AIM_DEADZONE) return 0;
+  return Math.min(1, (d - AIM_DEADZONE) / (AIM_LOOK_FULL_PX - AIM_DEADZONE));
 }
 
 /** FIRE pressed: remember the time, but never shoot before the thumb moves. */
 export function aimPress(state: TouchAimState, now: number): void {
   state.firing = false;
   state.firePressed = false;
-  state.aimActive = false;
+  if (!state.aimPadActive) {
+    state.aimActive = false;
+    state.aimLook = 0;
+  }
   state.aimDragging = false;
   state.aimPressedAt = now;
 }
@@ -90,6 +113,7 @@ export function aimDrag(
   state.aimDragging = true;
   state.aimActive = true;
   state.aimAngle = Math.atan2(dy, dx);
+  state.aimLook = aimLookStrength(dx, dy);
   state.firing = true;
   if (first) state.firePressed = true;
   state.aimPressedAt = now;
@@ -103,8 +127,35 @@ export function aimRelease(state: TouchAimState): void {
   const wasFiring = state.firing;
   state.aimDragging = false;
   state.firing = false;
-  state.aimActive = false;
+  if (!state.aimPadActive) {
+    state.aimActive = false;
+    state.aimLook = 0;
+  }
   if (!dragged && !wasFiring) state.firePressed = true;
+}
+
+/** Aim pad pressed on the empty right side: no trigger, no hold-to-fire. */
+export function aimPadPress(state: TouchAimState): void {
+  state.aimPadActive = false;
+}
+
+/** Aim pad dragged: sets the facing and camera look without firing. */
+export function aimPadDrag(state: TouchAimState, dx: number, dy: number): boolean {
+  if (Math.hypot(dx, dy) < AIM_DEADZONE) return false;
+  state.aimPadActive = true;
+  state.aimActive = true;
+  state.aimAngle = Math.atan2(dy, dx);
+  state.aimLook = aimLookStrength(dx, dy);
+  return true;
+}
+
+/** Aim pad released: keep the angle, drop manual aim and the camera push. */
+export function aimPadRelease(state: TouchAimState): void {
+  state.aimPadActive = false;
+  if (!state.aimDragging) {
+    state.aimActive = false;
+    state.aimLook = 0;
+  }
 }
 
 /** Per-frame maintenance: hold-to-fire after a short still press. */
