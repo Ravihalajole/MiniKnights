@@ -44,6 +44,16 @@ export const ENT = {
   Fire: 13,
 } as const;
 
+/** Ent flag bits. The server owns these; the client must not invent them. */
+export const ENT_FLAG = {
+  Firing: 1,
+  Iframe: 2,
+  Shield: 4,
+  /** Standing in a bush and not revealed; shown only to the owning player. */
+  Hidden: 8,
+  Reload: 16,
+} as const;
+
 export const EV = {
   Shot: 1,
   Hit: 2,

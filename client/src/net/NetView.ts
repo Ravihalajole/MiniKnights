@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { CLASSES, ENT, EV, type ClassId, type Ent, type Ev, type MatchStart } from '@shared';
+import { CLASSES, ENT, ENT_FLAG, EV, type ClassId, type Ent, type Ev, type MatchStart } from '@shared';
 import { C } from '../art/palette';
 import { playerKey, weaponKey } from '../art/sprites';
 import { Sfx } from '../audio/sfx';
@@ -102,6 +102,7 @@ export class NetView {
     const state = e[9];
     const downed = state === 4;
     const out = state === 5;
+    const hidden = (e[10] & ENT_FLAG.Hidden) !== 0;
     const alive = state !== 3 && !out;
     const speed = Math.hypot(e[4], e[5]);
     r.anim += dt;
@@ -120,9 +121,9 @@ export class NetView {
       .setFlipX(flipX)
       .setAngle(downed ? 90 : 0)
       .setDepth(e[3])
-      .setAlpha(out ? 0.12 : downed ? 0.72 : e[10] & 2 ? 0.6 : 1)
+      .setAlpha(out ? 0.12 : hidden ? 0.45 : downed ? 0.72 : (e[10] & ENT_FLAG.Iframe) ? 0.6 : 1)
       .setTint(downed ? 0xff6b7a : 0xffffff);
-    r.shadow.setPosition(e[2], e[3] + 13).setVisible(!out && this.showShadows);
+    r.shadow.setPosition(e[2], e[3] + 13).setVisible(!out && !hidden && this.showShadows);
     r.tag.setPosition(e[2], e[3] - 42).setAlpha(local ? 0 : out ? 0.2 : downed ? 0.6 : 0.85);
 
     const hand = 11;
@@ -132,7 +133,7 @@ export class NetView {
       .setRotation(aim)
       .setFlipY(Math.cos(aim) < 0)
       .setDepth(e[3] + 1)
-      .setVisible(alive && !downed);
+      .setVisible(alive && !downed && !hidden);
 
     r.bar.clear();
     if (downed) {

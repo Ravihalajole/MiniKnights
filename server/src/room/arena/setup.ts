@@ -20,6 +20,7 @@ export function makeFighter(p: PlayerEnt): Fighter {
     fireCd: 0,
     lastHitBy: 0,
     lastHitAt: -99,
+    revealUntil: 0,
     shoveBy: 0,
     shoveAt: -99,
     secondWindUsed: false,
@@ -89,6 +90,7 @@ export function resetBody(f: Fighter, spawn: { x: number; y: number }): void {
   f.vampHeal = 0;
   f.lastHitBy = 0;
   f.lastHitAt = -99;
+  f.revealUntil = 0;
   f.shoveBy = 0;
   f.shoveAt = -99;
   f.slowUntil = 0;

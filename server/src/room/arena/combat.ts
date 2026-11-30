@@ -1,6 +1,7 @@
 import {
   BARREL_DAMAGE,
   BARREL_RADIUS,
+  BUSH_REVEAL_TIME,
   EV,
   MAX_PROJECTILES,
   PLAYER_RADIUS,
@@ -59,6 +60,8 @@ export function tryFire(host: ArenaHost, f: Fighter): void {
       color: w.color,
     });
   }
+  // A shot breaks bush concealment for a moment, as the rustle gives it away.
+  f.revealUntil = host.time + BUSH_REVEAL_TIME;
   host.emit(EV.Shot, f.p.body.x, f.p.body.y, f.p.aim, f.p.id, 0);
 }
 
@@ -73,7 +76,7 @@ function ricochetAtNearest(host: ArenaHost, b: Bullet): boolean {
   let best: Fighter | null = null;
   let bestD = 1e9;
   for (const f of host.aliveFighters()) {
-    if (f.p.id === b.owner) continue;
+    if (f.p.id === b.owner || host.isHidden(f)) continue;
     const d = Math.hypot(f.p.body.x - b.x, f.p.body.y - b.y);
     if (d < bestD) {
       bestD = d;

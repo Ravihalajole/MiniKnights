@@ -1,8 +1,11 @@
 import {
   ARENA,
   ARENA_CENTER,
+  BTN,
+  BUSH_REVEAL_TIME,
   CLASSES,
   DT,
+  ENT_FLAG,
   EV,
   TILE_SIZE,
   Tile,
@@ -336,5 +339,53 @@ describe('PvP balance', () => {
         expect(inside, `${id} ${p.kind}#${p.id}`).toBe(false);
       }
     }
+  });
+});
+
+describe('ArenaMatch — bush stealth', () => {
+  /** Foundry bushes cover tiles 5..8 x 18..20; stand in the middle of one. */
+  const BUSH_X = 6 * TILE_SIZE + TILE_SIZE / 2;
+  const BUSH_Y = 19 * TILE_SIZE + TILE_SIZE / 2;
+
+  function inBush(): { match: ArenaMatch; ps: PlayerEnt[]; target: PlayerEnt } {
+    const { match, ps } = four();
+    const target = ps[1]!;
+    target.body.x = BUSH_X;
+    target.body.y = BUSH_Y;
+    return { match, ps, target };
+  }
+
+  function visibleTo(match: ArenaMatch, viewer: PlayerEnt, id: number): boolean {
+    return match.entsFor(viewer).some((e) => e[0] === id);
+  }
+
+  it('conceals a fighter from enemies but not from its owner', () => {
+    const { match, ps, target } = inBush();
+    expect(visibleTo(match, ps[0]!, target.id)).toBe(false);
+    expect(visibleTo(match, ps[2]!, target.id)).toBe(false);
+
+    const own = match.entsFor(target).find((e) => e[0] === target.id);
+    expect(own).toBeDefined();
+    expect(own![10] & ENT_FLAG.Hidden).toBe(ENT_FLAG.Hidden);
+  });
+
+  it('reveals a fighter that shoots, then hides again', () => {
+    const { match, ps, target } = inBush();
+    target.input = { seq: 1, mx: 0, my: 0, ax: 1, ay: 0, btn: BTN.FIRE, dt: 1 };
+    target.lastInputAt = match.time;
+    match.step(DT);
+
+    expect(visibleTo(match, ps[0]!, target.id)).toBe(true);
+    match.time += BUSH_REVEAL_TIME + 0.01;
+    expect(visibleTo(match, ps[0]!, target.id)).toBe(false);
+  });
+
+  it('reveals a fighter that takes damage, then hides again', () => {
+    const { match, ps, target } = inBush();
+    match.damage(match.fighterById(target.id)!, 1, ps[0]!.id, target.body.x, target.body.y);
+
+    expect(visibleTo(match, ps[0]!, target.id)).toBe(true);
+    match.time += BUSH_REVEAL_TIME + 0.01;
+    expect(visibleTo(match, ps[0]!, target.id)).toBe(false);
   });
 });

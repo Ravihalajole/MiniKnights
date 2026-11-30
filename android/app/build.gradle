@@ -9,8 +9,8 @@ android {
         applicationId "com.miniknights.game"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 10
-        versionName "0.6.2"
+        versionCode 11
+        versionName "0.6.3"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         // The embedded Node runtime ships one libnode.so per ABI. Every modern
         // phone is arm64; shipping only that slice keeps the APK installable.

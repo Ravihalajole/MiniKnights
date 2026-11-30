@@ -12,6 +12,12 @@ describe('version constants', () => {
     expect(gradle).toMatch(/versionCode \d+/);
   });
 
+  it('keeps the keyboard from resizing the game canvas', () => {
+    const manifest = readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8');
+    expect(manifest).toContain('android:windowSoftInputMode="adjustNothing"');
+    expect(manifest).not.toContain('android:windowSoftInputMode="adjustResize"');
+  });
+
   it('feeds the server /health payload and the menu label', () => {
     expect(config.version).toBe(GAME_VERSION);
     expect(config.phase).toBe(GAME_PHASE);

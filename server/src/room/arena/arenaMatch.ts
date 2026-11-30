@@ -4,11 +4,14 @@ import {
   AUTO_AIM_CONE,
   AUTO_AIM_RANGE,
   BTN,
+  BUSH_REVEAL_TIME,
   CLASSES,
   CLASS_LIST,
   ENT,
+  ENT_FLAG,
   EV,
   TILE_SIZE,
+  Tile,
   WEAPONS,
   makeEnt,
   makeMapCollision,
@@ -392,7 +395,7 @@ export class ArenaMatch implements GameMatch, ArenaHost {
     let best: Fighter | null = null;
     let bestD = AUTO_AIM_RANGE;
     for (const other of this.fighters) {
-      if (other === f || !other.alive || other.out) continue;
+      if (other === f || !other.alive || other.out || this.isHidden(other)) continue;
       const d = Math.hypot(other.p.body.x - f.p.body.x, other.p.body.y - f.p.body.y);
       if (d > bestD) continue;
       const angle = Math.atan2(other.p.body.y - f.p.body.y, other.p.body.x - f.p.body.x);
@@ -425,6 +428,8 @@ export class ArenaMatch implements GameMatch, ArenaHost {
     f.p.hp = Math.max(0, f.p.hp - dmg);
     f.lastHitBy = sourceId;
     f.lastHitAt = this.time;
+    // Taking a hit rustles the bush and exposes the target briefly.
+    f.revealUntil = this.time + BUSH_REVEAL_TIME;
     this.emit(EV.Hit, x, y, dmg, f.p.id, sourceId);
     if (f.p.hp > 0) return;
     if (hasPerk(f, 'second_wind') && !f.secondWindUsed) {
@@ -550,6 +555,7 @@ export class ArenaMatch implements GameMatch, ArenaHost {
       recomputeMaxHp(f);
       const spawn = spawnPoint(this.map, this.collision, i, this.round);
       resetBody(f, spawn);
+      f.revealUntil = 0;
       f.shield = ARENA.introSeconds + 0.5;
       this.emit(EV.Respawn, spawn.x, spawn.y, 0, f.p.id, 0);
     });
@@ -649,16 +655,33 @@ export class ArenaMatch implements GameMatch, ArenaHost {
     };
   }
 
+  /** Alive, standing in a bush, and not revealed by firing or taking a hit. */
+  isHidden(f: Fighter): boolean {
+    if (!f.alive || f.out) return false;
+    if (this.time < f.revealUntil) return false;
+    const map = this.map;
+    const tx = Math.floor(f.p.body.x / TILE_SIZE);
+    const ty = Math.floor(f.p.body.y / TILE_SIZE);
+    if (tx < 0 || ty < 0 || tx >= map.width || ty >= map.height) return false;
+    return map.tiles[ty * map.width + tx] === Tile.Bush;
+  }
+
   entsFor(viewer: PlayerEnt): Ent[] {
     const out: Ent[] = [];
     for (const f of this.fighters) {
+      const hidden = this.isHidden(f);
+      // A concealed enemy is not sent at all, so its position cannot leak to
+      // the other players. The owner still gets its own ent, flagged so the
+      // client can fade it while inside the bush.
+      if (hidden && f.p.id !== viewer.id) continue;
       const speed = Math.hypot(f.p.body.vx, f.p.body.vy);
       const state = !f.alive || f.out ? 3 : f.p.body.dashTime > 0 ? 2 : speed > 12 ? 1 : 0;
       let flags = 0;
-      if (f.p.firing) flags |= 1;
-      if (f.p.body.iframe > 0) flags |= 2;
-      if (f.shield > 0) flags |= 4;
-      if (f.reload > 0) flags |= 16;
+      if (f.p.firing) flags |= ENT_FLAG.Firing;
+      if (f.p.body.iframe > 0) flags |= ENT_FLAG.Iframe;
+      if (f.shield > 0) flags |= ENT_FLAG.Shield;
+      if (f.reload > 0) flags |= ENT_FLAG.Reload;
+      if (hidden) flags |= ENT_FLAG.Hidden;
       out.push(
         makeEnt(
           f.p.id,

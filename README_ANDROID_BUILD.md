@@ -11,7 +11,7 @@ instead, which is handy for bigger screens and debugging.
 
 - `miniknights-debug.apk` — installable, signed with the standard Android debug
   key. Good for testing on your own devices, not for Play Store upload.
-- App id `com.miniknights.game`, version `0.6.2` (versionCode 10), arm64 only.
+- App id `com.miniknights.game`, version `0.6.3` (versionCode 11), arm64 only.
 - Landscape, edge-to-edge fullscreen (status and navigation bars hidden), screen
   kept awake during a match. The canvas matches the phone aspect instead of
   letterboxing.
@@ -151,6 +151,7 @@ encoder lives in `tools/png.ts`.
 | Connects in Chrome but not in the APK | Phone and host are on different subnets, or the host firewall blocks TCP 8080. Disable client isolation on the router/hotspot. |
 | "Your game is a different version" | Rebuild the APK and reload the browser tab; client and server must be the same commit. |
 | Screen dims mid-match | Keep-awake needs the app in the foreground; check battery saver is not killing the app. |
+| Game or forms shrink when the keyboard opens | Builds before 0.6.3 used `adjustResize`. Install 0.6.3+; the keyboard now overlays the canvas instead of resizing it. |
 | Back gesture does nothing | Builds before 0.5.2 had no back handler. Install 0.6.0+; back pauses in a match and goes back one screen in menus. |
 | Icon still shows the old artwork | Uninstall/reinstall, or clear the launcher cache; Android caches adaptive icons aggressively. |
 | Black bars on the sides or a visible status bar | Builds before 0.5.1 letterboxed 16:9. Uninstall the old app, install 0.6.0+, and the canvas fills the display. |

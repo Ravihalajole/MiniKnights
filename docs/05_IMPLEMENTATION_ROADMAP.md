@@ -860,6 +860,31 @@ even though the map continues above."* Three defects in `CameraRig`:
 - [ ] On-device: walk to every edge and through a north doorway; the hero stays
       near the centre and the next room is visible ahead.
 
+## P6-06c Keyboard + bush stealth (0.6.3)
+
+Two reports from the first multi-phone PvP session:
+
+- **The canvas shrank while the keyboard was open.** The manifest used
+  `windowSoftInputMode="adjustResize"`, so Android shortened the WebView and
+  Phaser's `Scale.FIT` re-scaled the whole 960x540 UI to the smaller height.
+  Changed to `adjustNothing`: the IME overlays the lower half and the canvas
+  keeps its size. All lobby fields sit above y = 240, so they stay visible.
+- **Bushes did not hide players in PvP.** `entsFor(viewer)` sent every fighter
+  to every client; `PlayerView.hidden` only faded the sandbox player. The
+  server now omits a concealed enemy from that viewer's snapshot entirely, so
+  the position does not leak. The owner still receives its own ent with
+  `ENT_FLAG.Hidden` so the client can fade the sprite. Firing or taking damage
+  sets `revealUntil = time + BUSH_REVEAL_TIME` (0.5 s), matching the GDD rustle.
+
+**DoD**
+
+- [x] `server/test/arena.test.ts`: concealed from enemies, visible to owner,
+      revealed by a shot, revealed by damage, hidden again after 0.5 s.
+- [x] `server/test/version.test.ts`: manifest must use `adjustNothing`.
+- [x] `npm run verify` (143 tests).
+- [ ] On-device: focus a lobby field with the keyboard open and confirm the HUD
+      does not resize; in PvP confirm a bush hides the enemy until they shoot.
+
 ## Phase 6 Gate
 
 ```bash

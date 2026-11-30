@@ -24,6 +24,8 @@ export interface Fighter {
   maxHp: number;
   kills: number;
   deaths: number;
+  /** World time until which a bush concealment stays broken (fire/damage). */
+  revealUntil: number;
   /** Hazard bookkeeping, reset every round. */
   slowUntil: number;
   slowMul: number;
@@ -113,6 +115,8 @@ export interface ArenaHost {
   center: { x: number; y: number };
   fighterById(id: number): Fighter | undefined;
   aliveFighters(): Fighter[];
+  /** Concealed by a bush: not visible to, or aim-assistable by, other players. */
+  isHidden(f: Fighter): boolean;
   weaponOf(f: Fighter): WeaponDef;
   damage(f: Fighter, amount: number, sourceId: number, x: number, y: number, contact?: boolean): void;
   emit(kind: number, x: number, y: number, a?: number, b?: number, c?: number): void;
