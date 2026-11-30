@@ -6,6 +6,7 @@ import { TouchControls } from '../input/TouchControls';
 import { session } from '../net/Session';
 import { label, panel, textStyle } from '../ui/theme';
 import type { NetGameScene } from './NetGameScene';
+import { centerUiCamera, uiWidth } from '../view';
 
 /** Overlay for the authoritative match: vitals, score, ping, touch and debug. */
 export class NetHudScene extends Phaser.Scene {
@@ -44,6 +45,7 @@ export class NetHudScene extends Phaser.Scene {
       console.error('[MK] net HUD started before the match scene');
       return;
     }
+    centerUiCamera(this.cameras.main);
     const def = CLASSES[this.gameScene.classId];
     const coarse = navigator.maxTouchPoints > 0;
 
@@ -108,7 +110,7 @@ export class NetHudScene extends Phaser.Scene {
       .setVisible(false);
 
     this.flash = this.add
-      .rectangle(VIEW_W / 2, VIEW_H / 2, VIEW_W, VIEW_H, C.blood, 1)
+      .rectangle(VIEW_W / 2, VIEW_H / 2, uiWidth(), VIEW_H, C.blood, 1)
       .setDepth(895)
       .setAlpha(0);
     this.crosshair = this.add
@@ -286,7 +288,8 @@ export class NetHudScene extends Phaser.Scene {
 
     if (this.crosshair.visible) {
       const pointer = this.input.activePointer;
-      this.crosshair.setPosition(pointer.x, pointer.y);
+      const world = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+      this.crosshair.setPosition(world.x, world.y);
     }
   }
 }

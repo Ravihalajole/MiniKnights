@@ -12,6 +12,7 @@ import { Minimap } from '../game/Minimap';
 import { TouchControls } from '../input/TouchControls';
 import { label, panel, textStyle } from '../ui/theme';
 import type { SandboxScene } from './SandboxScene';
+import { centerUiCamera, uiWidth } from '../view';
 
 export class HudScene extends Phaser.Scene {
   private sandbox!: SandboxScene;
@@ -48,6 +49,7 @@ export class HudScene extends Phaser.Scene {
       console.error('[MK] HUD started before sandbox player existed');
       return;
     }
+    centerUiCamera(this.cameras.main);
     const def = CLASSES[this.sandbox.classId];
     const coarse = navigator.maxTouchPoints > 0;
 
@@ -91,10 +93,11 @@ export class HudScene extends Phaser.Scene {
     this.minimap = new Minimap(this, this.sandbox.world.map, VIEW_W - 162, 34);
     this.vignette = this.add
       .image(VIEW_W / 2, VIEW_H / 2, 'fx_vignette')
+      .setDisplaySize(uiWidth(), VIEW_H)
       .setDepth(890)
       .setAlpha(0);
     this.flash = this.add
-      .rectangle(VIEW_W / 2, VIEW_H / 2, VIEW_W, VIEW_H, C.blood, 1)
+      .rectangle(VIEW_W / 2, VIEW_H / 2, uiWidth(), VIEW_H, C.blood, 1)
       .setDepth(895)
       .setAlpha(0);
     this.deathText = label(this, VIEW_W / 2, VIEW_H / 2 - 40, 'DOWN — RESPAWNING', {
@@ -236,7 +239,8 @@ export class HudScene extends Phaser.Scene {
 
     if (this.crosshair.visible) {
       const pointer = this.input.activePointer;
-      this.crosshair.setPosition(pointer.x, pointer.y);
+      const world = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+      this.crosshair.setPosition(world.x, world.y);
     }
   }
 }

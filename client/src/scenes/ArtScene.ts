@@ -5,6 +5,7 @@ import { DIRS, FRAMES, STATES, playerKey, weaponKey } from '../art/sprites';
 import { requiredKeys } from '../art/textures';
 import { Sfx } from '../audio/sfx';
 import { label, textStyle } from '../ui/theme';
+import { centerUiCamera, uiLeft, uiRight } from '../view';
 
 const PAGES = ['CHARACTERS', 'WEAPONS', 'TILES & PROPS', 'EFFECTS'];
 
@@ -24,14 +25,15 @@ export class ArtScene extends Phaser.Scene {
 
   create(): void {
     this.cameras.main.setBackgroundColor(C.void);
+    centerUiCamera(this.cameras.main);
     const g = this.add.graphics();
-    for (let x = 0; x < VIEW_W; x += 24) {
+    for (let x = uiLeft(); x < uiRight(); x += 24) {
       g.lineStyle(1, C.ink, 0.45);
       g.lineBetween(x, 0, x, VIEW_H);
     }
     for (let y = 0; y < VIEW_H; y += 24) {
       g.lineStyle(1, C.ink, 0.45);
-      g.lineBetween(0, y, VIEW_W, y);
+      g.lineBetween(uiLeft(), y, uiRight(), y);
     }
 
     label(this, 24, 16, 'ART GALLERY', { size: 22, color: C.gold, bold: true, letterSpacing: 3 });

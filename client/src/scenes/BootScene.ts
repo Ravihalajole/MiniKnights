@@ -3,6 +3,7 @@ import { VIEW_H, VIEW_W } from '@shared';
 import { C } from '../art/palette';
 import { generateAllTextures, requiredKeys, type AssetAudit } from '../art/textures';
 import { label, textStyle } from '../ui/theme';
+import { centerUiCamera, uiLeft, uiRight } from '../view';
 
 export class BootScene extends Phaser.Scene {
   private audit: AssetAudit | null = null;
@@ -13,14 +14,15 @@ export class BootScene extends Phaser.Scene {
 
   create(): void {
     this.cameras.main.setBackgroundColor(C.void);
+    centerUiCamera(this.cameras.main);
     const g = this.add.graphics();
-    for (let x = 0; x < VIEW_W; x += 32) {
+    for (let x = uiLeft(); x < uiRight(); x += 32) {
       g.lineStyle(1, C.ink, 0.5);
       g.lineBetween(x, 0, x, VIEW_H);
     }
     for (let y = 0; y < VIEW_H; y += 32) {
       g.lineStyle(1, C.ink, 0.5);
-      g.lineBetween(0, y, VIEW_W, y);
+      g.lineBetween(uiLeft(), y, uiRight(), y);
     }
 
     label(this, VIEW_W / 2, 200, 'MINIKNIGHTS', {

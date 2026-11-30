@@ -8,7 +8,6 @@ import {
   TILE_SIZE,
   Tile,
   VIEW_H,
-  VIEW_W,
   buildArena,
   buildDungeon,
   type ChoiceItem,
@@ -39,6 +38,7 @@ import { Predictor } from '../net/Predictor';
 import { session } from '../net/Session';
 import { keepAwake, watchNative } from '../native';
 import { qualityConfig, type QualityConfig } from '../quality';
+import { gameWidth } from '../view';
 import { label } from '../ui/theme';
 
 export interface KillFeedItem {
@@ -105,6 +105,7 @@ export class NetGameScene extends Phaser.Scene {
   private aim = 0;
   private serverAim = 0;
   private exiting = false;
+  private fatal = false;
   /** Edge buttons are repeated for a few frames so a dropped input cannot swallow them. */
   private dashUntil = 0;
   private reloadUntil = 0;
@@ -125,6 +126,7 @@ export class NetGameScene extends Phaser.Scene {
   create(): void {
     this.cameras.main.setBackgroundColor(C.void);
     this.exiting = false;
+    this.fatal = false;
     this.feed = [];
     this.snapCount = 0;
     this.predError = 0;
@@ -372,7 +374,7 @@ export class NetGameScene extends Phaser.Scene {
   }
 
   override update(time: number, delta: number): void {
-    if (!this.match || !this.predictor) return;
+    if (this.fatal || !this.match || !this.predictor) return;
     const dt = Math.min(delta / 1000, 0.05);
     const cam = this.cameras.main;
     const body = this.predictor.body;
@@ -551,8 +553,17 @@ export class NetGameScene extends Phaser.Scene {
   }
 
   private showFatal(message: string): void {
-    this.add.rectangle(VIEW_W / 2, VIEW_H / 2, VIEW_W, VIEW_H, C.void, 0.92).setDepth(1000);
-    label(this, VIEW_W / 2, VIEW_H / 2 - 20, message, {
+    // The match camera is zoomed and follows the player, so park it before
+    // drawing a world-space overlay that covers the full canvas. The update
+    // loop must stop too, or CameraRig would move it again next frame.
+    this.fatal = true;
+    const cam = this.cameras.main;
+    cam.stopFollow();
+    cam.setZoom(1);
+    cam.setScroll(0, 0);
+    const w = gameWidth();
+    this.add.rectangle(w / 2, VIEW_H / 2, w, VIEW_H, C.void, 0.92).setDepth(1000);
+    label(this, w / 2, VIEW_H / 2 - 20, message, {
       size: 14,
       color: C.blood,
       align: 'center',
@@ -560,7 +571,7 @@ export class NetGameScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(1001)
       .setWordWrapWidth(520);
-    label(this, VIEW_W / 2, VIEW_H / 2 + 30, 'PRESS ESC OR TAP TO RETURN', {
+    label(this, w / 2, VIEW_H / 2 + 30, 'PRESS ESC OR TAP TO RETURN', {
       size: 11,
       color: C.silver,
       align: 'center',

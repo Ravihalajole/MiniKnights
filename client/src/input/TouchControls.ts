@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { VIEW_H, VIEW_W } from '@shared';
 import { C } from '../art/palette';
+import { uiRight } from '../view';
 
 export const touchState = {
   moveX: 0,
@@ -55,6 +56,7 @@ export class TouchControls {
   private radius = 58;
   private dashRatio = 0;
   private visible: boolean;
+  private world = new Phaser.Math.Vector2();
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
@@ -63,12 +65,14 @@ export class TouchControls {
       'ontouchstart' in window ||
       (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches);
     this.g = scene.add.graphics().setDepth(1000);
+    // Anchor to the real screen edge so thumbs reach them on tall phones.
+    const right = uiRight();
     this.buttons = [
-      { key: 'fire', x: VIEW_W - 84, y: VIEW_H - 88, r: 46, label: 'FIRE', color: C.ember, enabled: true, visible: true },
-      { key: 'dash', x: VIEW_W - 190, y: VIEW_H - 82, r: 36, label: 'DASH', color: C.ice, enabled: true, visible: true },
-      { key: 'swap', x: VIEW_W - 88, y: VIEW_H - 196, r: 30, label: 'SWAP', color: C.gold, enabled: true, visible: true },
-      { key: 'use', x: VIEW_W - 186, y: VIEW_H - 178, r: 30, label: 'GRAB', color: C.silver, enabled: true, visible: true },
-      { key: 'skill', x: VIEW_W - 276, y: VIEW_H - 248, r: 26, label: 'SKILL', color: C.arcane, enabled: false, visible: true },
+      { key: 'fire', x: right - 84, y: VIEW_H - 88, r: 46, label: 'FIRE', color: C.ember, enabled: true, visible: true },
+      { key: 'dash', x: right - 190, y: VIEW_H - 82, r: 36, label: 'DASH', color: C.ice, enabled: true, visible: true },
+      { key: 'swap', x: right - 88, y: VIEW_H - 196, r: 30, label: 'SWAP', color: C.gold, enabled: true, visible: true },
+      { key: 'use', x: right - 186, y: VIEW_H - 178, r: 30, label: 'GRAB', color: C.silver, enabled: true, visible: true },
+      { key: 'skill', x: right - 276, y: VIEW_H - 248, r: 26, label: 'SKILL', color: C.arcane, enabled: false, visible: true },
     ];
     if (!this.visible) {
       this.g.setVisible(false);
@@ -93,6 +97,11 @@ export class TouchControls {
     this.draw();
   }
 
+  /** Convert a canvas pointer to this (centred) scene's world space. */
+  private toWorld(pointer: Phaser.Input.Pointer): Phaser.Math.Vector2 {
+    return this.scene.cameras.main.getWorldPoint(pointer.x, pointer.y, this.world);
+  }
+
   private hit(x: number, y: number): Button | null {
     for (const b of this.buttons) {
       if (!b.visible) continue;
@@ -104,12 +113,13 @@ export class TouchControls {
   private onDown(pointer: Phaser.Input.Pointer): void {
     if (!this.visible) return;
     touchState.active = true;
-    const btn = this.hit(pointer.x, pointer.y);
+    const p = this.toWorld(pointer);
+    const btn = this.hit(p.x, p.y);
     if (btn) {
       if (!btn.enabled) return;
       if (btn.key === 'fire') {
         this.fireId = pointer.id;
-        this.fireStart.set(pointer.x, pointer.y);
+        this.fireStart.set(p.x, p.y);
         touchState.firing = true;
         touchState.firePressed = true;
         touchState.aimActive = false;
@@ -125,10 +135,10 @@ export class TouchControls {
       this.draw();
       return;
     }
-    if (pointer.x < 300 && pointer.y < 130) return;
-    if (pointer.x < VIEW_W * 0.45 && this.moveId === -1) {
+    if (p.x < 300 && p.y < 130) return;
+    if (p.x < VIEW_W * 0.45 && this.moveId === -1) {
       this.moveId = pointer.id;
-      this.origin.set(pointer.x, pointer.y);
+      this.origin.set(p.x, p.y);
       this.knob.set(0, 0);
       this.draw();
     }
@@ -137,8 +147,9 @@ export class TouchControls {
   private onMove(pointer: Phaser.Input.Pointer): void {
     if (!this.visible) return;
     if (pointer.id === this.moveId) {
-      const dx = (pointer.x - this.origin.x) / this.radius;
-      const dy = (pointer.y - this.origin.y) / this.radius;
+      const p = this.toWorld(pointer);
+      const dx = (p.x - this.origin.x) / this.radius;
+      const dy = (p.y - this.origin.y) / this.radius;
       const len = Math.hypot(dx, dy);
       const clamped = Math.min(1, len);
       const nx = len > 0 ? (dx / len) * clamped : 0;
@@ -155,8 +166,9 @@ export class TouchControls {
       this.draw();
     }
     if (pointer.id === this.fireId) {
-      const dx = pointer.x - this.fireStart.x;
-      const dy = pointer.y - this.fireStart.y;
+      const p = this.toWorld(pointer);
+      const dx = p.x - this.fireStart.x;
+      const dy = p.y - this.fireStart.y;
       if (Math.hypot(dx, dy) > 22) {
         touchState.aimActive = true;
         touchState.aimAngle = Math.atan2(dy, dx);

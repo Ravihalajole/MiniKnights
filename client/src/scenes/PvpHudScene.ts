@@ -12,6 +12,7 @@ import { C, css } from '../art/palette';
 import { session } from '../net/Session';
 import { button, label, panel } from '../ui/theme';
 import { NetHudScene } from './NetHudScene';
+import { uiWidth } from '../view';
 
 /**
  * PvP overlay: round scoreboard, round/sudden-death banners, the perk draft
@@ -333,7 +334,7 @@ export class PvpHudScene extends NetHudScene {
     this.resultFor = result.winnerId;
     this.resultBox?.destroy(true);
     const box = this.add.container(0, 0).setDepth(960);
-    box.add(this.add.rectangle(VIEW_W / 2, VIEW_H / 2, VIEW_W, VIEW_H, C.void, 0.72));
+    box.add(this.add.rectangle(VIEW_W / 2, VIEW_H / 2, uiWidth(), VIEW_H, C.void, 0.72));
     box.add(panel(this, 262, 148, 500, 312, C.ink, 0.97));
     box.add(
       label(this, VIEW_W / 2, 168, 'MATCH OVER', {

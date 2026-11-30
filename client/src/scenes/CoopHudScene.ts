@@ -6,6 +6,7 @@ import { TouchControls } from '../input/TouchControls';
 import { session } from '../net/Session';
 import { button, label, panel } from '../ui/theme';
 import type { NetGameScene } from './NetGameScene';
+import { centerUiCamera, uiWidth } from '../view';
 
 const PARTY_X = 306;
 const PARTY_Y = 16;
@@ -45,6 +46,7 @@ export class CoopHudScene extends Phaser.Scene {
 
   create(): void {
     this.gameScene = this.scene.get('NetGame') as NetGameScene;
+    centerUiCamera(this.cameras.main);
     this.bossSeen = false;
     this.lastRoom = -1;
     this.resultShown = false;
@@ -96,7 +98,7 @@ export class CoopHudScene extends Phaser.Scene {
     }).setOrigin(0.5).setDepth(950).setVisible(false);
 
     this.flash = this.add
-      .rectangle(VIEW_W / 2, VIEW_H / 2, VIEW_W, VIEW_H, C.blood, 1)
+      .rectangle(VIEW_W / 2, VIEW_H / 2, uiWidth(), VIEW_H, C.blood, 1)
       .setDepth(895)
       .setAlpha(0);
 
@@ -323,7 +325,7 @@ export class CoopHudScene extends Phaser.Scene {
   private showChoices(kind: 'weapon' | 'shrine', items: ChoiceItem[]): void {
     this.overlay?.destroy();
     const c = this.add.container(0, 0).setDepth(1200);
-    const bg = this.add.rectangle(VIEW_W / 2, VIEW_H / 2, VIEW_W, VIEW_H, C.void, 0.82);
+    const bg = this.add.rectangle(VIEW_W / 2, VIEW_H / 2, uiWidth(), VIEW_H, C.void, 0.82);
     c.add(bg);
     c.add(
       label(this, VIEW_W / 2, 96, kind === 'weapon' ? 'WEAPON CACHE' : 'BLESSING SHRINE', {
@@ -374,7 +376,7 @@ export class CoopHudScene extends Phaser.Scene {
     this.overlay?.destroy();
     const win = run.result === 'victory';
     const c = this.add.container(0, 0).setDepth(1300);
-    c.add(this.add.rectangle(VIEW_W / 2, VIEW_H / 2, VIEW_W, VIEW_H, C.void, 0.9));
+    c.add(this.add.rectangle(VIEW_W / 2, VIEW_H / 2, uiWidth(), VIEW_H, C.void, 0.9));
     c.add(
       label(this, VIEW_W / 2, 86, win ? 'VICTORY' : 'DEFEAT', {
         size: 40, color: win ? C.gold : C.blood, bold: true, align: 'center', letterSpacing: 10, stroke: C.void, strokeThickness: 8,

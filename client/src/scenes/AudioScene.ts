@@ -4,6 +4,7 @@ import { C, css } from '../art/palette';
 import { SFX_KEYS, Sfx } from '../audio/sfx';
 import { loadSettings, saveSettings } from '../settings';
 import { label, panel, textStyle } from '../ui/theme';
+import { centerUiCamera, uiLeft, uiRight, uiWidth } from '../view';
 
 const COLS = 5;
 const CELL_W = 172;
@@ -29,6 +30,7 @@ export class AudioScene extends Phaser.Scene {
 
   create(): void {
     this.cameras.main.setBackgroundColor(C.void);
+    centerUiCamera(this.cameras.main);
     this.levels = new Array(24).fill(0);
     this.drawBackdrop();
 
@@ -129,9 +131,9 @@ export class AudioScene extends Phaser.Scene {
   private drawBackdrop(): void {
     const g = this.add.graphics();
     g.fillStyle(0x10141d, 1);
-    g.fillRect(0, 0, VIEW_W, VIEW_H);
+    g.fillRect(uiLeft(), 0, uiWidth(), VIEW_H);
     g.lineStyle(1, C.ink, 0.6);
-    for (let y = 96; y < VIEW_H; y += 8) g.lineBetween(0, y, VIEW_W, y);
+    for (let y = 96; y < VIEW_H; y += 8) g.lineBetween(uiLeft(), y, uiRight(), y);
     const glow = this.add
       .image(VIEW_W / 2, 40, 'fx_glow')
       .setTint(C.arcane)

@@ -5,6 +5,7 @@ import { playerKey } from '../art/sprites';
 import { Sfx } from '../audio/sfx';
 import { loadSettings, saveSettings } from '../settings';
 import { button, label, panel, textStyle } from '../ui/theme';
+import { centerUiCamera, uiLeft, uiRight, uiWidth } from '../view';
 
 const CARD_W = 198;
 const CARD_H = 214;
@@ -25,6 +26,7 @@ export class MenuScene extends Phaser.Scene {
 
   create(): void {
     this.cameras.main.setBackgroundColor(C.void);
+    centerUiCamera(this.cameras.main);
     this.selected = Math.max(
       0,
       CLASS_LIST.findIndex((c) => c.id === loadSettings().classId),
@@ -92,19 +94,19 @@ export class MenuScene extends Phaser.Scene {
   private drawBackdrop(): void {
     const g = this.add.graphics();
     g.fillStyle(0x10141d, 1);
-    g.fillRect(0, 0, VIEW_W, VIEW_H);
+    g.fillRect(uiLeft(), 0, uiWidth(), VIEW_H);
     g.fillStyle(0x151a24, 1);
-    g.fillRect(0, 330, VIEW_W, VIEW_H - 330);
+    g.fillRect(uiLeft(), 330, uiWidth(), VIEW_H - 330);
     for (let i = 0; i < 22; i++) {
       const y = 340 + i * 10;
       g.fillStyle(C.ink, 0.5);
-      g.fillRect(0, y, VIEW_W, 1);
+      g.fillRect(uiLeft(), y, uiWidth(), 1);
     }
     g.fillStyle(C.void, 0.55);
-    g.fillRect(0, 470, VIEW_W, 70);
+    g.fillRect(uiLeft(), 470, uiWidth(), 70);
 
     for (let i = 0; i < 18; i++) {
-      const x = Math.random() * VIEW_W;
+      const x = uiLeft() + Math.random() * uiWidth();
       const s = 1 + Math.random() * 1.6;
       const ember = this.add
         .image(x, VIEW_H + 10, 'fx_pixel')
@@ -121,7 +123,7 @@ export class MenuScene extends Phaser.Scene {
         delay: Math.random() * 4000,
         repeat: -1,
         onRepeat: () => {
-          ember.x = Math.random() * VIEW_W;
+          ember.x = uiLeft() + Math.random() * uiWidth();
           ember.alpha = 0.25 + Math.random() * 0.4;
         },
       });
@@ -166,9 +168,9 @@ export class MenuScene extends Phaser.Scene {
   private drawFooter(): void {
     const g = this.add.graphics();
     g.fillStyle(C.void, 0.7);
-    g.fillRect(0, VIEW_H - 52, VIEW_W, 52);
+    g.fillRect(uiLeft(), VIEW_H - 52, uiWidth(), 52);
     g.lineStyle(1, C.steel, 0.35);
-    g.lineBetween(0, VIEW_H - 52, VIEW_W, VIEW_H - 52);
+    g.lineBetween(uiLeft(), VIEW_H - 52, uiRight(), VIEW_H - 52);
     label(this, 514, VIEW_H - 30, 'H host  ·  J join  ·  1–4 class  ·  M mute  ·  G gallery  ·  L audio  ·  B bestiary', {
       size: 9,
       color: C.steel,

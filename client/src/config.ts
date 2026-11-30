@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
-import { VIEW_H, VIEW_W } from '@shared';
+import { Capacitor } from '@capacitor/core';
+import { VIEW_H } from '@shared';
+import { chooseGameWidth } from './view';
 import { BootScene } from './scenes/BootScene';
 import { MenuScene } from './scenes/MenuScene';
 import { SandboxScene } from './scenes/SandboxScene';
@@ -19,10 +21,16 @@ import { BestiaryScene } from './scenes/BestiaryScene';
 export function createGame(parent: string): Phaser.Game {
   const params = new URLSearchParams(window.location.search);
   const forceCanvas = params.get('renderer') === 'canvas';
+  // Native fullscreen uses the physical screen aspect, so a status-bar resize
+  // cannot leave the canvas letterboxed. Browsers use the window.
+  const native = Capacitor.isNativePlatform();
+  const rawW = native ? Math.max(window.screen.width, window.screen.height) : window.innerWidth;
+  const rawH = native ? Math.min(window.screen.width, window.screen.height) : window.innerHeight;
+  const gameW = chooseGameWidth(rawW, rawH);
   return new Phaser.Game({
     type: forceCanvas ? Phaser.CANVAS : Phaser.AUTO,
     parent,
-    width: VIEW_W,
+    width: gameW,
     height: VIEW_H,
     backgroundColor: '#0b0e14',
     pixelArt: true,
@@ -31,7 +39,7 @@ export function createGame(parent: string): Phaser.Game {
     scale: {
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH,
-      width: VIEW_W,
+      width: gameW,
       height: VIEW_H,
     },
     render: {

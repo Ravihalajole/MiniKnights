@@ -16,6 +16,7 @@ import { Sfx } from '../audio/sfx';
 import { drawQr } from '../net/QrView';
 import { session } from '../net/Session';
 import { button, label, panel } from '../ui/theme';
+import { centerUiCamera, uiLeft, uiWidth } from '../view';
 
 const ROW_H = 38;
 const LIST_Y = 148;
@@ -46,6 +47,7 @@ export class LobbyScene extends Phaser.Scene {
 
   create(): void {
     this.cameras.main.setBackgroundColor(C.void);
+    centerUiCamera(this.cameras.main);
     this.leaving = false;
     this.starting = false;
     const net = session.net;
@@ -58,13 +60,13 @@ export class LobbyScene extends Phaser.Scene {
 
     const g = this.add.graphics();
     g.fillStyle(0x10141d, 1);
-    g.fillRect(0, 0, VIEW_W, VIEW_H);
+    g.fillRect(uiLeft(), 0, uiWidth(), VIEW_H);
     for (let y = 0; y < VIEW_H; y += 18) {
       g.fillStyle(C.ink, 0.35);
-      g.fillRect(0, y, VIEW_W, 1);
+      g.fillRect(uiLeft(), y, uiWidth(), 1);
     }
     g.fillStyle(C.void, 0.5);
-    g.fillRect(0, 0, VIEW_W, 96);
+    g.fillRect(uiLeft(), 0, uiWidth(), 96);
 
     label(this, 24, 18, '‹ LEAVE', { size: 11, color: C.silver })
       .setInteractive({ useHandCursor: true })

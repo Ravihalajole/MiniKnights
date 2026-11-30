@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { VIEW_W } from '@shared';
+import { VIEW_H } from '@shared';
+import { gameWidth, sideInset } from '../view';
 
 export interface FieldOpts {
   maxLength?: number;
@@ -71,9 +72,10 @@ export class HtmlField {
   private place(): void {
     if (!this.el.isConnected) return;
     const rect = this.scene.game.canvas.getBoundingClientRect();
-    const sx = rect.width / VIEW_W;
-    const sy = rect.height / (VIEW_W * 0.5625);
-    this.el.style.left = `${rect.left + this.x * sx}px`;
+    // Fields live in a centred UI scene: world x = screen x - side inset.
+    const sx = rect.width / gameWidth();
+    const sy = rect.height / VIEW_H;
+    this.el.style.left = `${rect.left + (this.x + sideInset()) * sx}px`;
     this.el.style.top = `${rect.top + this.y * sy}px`;
     this.el.style.width = `${this.w * sx}px`;
     this.el.style.height = `${this.h * sy}px`;

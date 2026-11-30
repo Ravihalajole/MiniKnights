@@ -4,6 +4,7 @@ import { C } from '../art/palette';
 import { Sfx } from '../audio/sfx';
 import { watchNative } from '../native';
 import { button, label, panel } from '../ui/theme';
+import { centerUiCamera, uiWidth } from '../view';
 
 interface GameLike {
   exitToMenu(): void;
@@ -22,8 +23,9 @@ export class PauseScene extends Phaser.Scene {
   create(data: { game?: string; hud?: string }): void {
     this.gameKey = data.game ?? 'NetGame';
     this.hudKey = data.hud ?? 'PvpHud';
+    centerUiCamera(this.cameras.main);
 
-    this.add.rectangle(VIEW_W / 2, VIEW_H / 2, VIEW_W, VIEW_H, C.void, 0.8);
+    this.add.rectangle(VIEW_W / 2, VIEW_H / 2, uiWidth(), VIEW_H, C.void, 0.8);
     panel(this, VIEW_W / 2 - 170, VIEW_H / 2 - 120, 340, 240, C.ink, 0.96);
 
     label(this, VIEW_W / 2, VIEW_H / 2 - 92, 'PAUSED', {

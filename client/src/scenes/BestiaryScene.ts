@@ -3,6 +3,7 @@ import { BOSS, ENEMY_DEFS, ENEMY_LIST, VIEW_H, VIEW_W } from '@shared';
 import { C } from '../art/palette';
 import { Sfx } from '../audio/sfx';
 import { button, label, panel } from '../ui/theme';
+import { centerUiCamera, uiLeft, uiWidth } from '../view';
 
 const CARD_W = 218;
 const CARD_H = 148;
@@ -26,13 +27,14 @@ export class BestiaryScene extends Phaser.Scene {
 
   create(): void {
     this.cameras.main.setBackgroundColor(C.void);
+    centerUiCamera(this.cameras.main);
     this.sprites = [];
     const g = this.add.graphics();
     g.fillStyle(0x10141d, 1);
-    g.fillRect(0, 0, VIEW_W, VIEW_H);
+    g.fillRect(uiLeft(), 0, uiWidth(), VIEW_H);
     for (let y = 0; y < VIEW_H; y += 18) {
       g.fillStyle(C.ink, 0.35);
-      g.fillRect(0, y, VIEW_W, 1);
+      g.fillRect(uiLeft(), y, uiWidth(), 1);
     }
 
     label(this, VIEW_W / 2, 26, 'THE BESTIARY', {

@@ -10,8 +10,9 @@ APK**: one device (a PC, or a phone running the Ubuntu environment) hosts
 
 - `miniknights-debug.apk` — installable, signed with the standard Android debug
   key. Good for testing on your own devices, not for Play Store upload.
-- App id `com.miniknights.game`, version `0.5.0` (versionCode 5).
-- Landscape, fullscreen, screen kept awake during a match.
+- App id `com.miniknights.game`, version `0.5.1` (versionCode 6).
+- Landscape, edge-to-edge fullscreen (status and navigation bars hidden), screen kept
+  awake during a match. The canvas matches the phone aspect instead of letterboxing.
 - Launcher icon and splash screens generated from `tools/brand.ts`.
 
 ## Option A — GitHub Actions (recommended)
@@ -56,7 +57,7 @@ Prerequisites: Node 22+, JDK 21, Android SDK with platform 36 and build-tools
 
 ```bash
 npm ci
-npm run verify          # typecheck + 108 unit tests
+npm run verify          # typecheck + 113 unit tests
 npm run build           # client/dist
 npm run cap:sync        # copies dist + plugins into android/
 cd android && sh gradlew assembleDebug
@@ -110,6 +111,7 @@ encoder lives in `tools/png.ts`.
 | Screen dims mid-match | Keep-awake needs the app in the foreground; check battery saver is not killing the app. |
 | Back button exits instead of pausing | Only the in-match scene intercepts back. Menus use the platform default. |
 | Icon still shows the old artwork | Uninstall/reinstall, or clear the launcher cache; Android caches adaptive icons aggressively. |
+| Black bars on the sides or a visible status bar | Builds before 0.5.1 letterboxed 16:9. Uninstall the old app, install 0.5.1+, and the canvas fills the display. |
 | Gradle cannot find SDK 36 | Install `platforms;android-36` and `build-tools;36.0.0`, or let the GitHub workflow do it. |
 
 ## Release signing (later)

@@ -15,6 +15,7 @@ import {
 } from '../net/NetClient';
 import { session } from '../net/Session';
 import { button, label, panel } from '../ui/theme';
+import { centerUiCamera, uiLeft, uiWidth } from '../view';
 
 function servedByLanHost(): boolean {
   if (!window.location.protocol.startsWith('http')) return false;
@@ -43,6 +44,7 @@ export class JoinScene extends Phaser.Scene {
 
   create(data: { code?: string } = {}): void {
     this.cameras.main.setBackgroundColor(C.void);
+    centerUiCamera(this.cameras.main);
     this.busy = false;
     this.classId = loadSettings().classId;
     const params = new URLSearchParams(window.location.search);
@@ -51,10 +53,10 @@ export class JoinScene extends Phaser.Scene {
 
     const g = this.add.graphics();
     g.fillStyle(0x10141d, 1);
-    g.fillRect(0, 0, VIEW_W, VIEW_H);
+    g.fillRect(uiLeft(), 0, uiWidth(), VIEW_H);
     for (let y = 0; y < VIEW_H; y += 18) {
       g.fillStyle(C.ink, 0.35);
-      g.fillRect(0, y, VIEW_W, 1);
+      g.fillRect(uiLeft(), y, uiWidth(), 1);
     }
 
     label(this, VIEW_W / 2, 52, 'JOIN A LAN GAME', {

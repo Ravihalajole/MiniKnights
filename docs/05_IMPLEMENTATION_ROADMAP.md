@@ -757,7 +757,8 @@ cd android && ./gradlew assembleDebug
 
 ## P6-04 Android UX polish
 
-- [x] Safe-area insets on notched devices; HUD never clipped.
+- [x] Edge-to-edge fullscreen: system bars hidden, canvas matches the device aspect (960x540
+      design, width up to 1600), centred UI, full-bleed overlays.
 - [ ] Touch calibration: stick radius and button size scale by screen height.
 - [x] Pause on app background; 3-2-1 resume.
 - [x] Splash/loading screen generated procedurally (no external image).
@@ -804,7 +805,7 @@ cd android && ./gradlew assembleDebug
 
 | Check | Result |
 |---|---|
-| `npm run verify` | 108 tests pass (15 files), typecheck clean |
+| `npm run verify` | 113 tests pass (16 files), typecheck clean |
 | `npm run build` | 1.44 MB JS (407 KB gzip) + 4 lazy Capacitor chunks |
 | `npm run gen:brand` | 15 launcher PNGs (legacy + adaptive foreground, 5 densities) and 11 splash screens |
 | `npm run cap:sync` | copies `dist/`, registers the App and Keep Awake plugins |
@@ -815,6 +816,7 @@ cd android && ./gradlew assembleDebug
 | Reconnect | rebind by token restores the same slot and host id; expired windows retire the player |
 | Fuzz | 1,000 malformed frames parsed without throwing |
 | Soak | 10-minute 6-bot PvP: tick p95 1.70 ms, 30.6 KB/s per bot, 0 drops, 0 errors, memory −2.8 MB |
+| Display | canvas fills the screen: 1200x540 on a 20:9 phone, 960-wide UI centred, bars hidden by `MainActivity` |
 | CI | `.github/workflows/android.yml` builds the debug APK on JDK 21 / SDK 36 and uploads the artifact |
 
 **Deviations from the original plan**
@@ -825,6 +827,9 @@ cd android && ./gradlew assembleDebug
 - Low-perf lighting repaints every 120 ms (~8 Hz) instead of the planned 15 Hz, which is cheaper
   on weak GPUs; the other low-tier cuts (shadows, casings, torch glow, lava lights, particles)
   follow the plan.
+- The design resolution stays 960x540; instead of letterboxing, the canvas grows to the device
+  aspect (capped at 1600x540) and only the world uses the extra width. Menus and HUD are centred
+  with a camera scroll, so the 960-wide layouts did not need redesigning.
 - Recent host addresses use WebView `localStorage`, not `@capacitor/preferences`. Both persist
   across launches and localStorage also works in the browser build, so the Preferences plugin
   was removed to keep the APK lean.

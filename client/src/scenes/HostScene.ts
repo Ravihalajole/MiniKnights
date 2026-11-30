@@ -8,6 +8,7 @@ import { ClassPicker } from '../net/ClassPicker';
 import { HtmlField } from '../net/HtmlField';
 import { session } from '../net/Session';
 import { button, label, panel } from '../ui/theme';
+import { centerUiCamera, uiLeft, uiWidth } from '../view';
 
 export class HostScene extends Phaser.Scene {
   private classId: ClassId = 'knight';
@@ -27,6 +28,7 @@ export class HostScene extends Phaser.Scene {
 
   create(): void {
     this.cameras.main.setBackgroundColor(C.void);
+    centerUiCamera(this.cameras.main);
     this.busy = false;
     delete window.__MK_HOST__;
     this.classId = loadSettings().classId;
@@ -34,10 +36,10 @@ export class HostScene extends Phaser.Scene {
 
     const g = this.add.graphics();
     g.fillStyle(0x10141d, 1);
-    g.fillRect(0, 0, VIEW_W, VIEW_H);
+    g.fillRect(uiLeft(), 0, uiWidth(), VIEW_H);
     for (let y = 0; y < VIEW_H; y += 18) {
       g.fillStyle(C.ink, 0.35);
-      g.fillRect(0, y, VIEW_W, 1);
+      g.fillRect(uiLeft(), y, uiWidth(), 1);
     }
 
     label(this, VIEW_W / 2, 52, 'HOST A LAN GAME', {
