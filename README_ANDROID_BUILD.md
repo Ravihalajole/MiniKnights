@@ -11,7 +11,7 @@ instead, which is handy for bigger screens and debugging.
 
 - `miniknights-debug.apk` — installable, signed with the standard Android debug
   key. Good for testing on your own devices, not for Play Store upload.
-- App id `com.miniknights.game`, version `0.6.0` (versionCode 8), arm64 only.
+- App id `com.miniknights.game`, version `0.6.1` (versionCode 9), arm64 only.
 - Landscape, edge-to-edge fullscreen (status and navigation bars hidden), screen
   kept awake during a match. The canvas matches the phone aspect instead of
   letterboxing.
@@ -144,7 +144,7 @@ encoder lives in `tools/png.ts`.
 | `INSTALL_FAILED_NO_MATCHING_ABIS` | This build ships `arm64-v8a` only (it embeds Node). Every phone from the last several years is arm64; a 32-bit-only device is not supported. |
 | App opens to a black screen | Check `adb logcat` for WebGL errors. Phaser falls back to Canvas automatically; compare with `?renderer=canvas` in Chrome on the same phone to isolate the renderer. |
 | "Could not reach the host" after CREATE ROOM | Tap **RUN SERVER** first, or clear the address field so the app hosts on this phone. If you meant to use a computer, check `npm start` is running and the address is `ip:8080`. |
-| "The phone server could not start" | Port 8080 is already taken on the phone, or the runtime failed to boot. Restart the app and try again; `adb logcat` shows the Node log. |
+| "The phone server did not start in time" | Builds before 0.6.1 waited for a bridge message name the plugin never delivers. Install 0.6.1+; if it still happens, port 8080 is taken or the runtime failed to boot — restart the app and check `adb logcat`. |
 | Hosting stops when I switch apps | Expected: Android freezes background processes. Keep the game in the foreground while hosting. |
 | Guests cannot reach the hosting phone | Same Wi-Fi/hotspot, and "client isolation"/"AP isolation" must be off on the hotspot. Some carriers block phone-to-phone traffic on their hotspots. |
 | "No room with that code" | The code is case-insensitive but must be four letters; confirm the host is still running. |

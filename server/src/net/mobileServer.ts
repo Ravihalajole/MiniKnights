@@ -26,8 +26,23 @@ export interface MobileServerOptions {
   host?: string;
 }
 
+/**
+ * The WebView runs on `http://localhost`, so `/api/net` is a cross-origin
+ * request even though both ends are the same phone. Without these headers the
+ * app cannot read its own address back from the server.
+ */
+const CORS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-methods': 'GET, OPTIONS',
+  'access-control-allow-headers': 'content-type',
+} as const;
+
 function json(res: ServerResponse, status: number, body: unknown): void {
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+  res.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+    ...CORS,
+  });
   res.end(JSON.stringify(body));
 }
 
@@ -36,6 +51,11 @@ export async function startMobileServer(options: MobileServerOptions = {}): Prom
   let boundPort = options.port ?? config.port;
 
   const httpServer = createServer((req: IncomingMessage, res: ServerResponse) => {
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, CORS);
+      res.end();
+      return;
+    }
     const url = new URL(req.url ?? '/', 'http://localhost');
     if (url.pathname === '/api/net') {
       json(res, 200, {
@@ -64,7 +84,7 @@ export async function startMobileServer(options: MobileServerOptions = {}): Prom
       });
       return;
     }
-    res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+    res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8', ...CORS });
     res.end('MiniKnights phone host. Game traffic goes to /ws.');
   });
 

@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import { PHONE_HOST_PORT } from './net/phonehost';
+import { PHONE_HOST_PORT, parseServerEvent, type BridgeEvent, type PhoneHostInfo } from './net/phonehost';
 
 /**
  * Thin, failure-tolerant bridge to the Android shell. On the web every call is
@@ -55,11 +55,7 @@ export async function watchNative(hooks: NativeHooks): Promise<() => void> {
   };
 }
 
-export interface PhoneHost {
-  port: number;
-  lan: string[];
-  primary: string | null;
-}
+export type PhoneHost = PhoneHostInfo;
 
 /** True only inside the APK, where the Node runtime is bundled. */
 export function phoneHostSupported(): boolean {
@@ -91,7 +87,7 @@ async function launchPhoneHost(): Promise<PhoneHost> {
   if (running) return running;
 
   const { Nodejs } = await import('@capawesome/capacitor-nodejs');
-  const ready = waitForPhoneHost(Nodejs);
+  const wait = waitForPhoneHost(Nodejs);
   try {
     await Nodejs.start({ script: 'index.js' });
   } catch (err) {
@@ -99,11 +95,11 @@ async function launchPhoneHost(): Promise<PhoneHost> {
     // normal case, this only turns the raw error into something readable.
     const message = err instanceof Error ? err.message : String(err);
     if (!/ALREADY_RUNNING/i.test(message)) {
-      ready.cancel();
+      wait.cancel();
       throw new Error(`The phone server could not start: ${message}`);
     }
   }
-  return ready.promise;
+  return wait.promise;
 }
 
 /** `/api/net` answers only while the embedded server is listening. */
@@ -122,24 +118,27 @@ async function probePhoneHost(): Promise<PhoneHost | null> {
   }
 }
 
-interface ServerMessage {
-  port: number;
-  lan: string[];
-  primary: string | null;
-}
-
 interface NodejsLike {
+  isReady(): Promise<{ ready: boolean }>;
   addListener(
     event: 'message',
-    cb: (event: { eventName: string; args: unknown[] }) => void,
+    cb: (event: BridgeEvent) => void,
   ): Promise<{ remove(): Promise<void> }>;
 }
 
-/** Resolves when the Node runtime reports its listening port, or times out. */
+const BOOT_TIMEOUT_MS = 20_000;
+const POLL_MS = 400;
+
+/**
+ * Resolves when the embedded server is listening. Two independent signals are
+ * used: the Node bridge message, and polling `/api/net`. Either alone is enough,
+ * because a lost bridge message must not leave the player staring at an error.
+ */
 function waitForPhoneHost(nodejs: NodejsLike): { promise: Promise<PhoneHost>; cancel(): void } {
   let handle: { remove(): Promise<void> } | null = null;
-  let timer: ReturnType<typeof setTimeout> | null = null;
+  let poll: ReturnType<typeof setTimeout> | null = null;
   let done = false;
+  const startedAt = Date.now();
 
   let settle!: (host: PhoneHost) => void;
   let fail!: (err: Error) => void;
@@ -150,53 +149,72 @@ function waitForPhoneHost(nodejs: NodejsLike): { promise: Promise<PhoneHost>; ca
 
   const cleanup = (): void => {
     done = true;
-    if (timer) clearTimeout(timer);
-    timer = null;
+    if (poll) clearTimeout(poll);
+    poll = null;
     void handle?.remove().catch(() => {});
     handle = null;
   };
 
-  const cancel = (): void => {
+  const win = (host: PhoneHost): void => {
     if (done) return;
     cleanup();
-    fail(new Error('The phone server stopped before it was ready.'));
+    settle(host);
+  };
+
+  const lose = (err: Error): void => {
+    if (done) return;
+    cleanup();
+    fail(err);
+  };
+
+  const cancel = (): void => {
+    lose(new Error('The phone server stopped before it was ready.'));
+    // The caller reports its own error; this keeps the rejection handled.
+    void promise.catch(() => {});
   };
 
   void nodejs
     .addListener('message', (event) => {
       if (done) return;
-      if (event.eventName === 'mk-server-error') {
-        const detail = (event.args[0] as { message?: string } | undefined)?.message ?? 'unknown error';
-        cleanup();
-        fail(new Error(`The phone server could not start: ${detail}`));
-        return;
-      }
-      if (event.eventName !== 'mk-server') return;
-      const info = event.args[0] as ServerMessage | undefined;
-      if (!info || typeof info.port !== 'number') return;
-      cleanup();
-      settle({ port: info.port, lan: info.lan ?? [], primary: info.primary ?? null });
+      const parsed = parseServerEvent(event);
+      if (!parsed) return;
+      if (parsed.kind === 'error') lose(new Error(`The phone server could not start: ${parsed.message}`));
+      else win(parsed.host);
     })
     .then((h) => {
       handle = h;
       if (done) void h.remove().catch(() => {});
     })
     .catch((err: unknown) => {
-      cleanup();
-      fail(new Error(`The phone server bridge is unavailable: ${String(err)}`));
+      // Not fatal on its own: the probe below can still find the server.
+      console.warn('[MK] node bridge listener unavailable', err);
     });
 
-  timer = setTimeout(() => {
+  const tick = async (): Promise<void> => {
     if (done) return;
-    // The bridge message may have raced the listener; the listening server is
-    // the real source of truth, so check it once before giving up.
-    void probePhoneHost().then((host) => {
-      if (done) return;
-      cleanup();
-      if (host) settle(host);
-      else fail(new Error('The phone server did not start in time. Try again, or restart the app.'));
-    });
-  }, 20_000);
+    const host = await probePhoneHost();
+    if (host) {
+      win(host);
+      return;
+    }
+    if (Date.now() - startedAt >= BOOT_TIMEOUT_MS) {
+      const ready = await nodejs
+        .isReady()
+        .then((r) => r.ready)
+        .catch(() => false);
+      lose(
+        new Error(
+          ready
+            ? 'The server started but never answered on 127.0.0.1:8080. Close other apps and try again.'
+            : 'The Node runtime did not finish booting. Restart the app and try again.',
+        ),
+      );
+      return;
+    }
+    poll = setTimeout(() => void tick(), POLL_MS);
+  };
+
+  poll = setTimeout(() => void tick(), 250);
 
   return { promise, cancel };
 }

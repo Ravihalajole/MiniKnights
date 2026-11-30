@@ -812,6 +812,25 @@ computer running `npm start`.
       `/api/net`) and inside the Capacitor runtime.
 - [ ] A guest joins a phone-hosted room over a hotspot and finishes a match.
 
+## P6-06a Bridge fix (0.6.1)
+
+The first 0.6.0 build on a phone always ended with *"The phone server did not
+start in time"*, although the Node server itself was running. Two defects
+stacked:
+
+- The plugin's `channel.send(...)` hard-codes the event name `message`, so the
+  listener waiting for `mk-server` never fired. `server/src/mobile.ts` now uses
+  `channel.post('mk-server', payload)`, which arrives as
+  `{ eventName, args }` and is decoded by `parseServerEvent()`.
+- The `/api/net` fallback probe is cross-origin (WebView origin is
+  `http://localhost`), so its response was unreadable without CORS headers.
+  `mobileServer.ts` now answers `OPTIONS` and sends
+  `access-control-allow-origin: *` on `/api/net`, `/health` and 404s.
+
+Both paths are covered by tests (`client/test/phonehost.test.ts`) and by the
+standalone bundle check (`PORT=8099 node client/dist/nodejs/index.js`, then
+`curl /api/net`). Version `0.6.1`, `versionCode 9`.
+
 ## Phase 6 Gate
 
 ```bash
