@@ -46,8 +46,8 @@ docs/      GDD, SRS, architecture, art/audio spec, roadmap
 
 ## Testing
 
-`npm run verify` runs TypeScript in strict mode and the Vitest suite (208 tests,
-31 files): protocol fuzzing, dungeon/arena map validation, collision, weapons,
+`npm run verify` runs TypeScript in strict mode and the Vitest suite (214 tests,
+32 files): protocol fuzzing, dungeon/arena map validation, collision, weapons,
 perk matrix, co-op and PvP match flow, room lifecycle, host migration,
 reconnect, avatar look packing and unlocks, profile persistence/XP, quality
 tiers and snapshot budgets.
@@ -59,10 +59,11 @@ time, bandwidth, drops and memory.
 
 See **[README_ANDROID_BUILD.md](README_ANDROID_BUILD.md)**. The short version:
 push to GitHub, download the `miniknights-debug-apk` artifact from the Android
-APK workflow, and install it on the phones. One phone taps **RUN SERVER** on the
-Host screen; the lobby shows a QR code that opens the other phones straight into
-the room, and the menu keeps a one-tap **REJOIN** button for rooms already
-played. A PC can host instead with `npm start`.
+APK workflow, and install it on the phones. One phone taps **CREATE ROOM** on the
+Host screen; other Android phones open **JOIN LAN** and pick the room from the
+automatic **ROOMS NEARBY** list. The lobby also shows a QR link, and the menu
+keeps a one-tap **REJOIN** button for rooms already played. A PC can host
+instead with `npm start`.
 
 ## Docs
 
@@ -76,5 +77,5 @@ played. A PC can host instead with `npm start`.
 
 Phases 1–5 are code-complete: movement, combat, procedural art/audio, co-op
 dungeon, PvP arena, and the networking stack. Phase 6 (Android packaging,
-performance, robustness, profile and cosmetics) is in progress at `0.7.2`; the
+performance, robustness, profile and cosmetics) is in progress at `0.7.3`; the
 physical multi-device gates need real phones.

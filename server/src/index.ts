@@ -4,11 +4,13 @@ import { config, lanAddresses, primaryLan } from './config';
 import { createHttpHandler } from './http';
 import { Manager } from './net/manager';
 import { attachGameSocket } from './net/socket';
+import { startRoomDiscovery } from './net/discovery';
 import { logger } from './util/logger';
 
 const manager = new Manager();
 const httpServer = createServer(createHttpHandler(manager));
 const socket = attachGameSocket(httpServer, manager);
+const discovery = startRoomDiscovery(() => ({ port: config.port, rooms: manager.discoveryRooms() }));
 
 function qrAscii(text: string): string[] {
   try {
@@ -60,6 +62,7 @@ function shutdown(signal: string): void {
   if (shuttingDown) return;
   shuttingDown = true;
   logger.info('shutdown', { signal });
+  discovery.close();
   socket.close();
   manager.shutdown();
   httpServer.close(() => process.exit(0));

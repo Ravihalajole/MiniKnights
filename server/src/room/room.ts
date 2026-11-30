@@ -13,6 +13,7 @@ import {
   validateMap,
   type C2S,
   type ClassId,
+  type DiscoveryRoom,
   type LobbyPlayer,
   type MatchStart,
   type MapDef,
@@ -566,6 +567,18 @@ export class Room {
 
   get playerCount(): number {
     return this.players.size;
+  }
+
+  /** What LAN discovery advertises while this room can still accept players. */
+  discoveryView(): DiscoveryRoom | null {
+    if (this.state !== 'lobby' || this.playerCount >= this.maxPlayers) return null;
+    return {
+      code: this.code,
+      mode: this.mode,
+      players: this.playerCount,
+      maxPlayers: this.maxPlayers,
+      hostName: this.players.get(this.hostId)?.name ?? '',
+    };
   }
 }
 

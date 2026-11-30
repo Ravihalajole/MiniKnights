@@ -4,6 +4,7 @@ import { PROTOCOL_VERSION } from '@shared';
 import { config, lanAddresses, primaryLan } from '../config';
 import { Manager } from './manager';
 import { attachGameSocket } from './socket';
+import { startRoomDiscovery, type RoomDiscovery } from './discovery';
 import { logger } from '../util/logger';
 
 /**
@@ -108,11 +109,18 @@ export async function startMobileServer(options: MobileServerOptions = {}): Prom
   const lan = lanAddresses().map((a) => a.ip);
   logger.info('phone-host-listening', { port: boundPort, lan: lan.join(',') || 'none' });
 
+  const bindHost = options.host ?? config.host;
+  const discovery: RoomDiscovery | null =
+    bindHost === '127.0.0.1' || bindHost === 'localhost'
+      ? null
+      : startRoomDiscovery(() => ({ port: boundPort, rooms: manager.discoveryRooms() }));
+
   return {
     port: boundPort,
     lan,
     primary: primaryLan(),
     async close(): Promise<void> {
+      discovery?.close();
       socket.close();
       manager.shutdown();
       httpServer.closeAllConnections();

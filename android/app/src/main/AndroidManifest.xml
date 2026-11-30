@@ -3,6 +3,9 @@
 
     <!-- Short touch feedback on fire, dash and damage. -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Receiving LAN room beacons while the Join screen is open. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
 
     <application
         android:allowBackup="true"

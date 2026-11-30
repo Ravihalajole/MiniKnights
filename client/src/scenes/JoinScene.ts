@@ -16,6 +16,13 @@ import {
 } from '../net/NetClient';
 import { normalizeHost } from '../net/address';
 import { onJoinTarget, takePendingJoin } from '../net/deepLinks';
+import {
+  discoveredRooms,
+  discoverySupported,
+  startDiscovery,
+  stopDiscovery,
+  type DiscoveredRoom,
+} from '../net/discovery';
 import { parseJoinLink, type JoinTarget } from '../net/joinLink';
 import { session } from '../net/Session';
 import { button, label, panel } from '../ui/theme';
@@ -32,6 +39,12 @@ export class JoinScene extends Phaser.Scene {
   private autoCode = '';
   private autoHost = '';
   private offJoinLink: (() => void) | null = null;
+  private roomRows: Phaser.GameObjects.GameObject[] = [];
+  private roomStatus!: Phaser.GameObjects.Text;
+  private roomSig = '';
+  private discoveryReady = false;
+  private discoveryFailed = false;
+  private roomsBusy = false;
 
   constructor() {
     super('Join');
@@ -139,6 +152,7 @@ export class JoinScene extends Phaser.Scene {
       color: C.steel,
       align: 'center',
     }).setOrigin(0.5, 1);
+    this.buildRoomBrowser();
 
     this.offJoinLink = onJoinTarget((target) => {
       if (!this.scene.isActive() || this.busy) return;
@@ -148,6 +162,7 @@ export class JoinScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.offJoinLink?.();
       this.offJoinLink = null;
+      void stopDiscovery();
     });
 
     const kb = this.input.keyboard;
@@ -168,6 +183,137 @@ export class JoinScene extends Phaser.Scene {
       });
     }
     this.cameras.main.fadeIn(200, 11, 14, 20);
+  }
+
+  private buildRoomBrowser(): void {
+    panel(this, 744, 112, 192, 356, C.ink, 0.9);
+    label(this, 758, 122, 'ROOMS NEARBY', { size: 10, color: C.steel, letterSpacing: 1 });
+    const supported = discoverySupported();
+    this.roomStatus = label(this, 922, 122, supported ? 'SCANNING' : 'APP ONLY', {
+      size: 8,
+      color: supported ? C.gold : C.steel,
+      align: 'right',
+    }).setOrigin(1, 0);
+
+    if (!supported) {
+      this.drawRoomRows(
+        [],
+        'ROOM BROWSER IS IN THE ANDROID APP',
+        'Use the address and code, or scan the QR.',
+      );
+      return;
+    }
+
+    void startDiscovery().then((ok) => {
+      this.discoveryReady = ok;
+      this.discoveryFailed = !ok;
+      if (!this.scene.isActive()) return;
+      if (ok) return;
+      this.roomStatus.setText('OFF').setColor(css(C.blood));
+      this.drawRoomRows(
+        [],
+        'ROOM BROWSER UNAVAILABLE',
+        'Use the address and code, or scan the QR.',
+      );
+    });
+    this.time.addEvent({ delay: 1000, loop: true, callback: () => void this.refreshRooms() });
+    void this.refreshRooms();
+  }
+
+  private async refreshRooms(): Promise<void> {
+    if (!this.scene.isActive() || this.roomsBusy || this.discoveryFailed) return;
+    this.roomsBusy = true;
+    try {
+      const rooms = await discoveredRooms();
+      if (!this.scene.isActive() || this.discoveryFailed) return;
+      if (!this.discoveryReady && rooms.length === 0) return;
+      const sorted = rooms
+        .slice()
+        .sort((a, b) => b.players - a.players || a.code.localeCompare(b.code));
+      this.roomStatus.setText(sorted.length > 0 ? `${sorted.length} OPEN` : 'SCANNING');
+      this.roomStatus.setColor(css(sorted.length > 0 ? C.leaf : C.gold));
+      const sig = sorted
+        .map((r) => `${r.code}:${r.host}:${r.port}:${r.players}:${r.mode}`)
+        .join('|');
+      if (sig === this.roomSig) return;
+      this.roomSig = sig;
+      this.drawRoomRows(sorted);
+    } finally {
+      this.roomsBusy = false;
+    }
+  }
+
+  private drawRoomRows(rooms: DiscoveredRoom[], emptyTitle = '', emptyBody = ''): void {
+    for (const obj of this.roomRows) obj.destroy();
+    this.roomRows = [];
+    if (rooms.length === 0) {
+      this.roomRows.push(
+        label(this, 840, 190, emptyTitle || 'Looking for rooms…', {
+          size: 11,
+          color: C.bone,
+          align: 'center',
+          bold: true,
+        })
+          .setOrigin(0.5)
+          .setWordWrapWidth(160),
+      );
+      this.roomRows.push(
+        label(this, 840, 222, emptyBody || 'Same Wi-Fi or hotspot. Host taps CREATE ROOM.', {
+          size: 9,
+          color: C.silver,
+          align: 'center',
+        })
+          .setOrigin(0.5)
+          .setWordWrapWidth(160),
+      );
+      return;
+    }
+    rooms.slice(0, 6).forEach((room, i) => this.drawRoomRow(room, i));
+    if (rooms.length > 6) {
+      this.roomRows.push(
+        label(this, 840, 441, `+${rooms.length - 6} MORE`, {
+          size: 8,
+          color: C.steel,
+          align: 'center',
+        }).setOrigin(0.5),
+      );
+    }
+  }
+
+  private drawRoomRow(room: DiscoveredRoom, index: number): void {
+    const x = 756;
+    const y = 148 + index * 47;
+    const w = 168;
+    const h = 41;
+    const accent = room.mode === 'coop' ? C.leaf : C.ember;
+    const bg = this.add.graphics();
+    bg.fillStyle(0x151a24, 0.92);
+    bg.fillRoundedRect(x, y, w, h, 8);
+    bg.lineStyle(1.5, accent, 0.55);
+    bg.strokeRoundedRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5, 8);
+
+    const code = label(this, x + 10, y + 5, room.code, {
+      size: 16,
+      color: C.bone,
+      bold: true,
+      letterSpacing: 2,
+    });
+    const count = label(this, x + w - 10, y + 6, `${room.players}/${room.maxPlayers}`, {
+      size: 9,
+      color: room.players >= room.maxPlayers ? C.blood : C.leaf,
+      align: 'right',
+    }).setOrigin(1, 0);
+    const name = (room.hostName || 'KNIGHT').slice(0, 12);
+    const meta = label(this, x + 10, y + 24, `${room.mode === 'coop' ? 'CO-OP' : 'PVP'} · ${name}`, {
+      size: 8,
+      color: C.silver,
+    }).setWordWrapWidth(w - 20);
+    const zone = this.add.zone(x, y, w, h).setOrigin(0, 0).setInteractive({ useHandCursor: true });
+    zone.on('pointerdown', () => {
+      Sfx.play('ui_click');
+      this.applyJoinTarget({ code: room.code, host: `${room.host}:${room.port}` }, true);
+    });
+    this.roomRows.push(bg, code, count, meta, zone);
   }
 
   private notice(text: string, color: number): void {

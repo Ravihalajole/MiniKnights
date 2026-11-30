@@ -85,6 +85,7 @@ MiniKnights/
 │   │   ├── http.ts             # static serving, /health
 │   │   ├── net/
 │   │   │   ├── connection.ts   # socket wrapper, rate limit, heartbeat
+│   │   │   ├── discovery.ts    # UDP room beacons (port 41234)
 │   │   │   ├── manager.ts      # routing, room registry
 │   │   │   └── codec.ts        # snapshot encode, message validation
 │   │   ├── room/
@@ -154,6 +155,7 @@ MiniKnights/
 │   │   │   ├── NetClient.ts    # ws lifecycle, reconnect, ping, recent rooms
 │   │   │   ├── joinLink.ts     # miniknights:// link parse/build
 │   │   │   ├── deepLinks.ts    # cold/warm app links → pending join
+│   │   │   ├── discovery.ts    # native UDP room-browser bridge
 │   │   │   ├── protocol.ts     # typed send/receive
 │   │   │   ├── Predictor.ts    # local movement + reconciliation
 │   │   │   ├── Interpolator.ts # snapshot buffer + render clock
@@ -298,7 +300,8 @@ BootScene (generate art/audio, audit textures)
 `Lighting`, `Juice`, and `InputRouter`; the HUD is a separate scene so pausing the match scene
 freezes the world view without tearing down the overlay.
 
-Phone joins can skip manual typing: the lobby QR encodes
+Phone joins can skip manual typing: the host server broadcasts joinable rooms on UDP `41234`,
+and the Join screen lists them for tap-to-join. The lobby QR still encodes
 `miniknights://join?code=...&host=...`; Android delivers it through `App.getLaunchUrl` or
 `appUrlOpen`, `deepLinks.ts` queues it, and Menu/Join/Lobby consume it and auto-connect. The
 same queue is left untouched while a match is running. `mk.recent.v1` keeps the last host and
@@ -692,6 +695,9 @@ production single-port build.
 is committed under `android/`; copied web assets, Gradle output and generated plugin files are
 ignored. `client/src/native.ts` is the only bridge: it lazily imports `@capacitor/app` (lifecycle
 and back button) and `@capacitor-community/keep-awake`, and is a no-op on the web.
+`client/src/net/discovery.ts` registers the local `LanDiscovery` plugin;
+`LanDiscoveryPlugin.java` listens for room beacons on UDP `41234` and is registered in
+`MainActivity`. Browsers skip it and keep manual/QR joins.
 
 - `NetGameScene` pauses the local scene when the app backgrounds and runs a 3-2-1 resume; the
   authoritative server keeps simulating.
@@ -704,7 +710,8 @@ and back button) and `@capacitor-community/keep-awake`, and is a no-op on the we
   the Capacitor Node.js plugin runs it on a background thread when the player taps **RUN SERVER**.
   Guests still connect to `ws://<host-ip>:8080`; the hosting phone connects to `127.0.0.1:8080`.
   `server/src/net/socket.ts` owns the upgrade/heartbeat wiring so the desktop server and the phone
-  server cannot drift apart.
+  server cannot drift apart. While at least one joinable lobby exists, `server/src/net/discovery.ts`
+  broadcasts the room list on UDP `41234`; guests list it in **ROOMS NEARBY** and tap to join.
 - `client/src/net/phonehost.ts` holds the address rules (`isLoopbackAddress`, `phoneHostAddress`,
   `guestHint`) so a typed PC address is never mistaken for "host here".
 - A browser page served by the server keeps using its own origin. In the APK the Host and Join

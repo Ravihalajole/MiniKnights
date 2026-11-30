@@ -20,5 +20,6 @@ export * from './coop';
 export * from './protocol';
 export * from './cosmetics';
 export * from './progression';
+export * from './discovery';
 export * from './qr';
 export * from './version';

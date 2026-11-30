@@ -1182,6 +1182,42 @@ a phone game. The host now publishes a link the guest app can open directly:
 - [ ] Confirm a link opened while in a match does not interrupt the match and is
       offered by the menu afterwards.
 
+## P6-13 LAN room browser (0.7.3)
+
+Typing an address and a code still stood between two phones and a match. The
+host now advertises joinable lobby rooms and the Join screen lists them, like a
+classic LAN game browser:
+
+- The authoritative server sends one UDP beacon per second on port `41234`
+  (`shared/src/discovery.ts`). It contains the WebSocket port and the joinable
+  rooms: code, mode, player count, capacity and host callsign. Beacons go to the
+  global and per-interface directed broadcast addresses, and stop being sent
+  when no joinable room exists.
+- The Android app registers `LanDiscoveryPlugin`, which listens on `41234`,
+  ignores malformed/version-mismatched packets, verifies the code/mode/capacity
+  ranges, and trusts the UDP packet source rather than a payload address.
+  Rooms expire after 7 seconds without a beacon. A multicast lock improves
+  delivery on hotspot/Wi-Fi drivers.
+- `JoinScene` shows **ROOMS NEARBY** with code, mode, host and `players/max`.
+  Tapping a room fills the address and code and connects immediately. The list
+  updates once per second while the screen is open and discovery stops on exit.
+- Browsers keep manual/QR joins; the browser shows that the room browser is an
+  Android feature. Manual entry, recents, QR links and `PASTE LINK` remain as
+  fallbacks if UDP broadcast is blocked by a network.
+
+**DoD**
+
+- [x] `npm run verify` (214 tests / 32 files), typecheck clean.
+- [x] `npm run build` and `npm run cap:sync` produce the web bundle and Android assets.
+- [ ] On-device: host on phone A over a hotspot, open **JOIN LAN** on phone B and
+      confirm the room appears within 2 seconds and tapping it joins with no typing.
+- [ ] Confirm the list updates when a third phone joins/leaves and disappears
+      when the host leaves the lobby or starts a match.
+- [ ] Confirm the same phone can host, leave, then browse/join another host
+      (the beacon sender does not hold the listener port).
+- [ ] Confirm browser guests still join through the HTTP QR/manual flow, and
+      that a network which blocks broadcasts falls back cleanly.
+
 ## Phase 6 Gate
 
 ```bash

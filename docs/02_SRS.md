@@ -126,6 +126,7 @@ over LAN via `ws://<ip>:8080/ws` and load the client from `http://<ip>:8080`.
 | FR-NET-13 | Server MUST reject malformed JSON, unknown message types, and out-of-range inputs without crashing. | Fuzz script sends 1,000 bad frames; server stays up |
 | FR-NET-14 | Server MUST rate-limit inbound messages to 120/s per socket and close abusive sockets. | Flood test closes socket with code 1008 |
 | FR-NET-15 | Host MUST be able to kick a player from the lobby and return them to the menu with a reason. | Kicked client shows reason |
+| FR-NET-16 | Server MUST advertise joinable lobby rooms over UDP (port 41234) and the Android client MUST list nearby rooms for tap-to-join. | Room appears within 2 s; tapping joins without typing; list expires stale rooms within 7 s |
 
 ### 3.3 Shared gameplay (FR-GAME)
 

@@ -8,6 +8,7 @@ import {
   parseClientMessage,
   type C2S,
   type ClassId,
+  type DiscoveryRoom,
 } from '@shared';
 import { config } from '../config';
 import { logger } from '../util/logger';
@@ -279,6 +280,16 @@ export class Manager {
       drops += t.drops;
     }
     return { tickMs, tickMax, snapBytes, drops };
+  }
+
+  /** Joinable lobby rooms for the UDP discovery beacon. */
+  discoveryRooms(): DiscoveryRoom[] {
+    const out: DiscoveryRoom[] = [];
+    for (const room of this.rooms.values()) {
+      const view = room.discoveryView();
+      if (view) out.push(view);
+    }
+    return out;
   }
 
   stats(): { rooms: number; players: number } {

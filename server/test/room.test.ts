@@ -24,6 +24,21 @@ function makeRoom(): { room: Room; host: number; sent: S2C[] } {
 }
 
 describe('Room — PvP vote and rematch wiring', () => {
+  it('advertises only joinable lobby rooms to LAN discovery', () => {
+    const { room, host } = makeRoom();
+    expect(room.discoveryView()).toEqual({
+      code: 'TEST',
+      mode: 'pvp',
+      players: 2,
+      maxPlayers: 4,
+      hostName: 'Host',
+    });
+    for (const p of room.players.values()) room.handle(p, { t: 'ready', ready: true });
+    room.handle(room.players.get(host)!, { t: 'start' });
+    expect(room.discoveryView()).toBeNull();
+    room.dispose();
+  });
+
   it('starts the voted arena and exposes the votes in the lobby view', () => {
     const { room, host, sent } = makeRoom();
     const guest = [...room.players.values()].find((p) => p.id !== host)!;
