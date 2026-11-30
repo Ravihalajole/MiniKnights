@@ -3,6 +3,7 @@ import { createGame } from './config';
 import { Sfx } from './audio/sfx';
 import { loadSettings } from './settings';
 import { session } from './net/Session';
+import { installBackHandler } from './back';
 
 declare global {
   interface Window {
@@ -17,6 +18,7 @@ if (!parent) {
 } else {
   const game = createGame('game');
   window.__MK = { game, sfx: Sfx, session };
+  installBackHandler(game);
   const settings = loadSettings();
   Sfx.setMuted(settings.muted);
   Sfx.setVolume(settings.volume);

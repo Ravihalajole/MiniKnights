@@ -2,7 +2,6 @@ import Phaser from 'phaser';
 import { VIEW_H, VIEW_W } from '@shared';
 import { C } from '../art/palette';
 import { Sfx } from '../audio/sfx';
-import { watchNative } from '../native';
 import { button, label, panel } from '../ui/theme';
 import { centerUiCamera, uiWidth } from '../view';
 
@@ -14,7 +13,6 @@ interface GameLike {
 export class PauseScene extends Phaser.Scene {
   private gameKey = 'NetGame';
   private hudKey = 'PvpHud';
-  private nativeOff: (() => void) | null = null;
 
   constructor() {
     super('Pause');
@@ -55,20 +53,13 @@ export class PauseScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-ESC', () => this.resume());
     this.input.keyboard?.on('keydown-BACKSPACE', () => this.resume());
 
-    void watchNative({
-      onBackground: () => {},
-      onForeground: () => {},
-      onBack: () => this.resume(),
-    }).then((off) => {
-      if (this.scene.isActive()) this.nativeOff = off;
-      else off();
-    });
-
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      this.nativeOff?.();
-      this.nativeOff = null;
-    });
     Sfx.play('ui_click');
+  }
+
+  /** Android back closes the pause overlay. */
+  handleBack(): boolean {
+    this.resume();
+    return true;
   }
 
   private resume(): void {

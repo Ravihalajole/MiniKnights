@@ -143,6 +143,11 @@ export class AudioScene extends Phaser.Scene {
     this.tweens.add({ targets: glow, alpha: 0.18, duration: 1600, yoyo: true, repeat: -1 });
   }
 
+  handleBack(): boolean {
+    this.scene.start('Menu');
+    return true;
+  }
+
   private drawCells(): void {
     this.cells.forEach((g, i) => {
       const col = i % COLS;

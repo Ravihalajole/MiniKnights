@@ -687,7 +687,13 @@ and back button) and `@capacitor-community/keep-awake`, and is a no-op on the we
 
 - `NetGameScene` pauses the local scene when the app backgrounds and runs a 3-2-1 resume; the
   authoritative server keeps simulating.
-- Android back opens `PauseScene` (RESUME / LEAVE MATCH) instead of leaving instantly.
+- One `backButton` listener (`client/src/back.ts`) walks the running scenes from the top down and
+  calls the first `handleBack()`. Menus go back one screen, the root menu closes the app, and in a
+  match back opens `PauseScene` (RESUME / LEAVE MATCH). This replaced per-scene listeners because
+  the App plugin silently swallows back when no JS listener exists.
+- The APK has no server, so the Host and Join screens ask for the host machine's address
+  (`ip:8080`), remember it in `localStorage`, and `wsUrl()` targets it. A browser page served by
+  the server keeps using its own origin.
 - `MainActivity` draws edge to edge (`WindowCompat.setDecorFitsSystemWindows(false)`) and hides
   the status and navigation bars with `WindowInsetsControllerCompat`; bars come back transiently
   on an edge swipe so the back gesture still works. The bars are hidden again on every focus

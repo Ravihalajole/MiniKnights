@@ -4,6 +4,7 @@ import { C, css } from '../art/palette';
 import { playerKey } from '../art/sprites';
 import { Sfx } from '../audio/sfx';
 import { loadSettings, saveSettings } from '../settings';
+import { exitApp } from '../native';
 import { button, label, panel, textStyle } from '../ui/theme';
 import { centerUiCamera, uiLeft, uiRight, uiWidth } from '../view';
 
@@ -89,6 +90,12 @@ export class MenuScene extends Phaser.Scene {
 
     this.refreshCards();
     this.cameras.main.fadeIn(220, 11, 14, 20);
+  }
+
+  /** Android back on the root screen closes the app. */
+  handleBack(): boolean {
+    void exitApp();
+    return true;
   }
 
   private drawBackdrop(): void {

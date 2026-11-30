@@ -24,7 +24,8 @@ export async function keepAwake(on: boolean): Promise<void> {
 export interface NativeHooks {
   onBackground(): void;
   onForeground(): void;
-  onBack(): void;
+  /** Android back button/gesture. Omit to let the shell handle it. */
+  onBack?(): void;
 }
 
 /**
@@ -41,12 +42,25 @@ export async function watchNative(hooks: NativeHooks): Promise<() => void> {
       else hooks.onBackground();
     });
     removers.push(() => void state.remove());
-    const back = await App.addListener('backButton', () => hooks.onBack());
-    removers.push(() => void back.remove());
+    if (hooks.onBack) {
+      const back = await App.addListener('backButton', () => hooks.onBack?.());
+      removers.push(() => void back.remove());
+    }
   } catch (err) {
     console.warn('[MK] app lifecycle unavailable', err);
   }
   return () => {
     for (const off of removers) off();
   };
+}
+
+/** Close the app: the expected result of back on the root menu. */
+export async function exitApp(): Promise<void> {
+  if (!isNative()) return;
+  try {
+    const { App } = await import('@capacitor/app');
+    await App.exitApp();
+  } catch (err) {
+    console.warn('[MK] exit unavailable', err);
+  }
 }

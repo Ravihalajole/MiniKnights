@@ -805,7 +805,7 @@ cd android && ./gradlew assembleDebug
 
 | Check | Result |
 |---|---|
-| `npm run verify` | 113 tests pass (16 files), typecheck clean |
+| `npm run verify` | 121 tests pass (18 files), typecheck clean |
 | `npm run build` | 1.44 MB JS (407 KB gzip) + 4 lazy Capacitor chunks |
 | `npm run gen:brand` | 15 launcher PNGs (legacy + adaptive foreground, 5 densities) and 11 splash screens |
 | `npm run cap:sync` | copies `dist/`, registers the App and Keep Awake plugins |
@@ -817,6 +817,8 @@ cd android && ./gradlew assembleDebug
 | Fuzz | 1,000 malformed frames parsed without throwing |
 | Soak | 10-minute 6-bot PvP: tick p95 1.70 ms, 30.6 KB/s per bot, 0 drops, 0 errors, memory −2.8 MB |
 | Display | canvas fills the screen: 1200x540 on a 20:9 phone, 960-wide UI centred, bars hidden by `MainActivity` |
+| Back gesture | one `backButton` dispatcher walks the active scenes (`handleBack`), so menus navigate and the root menu exits the app |
+| Server address | APK Host/Join screens ask for `ip:8080`, persist it and point `wsUrl()` at that machine |
 | CI | `.github/workflows/android.yml` builds the debug APK on JDK 21 / SDK 36 and uploads the artifact |
 
 **Deviations from the original plan**

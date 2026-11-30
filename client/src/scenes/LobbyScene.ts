@@ -375,6 +375,11 @@ export class LobbyScene extends Phaser.Scene {
     }
   }
 
+  handleBack(): boolean {
+    this.leave();
+    return true;
+  }
+
   private leave(): void {
     if (this.leaving) return;
     this.leaving = true;

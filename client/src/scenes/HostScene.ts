@@ -3,18 +3,30 @@ import { MAX_PLAYERS_PVP, VIEW_H, VIEW_W, type ClassId, type Mode } from '@share
 import { C, css } from '../art/palette';
 import { Sfx } from '../audio/sfx';
 import { loadSettings } from '../settings';
-import { defaultName, loadPlayerName, savePlayerName } from '../net/NetClient';
+import {
+  applyHostAddress,
+  defaultName,
+  loadHostAddress,
+  loadPlayerName,
+  needsServerAddress,
+  savePlayerName,
+} from '../net/NetClient';
 import { ClassPicker } from '../net/ClassPicker';
 import { HtmlField } from '../net/HtmlField';
 import { session } from '../net/Session';
 import { button, label, panel } from '../ui/theme';
 import { centerUiCamera, uiLeft, uiWidth } from '../view';
 
+const LEFT = 262;
+const WIDTH = 436;
+
 export class HostScene extends Phaser.Scene {
   private classId: ClassId = 'knight';
   private maxPlayers = 6;
   private mode: Mode = 'coop';
   private nameField!: HtmlField;
+  private addressField: HtmlField | null = null;
+  private needsServer = false;
   private picker!: ClassPicker;
   private countText!: Phaser.GameObjects.Text;
   private error!: Phaser.GameObjects.Text;
@@ -30,9 +42,9 @@ export class HostScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(C.void);
     centerUiCamera(this.cameras.main);
     this.busy = false;
-    delete window.__MK_HOST__;
     this.classId = loadSettings().classId;
     this.maxPlayers = 6;
+    this.needsServer = needsServerAddress();
 
     const g = this.add.graphics();
     g.fillStyle(0x10141d, 1);
@@ -49,49 +61,83 @@ export class HostScene extends Phaser.Scene {
       align: 'center',
       letterSpacing: 5,
     }).setOrigin(0.5);
-    label(this, VIEW_W / 2, 84, 'The phone that runs this page becomes the arena server.', {
-      size: 11,
-      color: C.silver,
-      align: 'center',
-    }).setOrigin(0.5);
-    const address = label(this, VIEW_W / 2, 100, 'LAN address: checking…', {
-      size: 9,
-      color: C.steel,
-      align: 'center',
-    }).setOrigin(0.5);
-    void fetch('/api/net', { cache: 'no-store' })
-      .then((r) => r.json() as Promise<{ port?: number; lan?: string[] }>)
-      .then((info) => {
-        const ip = info.lan?.[0];
-        address.setText(ip ? `LAN address: ${ip}:${info.port ?? 8080}` : 'LAN address: unavailable — use this page in the phone browser');
-      })
-      .catch(() => address.setText('LAN address: unavailable — use this page in the phone browser'));
 
-    panel(this, 230, 112, 500, 344, C.ink, 0.9);
-    label(this, 262, 130, 'CALLSIGN', { size: 10, color: C.steel, letterSpacing: 2 });
-    this.nameField = new HtmlField(this, 262, 148, 436, 36, {
+    if (this.needsServer) {
+      label(this, VIEW_W / 2, 84, 'A computer on this Wi-Fi runs the arena server.', {
+        size: 11,
+        color: C.silver,
+        align: 'center',
+      }).setOrigin(0.5);
+    } else {
+      label(this, VIEW_W / 2, 84, 'This page is the arena server. Guests join with the room code.', {
+        size: 11,
+        color: C.silver,
+        align: 'center',
+      }).setOrigin(0.5);
+      const address = label(this, VIEW_W / 2, 100, 'LAN address: checking…', {
+        size: 9,
+        color: C.steel,
+        align: 'center',
+      }).setOrigin(0.5);
+      void fetch('/api/net', { cache: 'no-store' })
+        .then((r) => r.json() as Promise<{ port?: number; lan?: string[] }>)
+        .then((info) => {
+          const ip = info.lan?.[0];
+          address.setText(ip ? `LAN address: ${ip}:${info.port ?? 8080}` : 'LAN address: unavailable');
+        })
+        .catch(() => address.setText('LAN address: unavailable'));
+    }
+
+    // Rows flow from one cursor so the panel fits with or without the server field.
+    const panelY = 108;
+    const serverRow = this.needsServer ? 62 : 0;
+    const yServer = 118;
+    const yName = yServer + serverRow;
+    const yClass = yName + 56;
+    const yMode = yClass + 56;
+    const ySlots = yMode + 54;
+    const yCreate = ySlots + 54;
+    const yBack = yCreate + 48;
+    const yErr = yBack + 34;
+    panel(this, 230, panelY, 500, yErr + 34 - panelY, C.ink, 0.9);
+
+    if (this.needsServer) {
+      label(this, LEFT, yServer, 'SERVER ADDRESS', { size: 10, color: C.steel, letterSpacing: 2 });
+      this.addressField = new HtmlField(this, LEFT, yServer + 18, WIDTH, 28, {
+        maxLength: 40,
+        placeholder: '192.168.1.20:8080',
+      });
+      this.addressField.value = loadHostAddress();
+      label(this, LEFT, yServer + 48, 'Run npm start on that computer. Remembered for next time.', {
+        size: 8,
+        color: C.steel,
+      });
+    }
+
+    label(this, LEFT, yName, 'CALLSIGN', { size: 10, color: C.steel, letterSpacing: 2 });
+    this.nameField = new HtmlField(this, LEFT, yName + 18, WIDTH, 32, {
       maxLength: 12,
       placeholder: 'Your name',
     });
     this.nameField.value = loadPlayerName() || defaultName(this.classId);
 
-    label(this, 262, 198, 'CLASS', { size: 10, color: C.steel, letterSpacing: 2 });
-    this.picker = new ClassPicker(this, 262, 216, 436, 36, this.classId, (id) => {
+    label(this, LEFT, yClass, 'CLASS', { size: 10, color: C.steel, letterSpacing: 2 });
+    this.picker = new ClassPicker(this, LEFT, yClass + 18, WIDTH, 32, this.classId, (id) => {
       this.classId = id;
       Sfx.play('ui_click');
     });
 
-    label(this, 262, 266, 'MODE', { size: 10, color: C.steel, letterSpacing: 2 });
-    const coopBtn = button(this, 262, 284, 212, 32, 'CO-OP DUNGEON', () => this.setMode('coop'), C.leaf);
-    const pvpBtn = button(this, 486, 284, 212, 32, 'PVP ARENA', () => this.setMode('pvp'), C.ember);
+    label(this, LEFT, yMode, 'MODE', { size: 10, color: C.steel, letterSpacing: 2 });
+    const coopBtn = button(this, LEFT, yMode + 18, 212, 30, 'CO-OP DUNGEON', () => this.setMode('coop'), C.leaf);
+    const pvpBtn = button(this, LEFT + 224, yMode + 18, 212, 30, 'PVP ARENA', () => this.setMode('pvp'), C.ember);
     this.modeBtns = [coopBtn, pvpBtn];
 
-    label(this, 262, 322, 'PLAYER SLOTS', { size: 10, color: C.steel, letterSpacing: 2 });
-    this.countText = label(this, 436, 322, '', { size: 10, color: C.gold });
+    label(this, LEFT, ySlots, 'PLAYER SLOTS', { size: 10, color: C.steel, letterSpacing: 2 });
+    this.countText = label(this, LEFT + 174, ySlots, '', { size: 10, color: C.gold });
     this.slotBtns = [];
     for (let n = 2; n <= MAX_PLAYERS_PVP; n++) {
-      const x = 262 + (n - 2) * 88;
-      const b = button(this, x, 340, 80, 32, `${n}`, () => {
+      const x = LEFT + (n - 2) * 88;
+      const b = button(this, x, ySlots + 18, 80, 30, `${n}`, () => {
         this.maxPlayers = n;
         Sfx.play('ui_click');
         this.refreshCount();
@@ -99,11 +145,11 @@ export class HostScene extends Phaser.Scene {
       this.slotBtns.push({ n, setActive: b.setActive });
     }
 
-    button(this, 262, 382, 436, 40, 'CREATE ROOM', () => void this.createRoom(), C.gold);
-    button(this, 262, 430, 436, 26, 'BACK', () => this.back(), C.steel);
+    button(this, LEFT, yCreate, WIDTH, 40, 'CREATE ROOM', () => void this.createRoom(), C.gold);
+    button(this, LEFT, yBack, WIDTH, 30, 'BACK', () => this.back(), C.steel);
 
-    this.error = label(this, 262, 462, '', { size: 11, color: C.blood }).setWordWrapWidth(436);
-    label(this, VIEW_W / 2, VIEW_H - 18, 'Guests join from the same Wi-Fi with the 4-letter room code.', {
+    this.error = label(this, LEFT, yErr, '', { size: 11, color: C.blood }).setWordWrapWidth(WIDTH);
+    label(this, VIEW_W / 2, VIEW_H - 14, 'Guests join from the same Wi-Fi with the 4-letter room code.', {
       size: 10,
       color: C.steel,
       align: 'center',
@@ -139,7 +185,10 @@ export class HostScene extends Phaser.Scene {
     this.busy = on;
     this.error.setColor(css(on ? C.silver : C.blood));
     this.error.setText(text);
-    if (on) this.nameField.el.blur();
+    if (on) {
+      this.nameField.el.blur();
+      this.addressField?.el.blur();
+    }
   }
 
   private async createRoom(): Promise<void> {
@@ -149,6 +198,17 @@ export class HostScene extends Phaser.Scene {
       this.setBusy(false, 'Enter a callsign first.');
       Sfx.play('ui_error');
       return;
+    }
+    if (this.needsServer) {
+      const address = applyHostAddress(this.addressField?.value ?? '');
+      if (!address) {
+        this.setBusy(false, 'Enter the server address, e.g. 192.168.1.20:8080.');
+        Sfx.play('ui_error');
+        return;
+      }
+    } else {
+      // Served by the host itself: connect back to this origin.
+      applyHostAddress('');
     }
     savePlayerName(name);
     this.setBusy(true, 'Opening the room…');
@@ -170,5 +230,11 @@ export class HostScene extends Phaser.Scene {
     Sfx.play('ui_click');
     session.leave();
     this.scene.start('Menu');
+  }
+
+  /** Android back gesture: never trap the player on this screen. */
+  handleBack(): boolean {
+    this.back();
+    return true;
   }
 }

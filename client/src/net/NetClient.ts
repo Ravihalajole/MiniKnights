@@ -1,3 +1,5 @@
+import { isNative } from '../native';
+import { normalizeHost } from './address';
 import {
   PROTOCOL_VERSION,
   type C2S,
@@ -51,6 +53,27 @@ export function saveHostAddress(address: string): void {
   } catch {
     /* ignore */
   }
+}
+
+/**
+ * The APK (and any file:// build) has no game server of its own, so it must be
+ * told which machine to talk to. A browser served by the server, or by the Vite
+ * dev proxy, already has the right origin.
+ */
+export function needsServerAddress(): boolean {
+  return isNative() || !window.location.protocol.startsWith('http');
+}
+
+/**
+ * Point the socket at another machine, or clear the override so the page origin
+ * is used. Persisted so the next launch does not ask again.
+ */
+export function applyHostAddress(raw: string): string {
+  const address = normalizeHost(raw);
+  if (address) window.__MK_HOST__ = address;
+  else delete window.__MK_HOST__;
+  saveHostAddress(address);
+  return address;
 }
 
 export function recentHosts(): RecentHost[] {

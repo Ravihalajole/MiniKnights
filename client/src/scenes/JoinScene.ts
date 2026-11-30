@@ -6,27 +6,17 @@ import { loadSettings } from '../settings';
 import { ClassPicker } from '../net/ClassPicker';
 import { HtmlField } from '../net/HtmlField';
 import {
+  applyHostAddress,
   defaultName,
   loadHostAddress,
   loadPlayerName,
+  needsServerAddress,
   recentHosts,
-  saveHostAddress,
   savePlayerName,
 } from '../net/NetClient';
 import { session } from '../net/Session';
 import { button, label, panel } from '../ui/theme';
 import { centerUiCamera, uiLeft, uiWidth } from '../view';
-
-function servedByLanHost(): boolean {
-  if (!window.location.protocol.startsWith('http')) return false;
-  return !['localhost', '127.0.0.1'].includes(window.location.hostname);
-}
-
-function normalizeHost(raw: string): string {
-  const cleaned = raw.trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
-  if (!cleaned) return '';
-  return /:\d+$/.test(cleaned) ? cleaned : `${cleaned}:8080`;
-}
 
 export class JoinScene extends Phaser.Scene {
   private classId: ClassId = 'knight';
@@ -89,12 +79,17 @@ export class JoinScene extends Phaser.Scene {
     });
     this.nameField.value = loadPlayerName() || defaultName(this.classId);
 
-    label(this, 492, 192, 'HOST ADDRESS (OPTIONAL)', { size: 9, color: C.steel, letterSpacing: 1 });
+    const server = needsServerAddress();
+    label(this, 492, 192, server ? 'SERVER ADDRESS' : 'HOST ADDRESS (OPTIONAL)', {
+      size: 9,
+      color: C.steel,
+      letterSpacing: 1,
+    });
     this.addressField = new HtmlField(this, 492, 210, 206, 30, {
       maxLength: 40,
       placeholder: '192.168.1.20:8080',
     });
-    if (!servedByLanHost()) this.addressField.value = window.__MK_HOST__ ?? loadHostAddress();
+    if (server) this.addressField.value = window.__MK_HOST__ ?? loadHostAddress();
 
     label(this, 262, 226, 'CLASS', { size: 10, color: C.steel, letterSpacing: 2 });
     this.picker = new ClassPicker(this, 262, 244, 436, 36, this.classId, (id) => {
@@ -178,10 +173,12 @@ export class JoinScene extends Phaser.Scene {
       return;
     }
     this.codeField.value = code;
-    const address = normalizeHost(this.addressField.value);
-    if (address) window.__MK_HOST__ = address;
-    else delete window.__MK_HOST__;
-    saveHostAddress(address);
+    const address = applyHostAddress(this.addressField.value);
+    if (needsServerAddress() && !address) {
+      this.setBusy(false, 'Enter the server address, e.g. 192.168.1.20:8080.');
+      Sfx.play('ui_error');
+      return;
+    }
     savePlayerName(name);
     this.setBusy(true, 'Knocking on the door…');
     try {
@@ -202,5 +199,11 @@ export class JoinScene extends Phaser.Scene {
     Sfx.play('ui_click');
     session.leave();
     this.scene.start('Menu');
+  }
+
+  /** Android back gesture: return to the menu without leaving the app. */
+  handleBack(): boolean {
+    this.back();
+    return true;
   }
 }

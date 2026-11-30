@@ -260,6 +260,11 @@ export class SandboxScene extends Phaser.Scene {
     this.leave();
   }
 
+  handleBack(): boolean {
+    this.leave();
+    return true;
+  }
+
   private leave(): void {
     if (this.leaveGuard) return;
     this.leaveGuard = true;

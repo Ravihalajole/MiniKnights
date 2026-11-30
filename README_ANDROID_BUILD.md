@@ -6,11 +6,16 @@ native back button and cleartext LAN networking. **The game server is not in the
 APK**: one device (a PC, or a phone running the Ubuntu environment) hosts
 `npm start`, and every phone connects to it over Wi-Fi or a hotspot.
 
+> **The APK is a client, not a server.** "Create room" asks the game server to
+> open a room; it does not start a server on the phone. On the Host screen enter
+> the address of the computer running `npm start` (for example
+> `192.168.1.20:8080`). It is remembered, so later launches skip the step.
+
 ## What you get
 
 - `miniknights-debug.apk` — installable, signed with the standard Android debug
   key. Good for testing on your own devices, not for Play Store upload.
-- App id `com.miniknights.game`, version `0.5.1` (versionCode 6).
+- App id `com.miniknights.game`, version `0.5.2` (versionCode 7).
 - Landscape, edge-to-edge fullscreen (status and navigation bars hidden), screen kept
   awake during a match. The canvas matches the phone aspect instead of letterboxing.
 - Launcher icon and splash screens generated from `tools/brand.ts`.
@@ -57,7 +62,7 @@ Prerequisites: Node 22+, JDK 21, Android SDK with platform 36 and build-tools
 
 ```bash
 npm ci
-npm run verify          # typecheck + 113 unit tests
+npm run verify          # typecheck + 121 unit tests
 npm run build           # client/dist
 npm run cap:sync        # copies dist + plugins into android/
 cd android && sh gradlew assembleDebug
@@ -105,6 +110,7 @@ encoder lives in `tools/png.ts`.
 |---|---|
 | `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | The installed build used another key. Uninstall the old app, then install again. |
 | App opens to a black screen | Check `adb logcat` for WebGL errors. Phaser falls back to Canvas automatically; compare with `?renderer=canvas` in Chrome on the same phone to isolate the renderer. |
+| "Could not reach the host" after CREATE ROOM | The APK has no server of its own. Run `npm start` on a computer on the same Wi-Fi and type its address (`ip:8080`) on the Host screen. |
 | "No room with that code" | The code is case-insensitive but must be four letters; confirm the host is still running. |
 | Connects in Chrome but not in the APK | Phone and host are on different subnets, or the host firewall blocks TCP 8080. Disable client isolation on the router/hotspot. |
 | "Your game is a different version" | Rebuild the APK and reload the browser tab; client and server must be the same commit. |

@@ -105,6 +105,11 @@ export class BestiaryScene extends Phaser.Scene {
     }
   }
 
+  handleBack(): boolean {
+    this.back();
+    return true;
+  }
+
   private back(): void {
     Sfx.play('ui_click');
     this.scene.start('Menu');

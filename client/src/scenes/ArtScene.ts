@@ -93,6 +93,11 @@ export class ArtScene extends Phaser.Scene {
     this.render();
   }
 
+  handleBack(): boolean {
+    this.scene.start('Menu');
+    return true;
+  }
+
   private turn(dir: number): void {
     this.page = (this.page + dir + PAGES.length) % PAGES.length;
     Sfx.play('ui_click');

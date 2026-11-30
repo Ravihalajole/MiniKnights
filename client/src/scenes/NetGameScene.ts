@@ -210,7 +210,6 @@ export class NetGameScene extends Phaser.Scene {
     void watchNative({
       onBackground: () => this.pauseForBackground(),
       onForeground: () => this.resumeFromBackground(),
-      onBack: () => this.openPause(),
     }).then((off) => {
       if (this.scene.isActive()) this.nativeOff = off;
       else off();
@@ -340,6 +339,12 @@ export class NetGameScene extends Phaser.Scene {
   }
 
   /** Android back / ESC: freeze the local view; the host keeps simulating. */
+  /** Android back opens the local pause overlay. */
+  handleBack(): boolean {
+    this.openPause();
+    return true;
+  }
+
   private openPause(): void {
     if (this.exiting || this.pausedForBackground || this.scene.isPaused()) return;
     if (this.scene.isActive('Pause')) return;
