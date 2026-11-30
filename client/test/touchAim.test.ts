@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   AIM_DEADZONE,
-  AIM_HOLD_MS,
   HOLD_FIRE_MS,
   aimDrag,
   aimPress,
   aimRelease,
   aimTick,
+  chooseAim,
   createTouchAim,
 } from '../src/input/touchAim';
 
@@ -43,47 +43,41 @@ describe('touch aim-first fire', () => {
     expect(s.firePressed).toBe(false);
   });
 
-  it('stops firing on release and latches the dragged aim', () => {
+  it('stops firing on release but keeps the last angle as the auto-aim base', () => {
     const s = createTouchAim();
     aimPress(s, 0);
     aimDrag(s, 30, 0, 10);
-    aimRelease(s, 20);
+    aimRelease(s);
     expect(s.firing).toBe(false);
-    expect(s.aimActive).toBe(true);
-    expect(s.aimAngle).toBeCloseTo(0);
-    expect(s.aimHoldUntil).toBe(20 + AIM_HOLD_MS);
-
-    aimTick(s, 20 + AIM_HOLD_MS - 1);
-    expect(s.aimActive).toBe(true);
-    aimTick(s, 20 + AIM_HOLD_MS);
     expect(s.aimActive).toBe(false);
+    expect(s.aimAngle).toBeCloseTo(0);
   });
 
-  it('fires a single tap shot at the latched aim', () => {
+  it('fires a single tap shot and leaves auto-aim in charge', () => {
     const s = createTouchAim();
     aimPress(s, 0);
     aimDrag(s, 0, -30, 10);
-    aimRelease(s, 20);
-    const latched = s.aimAngle;
+    aimRelease(s);
+    const lastAim = s.aimAngle;
+    expect(s.aimActive).toBe(false);
 
     aimPress(s, 100);
     expect(s.firing).toBe(false);
-    aimRelease(s, 150);
+    aimRelease(s);
     expect(s.firePressed).toBe(true);
     expect(s.firing).toBe(false);
-    expect(s.aimActive).toBe(true);
-    expect(s.aimAngle).toBe(latched);
+    expect(s.aimActive).toBe(false);
+    expect(s.aimAngle).toBe(lastAim);
   });
 
   it('treats a press without a drag as one shot, not a held burst', () => {
     const s = createTouchAim();
     aimPress(s, 0);
     aimDrag(s, 5, 5, 10);
-    aimRelease(s, 40);
+    aimRelease(s);
     expect(s.firePressed).toBe(true);
     expect(s.firing).toBe(false);
     expect(s.aimActive).toBe(false);
-    expect(s.aimHoldUntil).toBe(0);
   });
 
   it('holds to fire after a short delay when the thumb stays still', () => {
@@ -102,8 +96,22 @@ describe('touch aim-first fire', () => {
     aimTick(s, HOLD_FIRE_MS);
     expect(s.firing).toBe(true);
     s.firePressed = false;
-    aimRelease(s, HOLD_FIRE_MS + 50);
+    aimRelease(s);
     expect(s.firing).toBe(false);
     expect(s.firePressed).toBe(false);
+  });
+});
+
+describe('aim selection', () => {
+  it('lets a touch drag override the desktop pointer', () => {
+    expect(chooseAim(true, 1.2, true, -0.4)).toEqual({ angle: 1.2, active: true });
+  });
+
+  it('uses the desktop pointer when no touch drag is active', () => {
+    expect(chooseAim(false, 1.2, true, -0.4)).toEqual({ angle: -0.4, active: true });
+  });
+
+  it('keeps the last touch angle and leaves auto-aim enabled when idle', () => {
+    expect(chooseAim(false, 1.2, false, 0)).toEqual({ angle: 1.2, active: false });
   });
 });

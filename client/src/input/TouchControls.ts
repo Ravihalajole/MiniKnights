@@ -197,7 +197,7 @@ export class TouchControls {
     }
     if (pointer.id === this.fireId) {
       this.fireId = -1;
-      aimRelease(touchState, this.scene.time.now);
+      aimRelease(touchState);
       this.draw();
     }
     // Only the finger holding GRAB releases the hold: lifting the thumbstick

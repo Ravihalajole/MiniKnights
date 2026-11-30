@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { KeyboardMouse, type KeyFrame } from './KeyboardMouse';
 import { consumeTouchEdges, tickTouchAim, touchState } from './TouchControls';
+import { chooseAim } from './touchAim';
 
 export interface InputFrame extends KeyFrame {
   skillPressed: boolean;
@@ -45,13 +46,14 @@ export class InputRouter {
       f.moveY /= len;
     }
 
-    if (touchState.aimActive) {
-      f.aimAngle = touchState.aimAngle;
-      f.aimActive = true;
-    } else {
-      f.aimAngle = kb.aimAngle;
-      f.aimActive = kb.aimActive;
-    }
+    const aim = chooseAim(
+      touchState.aimActive,
+      touchState.aimAngle,
+      kb.aimActive,
+      kb.aimAngle,
+    );
+    f.aimAngle = aim.angle;
+    f.aimActive = aim.active;
 
     f.firing = kb.firing || touchState.firing;
     f.firePressed = kb.firePressed || touchState.firePressed;

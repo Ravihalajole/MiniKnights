@@ -921,6 +921,34 @@ reaches the authoritative server.
       FIRE after aiming and confirm the shot keeps the aim; confirm the buttons
       show glyphs, not words.
 
+## P6-06e Auto-aim fallback (0.6.5)
+
+The aim-first button made the auto-aim path unclear, and two details worked
+against it:
+
+- **The 900 ms latch suppressed auto-aim after every drag.** Releasing FIRE now
+  drops manual aim immediately and keeps the last dragged angle only as the
+  base facing. A tap or hold then sends no `BTN.AIM_ACTIVE`, so the server's
+  auto-aim can lock the nearest target in its 55° / 420 px cone; if nothing is
+  in the cone, the shot uses the last manual angle.
+- **Sandbox auto-aim searched from the FIRE button.** On touch, the pointer
+  angle is the last finger position, so a tap made the fallback aim point at
+  the bottom-right button. `chooseAim()` in `touchAim.ts` now keeps the last
+  dragged touch angle whenever neither a touch drag nor the desktop pointer is
+  active. Auto-aim therefore starts from where the player was last looking.
+
+The on-screen hint now reads `TAP / HOLD: AUTO-AIM · DRAG: MANUAL AIM`.
+
+**DoD**
+
+- [x] `client/test/touchAim.test.ts`: release clears manual aim but keeps the
+      angle, a tap after a drag fires without re-enabling manual aim, and
+      `chooseAim()` prefers touch > pointer > last touch angle.
+- [x] `npm run verify` (154 tests).
+- [ ] On-device: tap FIRE near an enemy without dragging and confirm the shot
+      locks onto it; drag to aim manually, release, then tap and confirm
+      auto-aim resumes from the last facing.
+
 ## Phase 6 Gate
 
 ```bash
