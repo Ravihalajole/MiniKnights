@@ -1,7 +1,7 @@
 /**
  * Integer pixel raster for the player sprites.
  *
- * The characters are drawn on a 32×32 pixel grid and every primitive fills
+ * The characters are drawn on a 48×48 pixel grid and every primitive fills
  * whole pixels, so the result is a genuine sprite: hard edges, flat colours,
  * no anti-aliasing. All coordinates are rounded to integers before drawing.
  */
@@ -180,4 +180,29 @@ export function limb(
   bar(ctx, b.x, b.y, c.x, c.y, width + 2, rim);
   bar(ctx, a.x, a.y, b.x, b.y, width, color);
   bar(ctx, b.x, b.y, c.x, c.y, width, color);
+}
+
+/** One horizontal run on the pixel grid, from x0 to x1 inclusive. */
+export function run(
+  ctx: CanvasRenderingContext2D,
+  y: number,
+  x0: number,
+  x1: number,
+  color: number,
+): void {
+  rect(ctx, x0, y, x1 - x0 + 1, 1, color);
+}
+
+/** A silhouette row: vertical offset, then the first and last column. */
+export type Row = readonly [dy: number, x0: number, x1: number];
+
+/** Fill a silhouette written as rows of `[dy, left, right]` offsets. */
+export function rowShape(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  rows: readonly Row[],
+  color: number,
+): void {
+  for (const [dy, x0, x1] of rows) run(ctx, y + dy, x + x0, x + x1, color);
 }

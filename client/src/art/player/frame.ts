@@ -58,7 +58,7 @@ export interface FrameRequest {
   palette: Palette;
 }
 
-/** Paints one frame in the 32×32 authoring space. */
+/** Paints one frame in the 48×48 authoring space. */
 export function drawPlayerFrame(ctx: CanvasRenderingContext2D, req: FrameRequest): void {
   const f = buildSkeleton(poseFor(req.state, req.frame), req.dir);
   const pal = req.palette;

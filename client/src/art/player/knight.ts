@@ -1,176 +1,250 @@
 /**
- * Knight — a chubby plate-armoured fighter: a round great helm with glowing
- * eye slits and a red plume, steel pauldrons, a blue tunic with a gold star,
- * a round shield on the back and stubby leather boots.
+ * Knight — a chubby plumed trooper drawn from the supplied reference sheet:
+ * a huge round blue great helm with a five-barred visor and a red crest, wide
+ * steel pauldrons, a short tunic with a leather belt, flared tassets and
+ * armoured boots.
+ *
+ * The reference is a painted render; at 48 px its soft shading turns to mush,
+ * so the same design is rebuilt from whole pixels and keeps every hard edge.
+ * Cloth takes the player colour, steel and leather stay fixed materials.
  */
+import { drawKnightHelm } from './knight-helm';
 import { shade, tint } from './palette';
-import { bar, disc, dot, oval, poly, rect } from './pixels';
-import { boot, eyes, hair, hand, skull, type Skeleton } from './rig';
+import { bar, dot, rect, rowShape, run, type Row } from './pixels';
+import { eyes, hair, skull, type Skeleton } from './rig';
 import type { Look, Palette } from './types';
 
 const INK = 0x0b0e14;
-const RED = 0xe0402f;
-const RED_LIGHT = 0xff7a5e;
 
-function cloth(pal: Palette): number {
-  return pal.cloth;
+/* ------------------------------------------------------------------ */
+/* Torso                                                               */
+/* ------------------------------------------------------------------ */
+
+/** Tunic silhouette as offsets from the centre, relative to the chest top. */
+const TUNIC: readonly Row[] = [
+  [0, -7, 6],
+  [1, -8, 7],
+  [2, -9, 8],
+  [3, -9, 8],
+  [4, -9, 8],
+  [5, -9, 8],
+  [6, -9, 8],
+  [7, -9, 8],
+  [8, -9, 8],
+  [9, -9, 8],
+  [10, -8, 7],
+  [11, -7, 6],
+];
+
+/** Belt, tassets and knee plates under the tunic. */
+function skirt(ctx: CanvasRenderingContext2D, f: Skeleton, pal: Palette, top: number): void {
+  const base = pal.cloth;
+  const cx = f.side ? f.cx + 1 : f.cx;
+  const belt = f.side ? 6 : 9;
+  const by = top + 12;
+  run(ctx, by, cx - belt, cx + belt - 1, pal.leatherDark);
+  run(ctx, by + 1, cx - belt + 1, cx + belt - 2, pal.leather);
+  run(ctx, by, cx - 2, cx + 1, pal.trimDark);
+  run(ctx, by, cx - 1, cx, pal.trim);
+
+  const ty = by + 2;
+  if (f.side) {
+    // One skirt panel in profile, with a seam down the middle.
+    run(ctx, ty, cx - 5, cx + 5, shade(base, 0.3));
+    run(ctx, ty + 1, cx - 5, cx + 5, shade(base, 0.36));
+    run(ctx, ty + 2, cx - 5, cx + 4, shade(base, 0.44));
+    run(ctx, ty + 3, cx - 4, cx + 4, shade(base, 0.52));
+    run(ctx, ty + 1, cx, cx, shade(base, 0.26));
+    dot(ctx, cx - 4, ty + 1, pal.metalLight);
+    dot(ctx, cx + 4, ty + 1, pal.metalLight);
+    return;
+  }
+  // Shadow between the two plates keeps the crotch from reading as bare leg.
+  rect(ctx, cx - 1, ty, 3, 4, shade(base, 0.5));
+  for (const s of [-1, 1]) {
+    const inner = cx + s * 2;
+    const outer = cx + s * (belt - 1);
+    const lo = Math.min(inner, outer);
+    const hi = Math.max(inner, outer);
+    run(ctx, ty, lo, hi, shade(base, 0.3));
+    run(ctx, ty + 1, lo, hi, shade(base, 0.36));
+    run(ctx, ty + 2, lo, hi - 1, shade(base, 0.44));
+    run(ctx, ty + 3, lo + 1, hi - 1, shade(base, 0.52));
+    run(ctx, ty, lo, hi, shade(base, 0.3));
+    dot(ctx, cx + s * 5, ty + 1, pal.metalLight);
+  }
 }
 
 function torso(ctx: CanvasRenderingContext2D, f: Skeleton, pal: Palette): void {
-  const x = f.cx;
-  const cy = f.chest.y + 3;
-  const base = cloth(pal);
-  // Chubby body with a shadowed belly and a lit shoulder.
-  oval(ctx, x, cy, 10, 7, base);
-  oval(ctx, x + 2, cy + 2, 7, 4, shade(base, 0.13));
-  rect(ctx, x - 5, cy - 5, 6, 1, tint(base, 0.3));
-  // Skirt over the hips.
-  poly(ctx, [
-    { x: x - 9, y: cy + 4 },
-    { x: x + 9, y: cy + 4 },
-    { x: x + 7, y: cy + 8 },
-    { x: x - 7, y: cy + 8 },
-  ], shade(base, 0.24));
-  rect(ctx, x - 7, cy + 7, 14, 1, pal.trimDark);
-  // Belt.
-  rect(ctx, x - 9, cy + 4, 18, 2, pal.leatherDark);
-  rect(ctx, x - 2, cy + 4, 4, 2, pal.trim);
-  dot(ctx, x - 1, cy + 4, pal.trimDark);
+  const top = f.chest.y - 3;
+  const base = pal.cloth;
+  rowShape(ctx, f.cx, top, TUNIC, base);
+  // Lit left flank, belly shadow and a darker right edge.
+  run(ctx, top + 1, f.cx - 8, f.cx - 6, tint(base, 0.24));
+  run(ctx, top + 2, f.cx - 9, f.cx - 8, tint(base, 0.24));
+  run(ctx, top + 9, f.cx - 7, f.cx + 2, shade(base, 0.1));
+  run(ctx, top + 3, f.cx + 7, f.cx + 8, shade(base, 0.24));
+  run(ctx, top + 4, f.cx + 7, f.cx + 8, shade(base, 0.24));
+  run(ctx, top + 5, f.cx + 7, f.cx + 8, shade(base, 0.2));
   if (f.back) {
-    // Round shield strapped across the back: bright rim, dark field, gold boss.
-    disc(ctx, x, cy - 1, 7, pal.metalDark);
-    disc(ctx, x, cy - 1, 6, pal.metalLight);
-    disc(ctx, x, cy - 1, 5, shade(base, 0.4));
-    disc(ctx, x, cy - 1, 2, pal.trim);
-    dot(ctx, x, cy - 1, pal.trimDark);
-    dot(ctx, x - 1, cy - 2, tint(pal.trim, 0.45));
-    dot(ctx, x + 4, cy - 4, pal.metal);
-    return;
+    // Spine seam down the back of the tunic.
+    run(ctx, top + 2, f.cx - 1, f.cx, shade(base, 0.34));
+    run(ctx, top + 3, f.cx + 1, f.cx + 1, tint(base, 0.2));
+  } else if (!f.side) {
+    // Centre seam on the breastplate.
+    run(ctx, top + 3, f.cx + 1, f.cx + 1, shade(base, 0.2));
   }
-  // Steel gorget and a gold star on the tunic.
-  rect(ctx, x - 5, cy - 7, 11, 2, pal.metalDark);
-  rect(ctx, x - 4, cy - 7, 9, 1, pal.metal);
-  const sy = cy - 2;
-  dot(ctx, x, sy, pal.trim);
-  dot(ctx, x - 1, sy, pal.trim);
-  dot(ctx, x + 1, sy, pal.trim);
-  dot(ctx, x, sy - 1, pal.trim);
-  dot(ctx, x, sy + 1, pal.trim);
-  dot(ctx, x - 1, sy - 1, pal.trimDark);
-  dot(ctx, x + 1, sy + 1, pal.trimDark);
+  skirt(ctx, f, pal, top);
 }
 
-function arms(ctx: CanvasRenderingContext2D, f: Skeleton, pal: Palette): void {
-  const base = cloth(pal);
-  for (const [b, far] of [[f.armB, true], [f.armA, false]] as const) {
-    const sleeve = far ? shade(base, 0.28) : base;
-    bar(ctx, b.a.x, b.a.y, b.b.x, b.b.y, 7, INK);
-    bar(ctx, b.b.x, b.b.y, b.c.x, b.c.y, 7, INK);
-    bar(ctx, b.a.x, b.a.y, b.b.x, b.b.y, 5, sleeve);
-    bar(ctx, b.b.x, b.b.y, b.c.x, b.c.y, 5, sleeve);
-    rect(ctx, b.b.x - 2, b.b.y, 2, 3, far ? sleeve : tint(sleeve, 0.22));
-    hand(ctx, b.c.x, b.c.y + 1, far ? pal.leatherDark : pal.leather, pal.leatherDark, far ? pal.leather : pal.leatherLight);
-    // Round steel pauldron over the shoulder.
-    disc(ctx, b.a.x, b.a.y, 4, pal.metalDark);
-    disc(ctx, b.a.x, b.a.y - 1, 3, pal.metal);
-    dot(ctx, b.a.x - 1, b.a.y - 3, pal.metalLight);
-    dot(ctx, b.a.x + 2, b.a.y - 1, pal.metalLight);
-    dot(ctx, b.a.x, b.a.y - 1, pal.trim);
+/** Profile torso: shallower, with the belly pushing forward. */
+function torsoSide(ctx: CanvasRenderingContext2D, f: Skeleton, pal: Palette): void {
+  const top = f.chest.y - 3;
+  const base = pal.cloth;
+  const x = f.cx + 1;
+  const rows: readonly (readonly [number, number, number])[] = [
+    [0, -4, 4],
+    [1, -5, 5],
+    [2, -6, 5],
+    [3, -6, 5],
+    [4, -6, 5],
+    [5, -6, 5],
+    [6, -6, 5],
+    [7, -5, 5],
+    [8, -5, 4],
+    [9, -4, 4],
+    [10, -4, 3],
+    [11, -3, 3],
+  ];
+  rowShape(ctx, x, top, rows, base);
+  run(ctx, top + 1, x - 5, x - 1, tint(base, 0.22));
+  run(ctx, top + 8, x + 2, x + 5, shade(base, 0.24));
+  skirt(ctx, f, pal, top);
+}
+
+/* ------------------------------------------------------------------ */
+/* Limbs                                                               */
+/* ------------------------------------------------------------------ */
+
+/** A chunky steel pauldron over the shoulder joint. */
+function pauldron(ctx: CanvasRenderingContext2D, x: number, y: number, out: number, pal: Palette): void {
+  const c = x + out * 2;
+  run(ctx, y, c - 2, c + 2, pal.metalDark);
+  run(ctx, y + 1, c - 3, c + 3, pal.metalDark);
+  run(ctx, y + 2, c - 3, c + 4, pal.metalDark);
+  run(ctx, y + 3, c - 3, c + 4, pal.metalDark);
+  run(ctx, y + 4, c - 3, c + 3, pal.metalDark);
+  run(ctx, y + 5, c - 2, c + 2, pal.metalDark);
+  run(ctx, y, c - 1, c + 2, pal.metal);
+  run(ctx, y + 1, c - 2, c + 3, pal.metal);
+  run(ctx, y + 2, c - 2, c + 3, pal.metal);
+  run(ctx, y + 3, c - 2, c + 3, pal.metal);
+  run(ctx, y + 4, c - 2, c + 2, pal.metal);
+  run(ctx, y + 1, c - 2, c - 1, pal.metalLight);
+  dot(ctx, c + 3, y + 3, shade(pal.metal, 0.4));
+}
+
+/** Bare steel gauntlet at the end of a sleeve. */
+function gauntlet(ctx: CanvasRenderingContext2D, x: number, y: number, far: boolean, pal: Palette): void {
+  const shell = far ? pal.metalDark : pal.metal;
+  run(ctx, y - 2, x - 1, x + 2, pal.metalDark);
+  run(ctx, y - 1, x - 1, x + 2, shell);
+  run(ctx, y, x - 1, x + 2, shell);
+  run(ctx, y + 1, x, x + 1, shade(shell, 0.3));
+  run(ctx, y - 2, x - 1, x + 1, far ? shell : pal.metalLight);
+}
+
+function arm(ctx: CanvasRenderingContext2D, f: Skeleton, pal: Palette, b: Skeleton['armA'], far: boolean, out: number): void {
+  const base = pal.cloth;
+  const sleeve = far ? shade(base, 0.34) : base;
+  // In profile the arm hangs in front of the body, so it has no ink underlay —
+  // a black edge there would read as a slash across the belly. A darker sleeve
+  // and one soft seam separate it from the tunic instead.
+  const ox = f.side && !far ? 3 : 0;
+  const ax = b.a.x + ox;
+  const bx = b.b.x + ox;
+  const cx = b.c.x + ox;
+  if (f.side && !far) {
+    const sleeveSide = shade(base, 0.3);
+    bar(ctx, ax, b.a.y, bx, b.b.y, 5, sleeveSide);
+    bar(ctx, bx, b.b.y, cx, b.c.y, 5, sleeveSide);
+    bar(ctx, ax + 2, b.a.y, bx + 2, b.b.y, 1, tint(base, 0.2));
+    run(ctx, b.b.y, bx - 1, bx + 1, tint(base, 0.16));
+  } else {
+    bar(ctx, ax, b.a.y, bx, b.b.y, 7, INK);
+    bar(ctx, bx, b.b.y, cx, b.c.y, 7, INK);
+    bar(ctx, ax, b.a.y, bx, b.b.y, 5, sleeve);
+    bar(ctx, bx, b.b.y, cx, b.c.y, 5, sleeve);
+    run(ctx, b.b.y, bx - 2, bx + 1, far ? sleeve : tint(sleeve, 0.22));
   }
+  gauntlet(ctx, cx, Math.min(35, b.c.y + (f.side ? 3 : 2)), far, pal);
+  // In profile the far pauldron hides behind the near one, which caps the
+  // hanging arm instead of sitting on the chest.
+  if (f.side) {
+    if (!far) pauldron(ctx, ax - 2, b.a.y - 1, 0, pal);
+  } else {
+    pauldron(ctx, b.a.x, b.a.y - 1, out, pal);
+  }
+}
+
+/** Armoured sabaton: blue steel shell with a bright toe cap. */
+function sabaton(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  far: boolean,
+  half: number,
+  toe: number,
+  pal: Palette,
+): void {
+  const base = far ? shade(pal.cloth, 0.44) : shade(pal.cloth, 0.24);
+  const rim = shade(pal.cloth, 0.6);
+  const bx = Math.round(x);
+  const by = Math.round(y);
+  for (let r = 0; r < 4; r++) run(ctx, by - 3 + r, bx - half, bx + half, rim);
+  for (let r = 0; r < 3; r++) run(ctx, by - 3 + r, bx - half + 1, bx + half - 1, base);
+  if (toe > 0) {
+    run(ctx, by - 2, bx + half, bx + half - 1 + toe, rim);
+    run(ctx, by - 1, bx + half, bx + half - 1 + toe, base);
+    run(ctx, by - 1, bx + half, bx + half - 1 + toe, pal.metal);
+    run(ctx, by, bx - half, bx + half - 1 + toe, rim);
+  }
+  run(ctx, by - 3, bx - half + 1, bx + half - 2, tint(base, 0.2));
+  run(ctx, by - 1, bx - half + 2, bx + half - 1, pal.metal);
+  dot(ctx, bx + half - 2, by - 1, pal.metalLight);
+  dot(ctx, bx - half + 1, by - 2, far ? base : tint(base, 0.3));
 }
 
 function legs(ctx: CanvasRenderingContext2D, f: Skeleton, pal: Palette): void {
-  const base = cloth(pal);
+  const cow = shade(pal.cloth, 0.36);
+  const half = f.side ? 2 : 3;
   for (const [leg, far] of [[f.legB, true], [f.legA, false]] as const) {
-    const legCol = far ? shade(base, 0.28) : base;
-    const hx = leg.a.x;
-    bar(ctx, hx, leg.a.y - 2, leg.b.x, leg.b.y, 7, INK);
-    bar(ctx, leg.b.x, leg.b.y, leg.c.x, leg.c.y, 7, INK);
-    bar(ctx, hx, leg.a.y - 2, leg.b.x, leg.b.y, 5, legCol);
-    bar(ctx, leg.b.x, leg.b.y, leg.c.x, leg.c.y, 5, legCol);
-    boot(ctx, leg.c.x, leg.c.y, far ? pal.leatherDark : pal.leather, pal.leatherDark, f.side, far);
+    const col = far ? shade(cow, 0.3) : cow;
+    bar(ctx, leg.a.x, leg.a.y, leg.b.x, leg.b.y, 6, INK);
+    bar(ctx, leg.b.x, leg.b.y, leg.c.x, leg.c.y - 3, 6, INK);
+    bar(ctx, leg.a.x, leg.a.y, leg.b.x, leg.b.y, 4, col);
+    bar(ctx, leg.b.x, leg.b.y, leg.c.x, leg.c.y - 3, 4, col);
+    sabaton(ctx, leg.c.x, leg.c.y, far, half, f.side ? 2 : 0, pal);
   }
 }
 
-function helm(ctx: CanvasRenderingContext2D, f: Skeleton, pal: Palette): void {
-  const h = f.head;
-  // Dome with a lit crown and a shadowed rim.
-  disc(ctx, h.x, h.y, f.headR, pal.metal);
-  rect(ctx, h.x - 4, h.y - 7, 7, 1, pal.metalLight);
-  rect(ctx, h.x - 5, h.y - 6, 2, 1, pal.metalLight);
-  rect(ctx, h.x + 5, h.y + 3, 2, 3, pal.metalDark);
-  // Visor recess.
-  const vx = h.x - 6;
-  rect(ctx, vx, h.y, 13, 5, INK);
-  rect(ctx, vx, h.y, 13, 4, pal.metalDark);
-  rect(ctx, vx, h.y, 13, 1, pal.metal);
-  rect(ctx, vx, h.y - 1, 13, 1, pal.trim);
-  dot(ctx, vx, h.y + 4, pal.trim);
-  dot(ctx, vx + 12, h.y + 4, pal.trim);
-  if (!f.back) {
-    if (f.side) {
-      rect(ctx, h.x + 1, h.y + 1, 3, 2, 0x232c3c);
-      rect(ctx, h.x + 2, h.y + 1, 2, 2, pal.glow);
-      dot(ctx, h.x + 3, h.y + 1, 0xffffff);
-    } else {
-      rect(ctx, h.x - 4, h.y + 1, 3, 2, 0x232c3c);
-      rect(ctx, h.x + 2, h.y + 1, 3, 2, 0x232c3c);
-      rect(ctx, h.x - 4, h.y + 1, 2, 2, pal.glow);
-      rect(ctx, h.x + 3, h.y + 1, 2, 2, pal.glow);
-      dot(ctx, h.x - 3, h.y + 1, 0xffffff);
-      dot(ctx, h.x + 3, h.y + 1, 0xffffff);
-    }
-  }
-  // Chin guard.
-  rect(ctx, h.x - 5, h.y + 5, 11, 2, pal.metalDark);
-  rect(ctx, h.x - 2, h.y + 5, 5, 1, pal.metal);
-  if (f.back) {
-    rect(ctx, h.x - 1, h.y - 7, 2, 12, pal.metalDark);
-    rect(ctx, h.x - 4, h.y + 2, 9, 1, pal.metal);
-  }
-}
-
-function crest(ctx: CanvasRenderingContext2D, f: Skeleton, pal: Palette): void {
-  const h = f.head;
-  const top = h.y - 13;
-  if (f.side) {
-    // A short feather swept back from the crown of the helm.
-    poly(ctx, [
-      { x: h.x - 1, y: top + 3 },
-      { x: h.x + 1, y: top + 1 },
-      { x: h.x + 2, y: top + 3 },
-      { x: h.x + 1, y: top + 5 },
-      { x: h.x, y: top + 6 },
-      { x: h.x - 3, y: top + 5 },
-      { x: h.x - 4, y: top + 3 },
-    ], RED);
-    dot(ctx, h.x, top + 2, RED_LIGHT);
-    dot(ctx, h.x - 1, top + 3, RED_LIGHT);
-    dot(ctx, h.x, top + 4, RED_LIGHT);
-    dot(ctx, h.x - 3, top + 4, shade(RED, 0.3));
-    return;
-  }
-  poly(ctx, [
-    { x: h.x - 2, y: top + 2 },
-    { x: h.x - 1, y: top },
-    { x: h.x + 1, y: top },
-    { x: h.x + 2, y: top + 2 },
-    { x: h.x + 2, y: top + 5 },
-    { x: h.x + 1, y: top + 6 },
-    { x: h.x - 1, y: top + 6 },
-    { x: h.x - 2, y: top + 5 },
-  ], RED);
-  dot(ctx, h.x - 1, top + 1, RED_LIGHT);
-  dot(ctx, h.x - 1, top + 2, RED_LIGHT);
-  dot(ctx, h.x - 1, top + 3, RED_LIGHT);
-  dot(ctx, h.x + 1, top + 4, shade(RED, 0.3));
-  rect(ctx, h.x - 2, h.y - 8, 5, 1, pal.trimDark);
-}
+/* ------------------------------------------------------------------ */
+/* Entry points                                                        */
+/* ------------------------------------------------------------------ */
 
 export function drawKnightBody(ctx: CanvasRenderingContext2D, f: Skeleton, pal: Palette): void {
+  // Legs first so the tassets sit over the thighs.
   legs(ctx, f, pal);
+  if (f.side) {
+    // The far arm sits behind the torso; the near one hangs in front.
+    arm(ctx, f, pal, f.armB, true, 1);
+    torsoSide(ctx, f, pal);
+    arm(ctx, f, pal, f.armA, false, -1);
+    return;
+  }
   torso(ctx, f, pal);
-  arms(ctx, f, pal);
+  arm(ctx, f, pal, f.armB, true, 1);
+  arm(ctx, f, pal, f.armA, false, -1);
 }
 
 export function drawKnightHead(
@@ -186,6 +260,5 @@ export function drawKnightHead(
     eyes(ctx, f, pal.void);
     return;
   }
-  helm(ctx, f, pal);
-  crest(ctx, f, pal);
+  drawKnightHelm(ctx, f, pal);
 }

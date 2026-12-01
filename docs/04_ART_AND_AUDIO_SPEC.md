@@ -141,7 +141,7 @@ a wide body and stubby limbs:
 | Body | oval 20×14 centred (24, 27) | wide egg, class colour on cloth |
 | Head | disc r≈8 centred (24, 13) | ~40% of the height, class headgear over it |
 | Eyes | 2×3 each, 1-px glint | `Bone`, or glowing accent for the Wizard |
-| Class accessory | 8–16×10–18 | Knight crest/shield, Wizard hat/beard, Rogue hood, Engineer visor/pack |
+| Class accessory | 8–16×10–18 | Knight crest and visor, Wizard hat/beard, Rogue hood, Engineer visor/pack |
 | Weapon | 12×4 in hand | matches equipped weapon silhouette |
 | Outline | 1 px, `Void` | baked around the whole figure; 4-way on props |
 
@@ -223,7 +223,9 @@ which still leaves room for lazily forged cosmetic looks.
   hips and per-foot lift; idle is a four-frame breath; attack is a braced lunge; dash is a low
   forward drive.
 - `art/player/knight.ts`, `wizard.ts`, `rogue.ts`, `engineer.ts` — outfit, head and default
-  headgear per class.
+  headgear per class. The knight's great helm and crest live in `art/player/knight-helm.ts`.
+  Knight art follows the plumed-knight reference sheet: huge blue dome, five visor bars, red
+  crest, steel pauldrons, belt and tassets, and steel-toed blue sabatons (no shield).
 - `art/player/hats.ts` — `BARE`, `BEANIE`, `CAP`, `CROWN` drawn per direction.
 - `art/player/frame.ts` — composes body → cosmetic pattern → neck → head → headgear.
 - `art/player/palette.ts` — fixed class materials (metal, leather, trim, boot, hair) and the
@@ -233,7 +235,7 @@ which still leaves room for lazily forged cosmetic looks.
 
 | Class | Silhouette | Head | Default headgear |
 |---|---|---|---|
-| Knight | Blue tunic, steel pauldrons, skirt, round shield on the back | Fully helmed | Round great helm with glowing eye slits and a red plume |
+| Knight | Blue tunic, leather belt, flared tassets, steel pauldrons and gauntlets | Fully helmed | Domed great helm with a five-barred steel visor and a red crest |
 | Wizard | Floor-length flared robe, gold hem, wide sleeves | Big white beard, glowing eyes | Wide-brimmed pointed hat with a gold star |
 | Rogue | Short cloak, leather harness, leggings | Cat-eared hood and face scarf | Hood with two crossed daggers on the back |
 | Engineer | Orange padded suit, tool belt, shoulder straps | Padded hood and steel visor | Steel goggles plus a field backpack with a lit gauge |

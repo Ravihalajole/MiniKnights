@@ -1261,10 +1261,13 @@ guardian skin sheet added in 0.7.4 was removed.
   primitives), `rig.ts` (skeleton + shared head/boot/hand parts), `pose.ts`
   (animation curves and timings), one module per class, `hats.ts`, `frame.ts`
   and `palette.ts`. No image assets, no anti-aliasing, `NEAREST` sampling.
-- **Class identity** is silhouette + materials, not suit colour: knight steel
-  great helm with a red plume and a back shield, wizard flared robe and star
-  hat, rogue cat-eared hood with crossed daggers, engineer visor, goggles and
-  backpack. Player colour only tints cloth.
+- **Class identity** is silhouette + materials, not suit colour: the knight is
+  rebuilt from the supplied plumed-knight reference — a huge blue great helm
+  with a five-barred steel visor and red crest, steel pauldrons and gauntlets,
+  a belted tunic with flared tassets and steel-toed sabatons, and no shield —
+  plus wizard flared robe and star hat, rogue cat-eared hood with crossed
+  daggers, engineer visor, goggles and backpack. Player colour only tints cloth.
+  The knight helm and crest are a separate `knight-helm.ts` module.
 - **Animation:** idle 4, walk 8, attack 1, dash 1 per direction = 14 frames ×
   3 directions × 4 classes = 168 default textures. Walk has a two-contact
   stride, pelvis lift, per-foot lift, shoulder counter-rotation and arm
