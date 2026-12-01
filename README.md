@@ -3,16 +3,19 @@
 A LAN multiplayer 2D action game for Android and the browser. One authoritative
 Node process runs the match — inside the Android app when a phone hosts, or on a
 computer when one is available. Phones join over Wi-Fi or a hotspot with a
-four-letter room code. Characters, FX and UI are generated procedurally at boot,
-all audio is synthesized with Web Audio, and the home screen uses one painted
-backdrop (`client/public/art/menu-hall.jpg`).
+four-letter room code. Enemies, FX and UI are generated procedurally at boot,
+the player wears a painted 24-frame guardian sprite sheet
+(`client/public/art/guardian-sheet.png`), all audio is synthesized with Web
+Audio, and the home screen uses one painted backdrop
+(`client/public/art/menu-hall.jpg`).
 
 - **PvP arena** — first to 5 rounds, perk draft between rounds, crates, hazards,
   sudden death, dash knockback and a slow-motion final kill.
 - **Co-op dungeon** — seeded floors, elites, bosses, revives and shrines.
 - **Four classes** — knight, wizard, rogue, engineer, each with two weapons.
-- **Player profile** — callsign, suit colours, patterns, headgear, XP levels, unlocks and a
-  lifetime stats card. Your look is shown to everyone in the lobby and in matches.
+- **Player profile** — callsign, class, XP levels and a lifetime stats card. Every class now
+  wears the same painted **Hooded Guardian** skin, so the outfit is fixed and needs no per-look
+  textures.
 
 ## Quick start
 
@@ -41,14 +44,14 @@ shared/    pure rules, maps, protocol, perks, movement — one source of truth
 server/    authoritative rooms, match simulation, HTTP/WS, bots
 client/    Phaser scenes, procedural art, input, HUD, netcode
 android/   Capacitor shell (committed; build output ignored)
-tools/     dev runner, bot soak harness, PNG/brand generators
+tools/     dev runner, bot soak harness, PNG/brand generators, guardian sheet builder
 docs/      GDD, SRS, architecture, art/audio spec, roadmap
 ```
 
 ## Testing
 
-`npm run verify` runs TypeScript in strict mode and the Vitest suite (220 tests,
-33 files): protocol fuzzing, dungeon/arena map validation, collision, weapons,
+`npm run verify` runs TypeScript in strict mode and the Vitest suite (230 tests,
+34 files): protocol fuzzing, dungeon/arena map validation, collision, weapons,
 perk matrix, co-op and PvP match flow, room lifecycle, host migration,
 reconnect, avatar look packing and unlocks, profile persistence/XP, quality
 tiers and snapshot budgets.
@@ -78,5 +81,5 @@ instead with `npm start`.
 
 Phases 1–5 are code-complete: movement, combat, procedural art/audio, co-op
 dungeon, PvP arena, and the networking stack. Phase 6 (Android packaging,
-performance, robustness, profile and cosmetics) is in progress at `0.7.4`; the
+performance, robustness, profile and cosmetics) is in progress at `0.7.5`; the
 physical multi-device gates need real phones.

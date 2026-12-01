@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { ClassId } from '@shared';
-import { PLAYER_DISPLAY_SCALE, ensurePlayerLook, playerKey, weaponKey, type AnimState, type Dir } from '../art/sprites';
+import { guardianKey } from '../art/guardian';
+import { PLAYER_DISPLAY_SCALE, weaponKey, type AnimState, type Dir } from '../art/sprites';
 import type { Player } from './Player';
 
 /** Owns the player's sprite, shadow and weapon overlay, and animates them. */
@@ -10,18 +11,15 @@ export class PlayerView {
   readonly weaponSprite: Phaser.GameObjects.Image;
   private walkTimer = 0;
   private idleTimer = 0;
-  private readonly look: number;
 
-  constructor(scene: Phaser.Scene, classId: ClassId, x: number, y: number, look = 0) {
-    this.look = look;
-    ensurePlayerLook(scene, classId, look);
+  constructor(scene: Phaser.Scene, _classId: ClassId, x: number, y: number, _look = 0) {
     this.shadow = scene.add
       .image(x, y + 18, 'shadow')
       .setDepth(14)
       .setScale(1.3)
       .setAlpha(0.75);
     this.sprite = scene.add
-      .sprite(x, y, playerKey(classId, 'down', 'idle', 0, look))
+      .sprite(x, y, guardianKey('down', 'idle', 0))
       .setScale(PLAYER_DISPLAY_SCALE)
       .setDepth(15);
     this.weaponSprite = scene.add
@@ -53,7 +51,7 @@ export class PlayerView {
           : 0;
 
     this.sprite
-      .setTexture(playerKey(p.classId, dir, state, frame, this.look))
+      .setTexture(guardianKey(dir, state, frame))
       .setFlipX(flipX)
       .setAlpha(p.hidden ? 0.5 : 1)
       .setDepth(p.body.y);

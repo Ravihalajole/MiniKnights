@@ -1250,6 +1250,47 @@ campfire stays visible:
 - [ ] Confirm rotation/aspect changes and a browser window still fill the
       background without gaps.
 
+## P6-15 Painted Hooded Guardian skin (0.7.5)
+
+Player characters were procedural crewmates. They are now one painted guardian,
+supplied as a 24-frame sheet and worn by every class.
+
+- `client/public/art/guardian-sheet.png` — 8 × 3 cells of 128 px. Rows are front,
+  back and side; columns are idle A/B, walk A–D, attack and dash. Built from the
+  painted source by `tools/guardian_sheet.py`, which removes the magenta cutout
+  fringe, crops each cell, applies one shared scale and pins the feet to a single
+  baseline.
+- `client/src/art/guardian.ts` — sheet geometry, the `(dir, state, frame)` → cell
+  mapping and `bakeGuardianFrames()`, which copies every cell into a 64 px texture
+  at boot so all existing display scales (48 px in world, 42 px in the roster,
+  46 px in the HUD) stay valid.
+- `client/src/scenes/BootScene.ts` — loads the sheet in `preload()`, bakes it with
+  the procedural pass and reports `guardian: 24/24` on the boot screen; a missing
+  sheet now fails visibly instead of drawing blank players.
+- The skin replaces the sprite in `PlayerView`, `NetView`, `MenuScene`,
+  `HudScene`, `NetHudScene`, `CoopHudScene`, `LobbyScene`, `ControlsEditScene`,
+  `ArtScene` and the profile preview.
+- **Fixed outfit:** the profile shows an outfit card (cloak/brass/ember chips)
+  instead of colour, pattern and headgear pickers. `look` still travels in the
+  protocol, so older peers and saved profiles keep working.
+- **Known gap:** the supplied art has no right-facing profile, so the side
+  direction currently reuses the front row (mirrored for left). A corrected row 2
+  is a drop-in replacement; only the sheet and its test change.
+
+**DoD**
+
+- [x] `npm run verify` (230 tests / 34 files), typecheck clean.
+- [x] `client/test/guardian.test.ts` checks the 8×3 grid, the shared feet
+      baseline, per-frame fill, that no frame is clipped, that no magenta fringe
+      survives, the frame mapping and the boot bake (including a missing sheet).
+- [x] `npm run build` copies `art/guardian-sheet.png` into `client/dist/art/`.
+- [ ] On a phone: confirm the guardian reads at gameplay scale, the feet stay on
+      the shadow, and the profile preview animates its two idle frames.
+- [ ] Confirm the menu roster, lobby rows and both HUDs show the guardian without
+      stretching or clipping.
+- [ ] Confirm co-op and PvP show the same skin for every class and that left/right
+      movement (currently the front view) is acceptable until a side row lands.
+
 ## Phase 6 Gate
 
 ```bash

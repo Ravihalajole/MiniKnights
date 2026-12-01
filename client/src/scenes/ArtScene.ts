@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { CLASS_LIST, CLASSES, VIEW_H, VIEW_W, WEAPON_LIST, type ClassId } from '@shared';
 import { C, RARITY_COLOR, css } from '../art/palette';
-import { DIRS, FRAMES, PLAYER_ART_SCALE, STATES, playerKey, weaponKey } from '../art/sprites';
+import { guardianKey } from '../art/guardian';
+import { DIRS, FRAMES, PLAYER_ART_SCALE, STATES, weaponKey } from '../art/sprites';
 import { requiredKeys } from '../art/textures';
 import { Sfx } from '../audio/sfx';
 import { label, textStyle } from '../ui/theme';
@@ -163,7 +164,7 @@ export class ArtScene extends Phaser.Scene {
       for (const state of STATES) {
         for (let f = 0; f < FRAMES[state]; f++) {
           const img = this.add
-            .image(x0 + c * colW + colW / 2, y, playerKey(this.classId, dir, state, f))
+            .image(x0 + c * colW + colW / 2, y, guardianKey(dir, state, f))
             .setScale(1.25 / PLAYER_ART_SCALE);
           this.content.add(img);
           c++;
@@ -171,19 +172,14 @@ export class ArtScene extends Phaser.Scene {
       }
     });
 
-    this.addText(24, 306, 'LIVE WALK PREVIEW  \u00b7  ALL CLASSES, ALL DIRECTIONS', 9, C.gold, 0);
+    this.addText(24, 306, 'UNIVERSAL SKIN  \u00b7  LIVE WALK PREVIEW', 9, C.gold, 0);
     DIRS.forEach((dir, j) => this.addText(120 + j * 88, 320, dir.toUpperCase(), 7, C.steel));
     const previews: Phaser.GameObjects.Image[] = [];
-    CLASS_LIST.forEach((c, i) => {
-      const y = 342 + i * 40;
-      this.addText(30, y - 6, c.name.toUpperCase(), 8, c.color, 0);
-      DIRS.forEach((dir, j) => {
-        const img = this.add
-          .image(120 + j * 88, y, playerKey(c.id, dir, 'walk', 0))
-          .setScale(1.2 / PLAYER_ART_SCALE);
-        previews.push(img);
-        this.content.add(img);
-      });
+    DIRS.forEach((dir, j) => {
+      // One row instead of four, so each direction is shown larger.
+      const img = this.add.image(120 + j * 88, 352, guardianKey(dir, 'walk', 0)).setScale(1.2);
+      previews.push(img);
+      this.content.add(img);
     });
 
     this.previewFrame = 0;
@@ -192,13 +188,7 @@ export class ArtScene extends Phaser.Scene {
       loop: true,
       callback: () => {
         this.previewFrame = (this.previewFrame + 1) % 4;
-        let n = 0;
-        for (const c of CLASS_LIST) {
-          for (const dir of DIRS) {
-            const img = previews[n++];
-            img?.setTexture(playerKey(c.id, dir, 'walk', this.previewFrame));
-          }
-        }
+        DIRS.forEach((dir, j) => previews[j]?.setTexture(guardianKey(dir, 'walk', this.previewFrame)));
       },
     });
   }

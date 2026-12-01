@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { CLASSES, ENT, ENT_FLAG, EV, type ClassId, type Ent, type Ev, type MatchStart } from '@shared';
 import { C } from '../art/palette';
-import { PLAYER_DISPLAY_SCALE, ensurePlayerLook, playerKey, weaponKey } from '../art/sprites';
+import { guardianKey } from '../art/guardian';
+import { PLAYER_DISPLAY_SCALE, weaponKey } from '../art/sprites';
 import { Sfx } from '../audio/sfx';
 import { buzz } from '../haptics';
 import type { Juice } from '../game/Juice';
@@ -83,7 +84,6 @@ export class NetView {
     if (!r) {
       const classId = this.classOf(id);
       const look = this.lookOf(id);
-      ensurePlayerLook(this.scene, classId, look);
       const shadow = this.scene.add
         .image(e[2], e[3] + 18, 'shadow')
         .setDepth(14)
@@ -91,7 +91,7 @@ export class NetView {
         .setAlpha(0.75)
         .setVisible(this.showShadows);
       const sprite = this.scene.add
-        .sprite(e[2], e[3], playerKey(classId, 'down', 'idle', 0, look))
+        .sprite(e[2], e[3], guardianKey('down', 'idle', 0))
         .setScale(PLAYER_DISPLAY_SCALE)
         .setDepth(15);
       const weapon = this.scene.add
@@ -131,7 +131,7 @@ export class NetView {
       animState === 'walk' ? Math.floor(r.anim / 0.11) % 4 : animState === 'idle' ? Math.floor(r.anim / 0.42) % 2 : 0;
 
     r.sprite
-      .setTexture(playerKey(r.classId, dir, animState, frame, r.look))
+      .setTexture(guardianKey(dir, animState, frame))
       .setPosition(e[2], e[3])
       .setFlipX(flipX)
       .setAngle(downed ? 90 : 0)

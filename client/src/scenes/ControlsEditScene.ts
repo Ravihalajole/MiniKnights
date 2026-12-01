@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { VIEW_H, VIEW_W } from '@shared';
 import { C } from '../art/palette';
-import { PLAYER_DISPLAY_SCALE, ensurePlayerLook, playerKey } from '../art/sprites';
+import { guardianKey } from '../art/guardian';
+import { PLAYER_DISPLAY_SCALE } from '../art/sprites';
 import { Sfx } from '../audio/sfx';
 import { applyTouchSettings } from '../input/TouchControls';
 import {
@@ -11,7 +12,6 @@ import {
   type ControlSlot,
 } from '../input/controlLayout';
 import { loadSettings, saveSettings } from '../settings';
-import { loadProfile } from '../profile';
 import { button, label, panel } from '../ui/theme';
 import { centerUiCamera, uiLeft, uiRight, uiWidth } from '../view';
 
@@ -119,10 +119,8 @@ export class ControlsEditScene extends Phaser.Scene {
     for (let x = uiLeft(); x < uiRight(); x += 32) {
       this.add.image(x + 16, wallY, `tile_wall_${i++ % 3}`).setDepth(-2);
     }
-    const look = loadProfile().look;
-    ensurePlayerLook(this, 'knight', look);
     this.add
-      .image(VIEW_W / 2, VIEW_H / 2 + 40, playerKey('knight', 'down', 'idle', 0, look))
+      .image(VIEW_W / 2, VIEW_H / 2 + 40, guardianKey('down', 'idle', 0))
       .setScale(PLAYER_DISPLAY_SCALE)
       .setDepth(-1);
   }
