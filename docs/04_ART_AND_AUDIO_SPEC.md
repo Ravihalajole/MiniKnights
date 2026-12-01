@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Version | 1.5 (0.7.5 painted guardian skin) |
-| Date | 2026-12-01 |
+| Version | 1.4 (0.7.4 home art) |
+| Date | 2026-11-29 |
 | Style | Smooth chibi art (2× supersampled), rounded silhouettes, glossy visors, lit walls |
-| Asset source | Procedural at runtime (Canvas pixel matrices + Web Audio synthesis), plus one painted menu backdrop and one painted player sheet |
-| Binary assets | Two images: `client/public/art/menu-hall.jpg` and `client/public/art/guardian-sheet.png`. No audio or font files |
+| Asset source | Procedural at runtime (Canvas pixel matrices + Web Audio synthesis), plus one painted menu backdrop |
+| Binary assets | One JPEG: `client/public/art/menu-hall.jpg`. No other image, audio or font files |
 
 ---
 
@@ -28,7 +28,7 @@
 | Item | Value |
 |---|---|
 | Tile | 32×32 px |
-| Character sprite | Painted sheet, 128×128 px cells, feet at y=120, shown at 48 px (collision radius 11) |
+| Character sprite | 32×32 px, feet at y=29, collision radius 11 |
 | Boss sprite | 96×96 px (3×3 tiles) |
 | Small prop | 32×32; barrel/crate 32×32; pillar 64×64 |
 | Projectile | 6×6 to 16×16 depending on type |
@@ -162,7 +162,7 @@ textures at 32×32 → under 300 KB of GPU memory. Generate into 2 atlases per c
 walk + 2 shoot), Bomber (4 walk, fuse flash), Shielder (4 walk, shield 2 states), Summoner (4
 float), Boss (idle 4, slam 3, sweep 4, summon 3, hurt 1, death 6) at 96×96.
 
-### 3.4a Procedural class avatars (0.7.0 — parked in 0.7.5)
+### 3.4a Player avatars and cosmetics (0.7.0)
 
 A **look** is one packed integer: bits 0–3 suit colour, 4–5 pattern, 6–8 headgear. Colour 0
 keeps the class palette; colours 1–8 are fixed suit palettes. Patterns are painted over the bean
@@ -180,35 +180,6 @@ survives the wire in a single number and never needs its own entity fields.
   the visor and class badge are drawn last so a pattern never hides aim state.
 - **Unlock levels** live in `shared/src/cosmetics.ts` and are enforced by the profile screen and
   by save sanitising: colours at levels 1–10, patterns at 1/2/4/7, headgear at 1/1/3/5/9.
-
-### 3.4b Painted guardian skin (0.7.5)
-
-Every class now wears one painted character: the **Hooded Guardian**. It replaces the procedural
-crewmate in gameplay, the HUD, the lobby list, the menu roster, the profile preview and the art
-gallery. Class identity stays in the name, colour, role, HP/speed and kit.
-
-- **Source sheet:** `client/public/art/guardian-sheet.png`, 8 columns × 3 rows of 128 px cells
-  (1024×384, transparent). Row 0 is front, row 1 is back and row 2 is the side row. Column order
-  in every row is `idle A, idle B, walk A–D, attack, dash`, so the 24 cells map one-to-one onto
-  `Dir × (idle 2, walk 4, attack 1, dash 1)`.
-- **No side art yet:** the supplied painting only had front and back rows, so row 2 is currently a
-  copy of row 0 and walking left/right shows the front view. Replacing row 2 with a real
-  right-facing profile needs no code change.
-- **Baseline:** `tools/guardian_sheet.py` clears the magenta cutout fringe, crops each cell, scales
-  every cell by one shared factor and pins the feet to y=120 so the sprite lands on the existing
-  ±21 px shadow offset. `client/test/guardian.test.ts` checks the grid, the baseline, the fill and
-  that no magenta survives.
-- **Runtime:** `client/src/art/guardian.ts` loads the sheet as a Phaser spritesheet at boot and
-  bakes each 128 px cell into a 64 px texture (`g_<dir>_<state>_<frame>`), so every existing display
-  scale keeps working unchanged. `guardianSheetFrame()` is the single mapping from a game
-  `(dir, state, frame)` to a sheet cell.
-- **Fixed outfit:** the cloak, brass clasp and ember lamp are painted into every frame. Suit
-  colours, patterns and headgear are not customisable, so the profile shows an outfit card instead
-  of the old pickers. Looks still travel on the wire (`look` field) for compatibility but no
-  longer change the art; the procedural look textures remain available in the code for a future
-  variant set.
-- **Memory:** 24 baked frames at 64×64 (about 0.4 MB) plus one 128 px sheet; no per-look
-  multiplication.
 
 ### 3.5 Tile generation & autotiling
 

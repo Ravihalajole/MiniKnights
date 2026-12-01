@@ -173,12 +173,6 @@ over LAN via `ws://<ip>:8080/ws` and load the client from `http://<ip>:8080`.
 | FR-UI-09 | A player's look MUST be relayed to the lobby and to every `MatchStart`, so remote avatars match on all phones. | Protocol + room tests; two-phone check |
 | FR-UI-10 | XP MUST be awarded once per finished online match or co-op run, and shown as a level/XP reward. | Profile reward tests; on-device match check |
 | FR-UI-11 | The main menu MUST draw the painted dungeon-camp background full-bleed and arrange controls in side columns, keeping the campfire and title unclipped. | `backdrop.test.ts`; no gaps at 16:9/wide aspects; all actions tap-reachable |
-| FR-UI-12 | Player characters MUST render from the painted 24-frame Hooded Guardian sheet on every class and surface (world, HUD, lobby, roster, profile), at one shared feet baseline. | `guardian.test.ts`; on-device pass |
-
-> **0.7.5 note on FR-UI-07/08/09:** the painted guardian has a fixed outfit, so suit
-> colour, pattern and headgear are still saved, validated, packed and relayed, but
-> they are no longer drawn. The cosmetics pickers are parked with the procedural
-> look art; the profile shows an outfit card instead.
 
 ### 3.6 Packaging & deployment (FR-PKG)
 

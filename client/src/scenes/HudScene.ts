@@ -7,13 +7,13 @@ import {
   WEAPONS,
 } from '@shared';
 import { C, css } from '../art/palette';
-import { guardianKey } from '../art/guardian';
-import { PLAYER_ART_SCALE } from '../art/sprites';
+import { PLAYER_ART_SCALE, ensurePlayerLook, playerKey } from '../art/sprites';
 import { Minimap } from '../game/Minimap';
 import { TouchControls } from '../input/TouchControls';
 import { label, panel, textStyle } from '../ui/theme';
 import { touchHint } from '../ui/hints';
 import type { SandboxScene } from './SandboxScene';
+import { loadProfile } from '../profile';
 import { centerUiCamera, uiWidth } from '../view';
 
 export class HudScene extends Phaser.Scene {
@@ -53,11 +53,13 @@ export class HudScene extends Phaser.Scene {
     }
     centerUiCamera(this.cameras.main);
     const def = CLASSES[this.sandbox.classId];
+    const look = loadProfile().look;
     const coarse = navigator.maxTouchPoints > 0;
 
     panel(this, 18, 16, 262, 70, C.ink, 0.86);
+    ensurePlayerLook(this, def.id, look);
     this.add
-      .image(46, 50, guardianKey('down', 'idle', 0))
+      .image(46, 50, playerKey(def.id, 'down', 'idle', 0, look))
       .setScale(1.45 / PLAYER_ART_SCALE)
       .setDepth(2);
     this.nameText = label(this, 78, 24, def.name.toUpperCase(), {

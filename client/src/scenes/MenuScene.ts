@@ -9,10 +9,10 @@ import {
   type ClassId,
 } from '@shared';
 import { C, css } from '../art/palette';
-import { guardianKey } from '../art/guardian';
-import { PLAYER_ART_SCALE } from '../art/sprites';
+import { PLAYER_ART_SCALE, ensurePlayerLook, playerKey } from '../art/sprites';
 import { Sfx } from '../audio/sfx';
 import { loadSettings, saveSettings } from '../settings';
+import { loadProfile } from '../profile';
 import { onJoinTarget, takePendingJoin } from '../net/deepLinks';
 import { recentHosts } from '../net/NetClient';
 import type { JoinTarget } from '../net/joinLink';
@@ -136,9 +136,13 @@ export class MenuScene extends Phaser.Scene {
 
   /** The profile may have changed while the menu was paused. */
   private refreshCardLooks(): void {
-    // The painted guardian outfit is fixed, so every class card shows the same
-    // idle frame; the class name and colours carry the identity.
-    for (const sprite of this.cardSprites) sprite.setTexture(guardianKey('down', 'idle', 0));
+    const look = loadProfile().look;
+    this.cardSprites.forEach((sprite, i) => {
+      const def = CLASS_LIST[i];
+      if (!def) return;
+      ensurePlayerLook(this, def.id, look);
+      sprite.setTexture(playerKey(def.id, 'down', 'idle', 0, look));
+    });
   }
 
   /** Android back on the root screen closes the app. */
@@ -262,15 +266,17 @@ export class MenuScene extends Phaser.Scene {
     label(this, RIGHT_X + 2, 148, 'CHOOSE YOUR KNIGHT', { size: 9, color: C.steel, letterSpacing: 2 });
     label(this, VIEW_W - MARGIN, 148, '1–4', { size: 9, color: C.steel, align: 'right' }).setOrigin(1, 0);
 
+    const look = loadProfile().look;
     CLASS_LIST.forEach((def, i) => {
       const x = RIGHT_X;
       const y = ROSTER_Y + i * (ROW_H + ROW_GAP);
       const bg = this.add.graphics();
       this.cards.push(bg);
 
+      ensurePlayerLook(this, def.id, look);
       this.cardSprites.push(
         this.add
-          .image(x + 28, y + ROW_H / 2, guardianKey('down', 'idle', 0))
+          .image(x + 28, y + ROW_H / 2, playerKey(def.id, 'down', 'idle', 0, look))
           .setScale(PORTRAIT_SCALE)
           .setDepth(3),
       );

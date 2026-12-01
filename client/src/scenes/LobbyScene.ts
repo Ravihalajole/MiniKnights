@@ -12,7 +12,7 @@ import {
   type S2C,
 } from '@shared';
 import { C, css } from '../art/palette';
-import { guardianKey } from '../art/guardian';
+import { ensurePlayerLook, playerKey } from '../art/sprites';
 import { Sfx } from '../audio/sfx';
 import { drawQr } from '../net/QrView';
 import { onJoinTarget, takePendingJoin } from '../net/deepLinks';
@@ -265,8 +265,9 @@ export class LobbyScene extends Phaser.Scene {
     bg.strokeRect(320.5, y + 0.5, 599, ROW_H - 5);
     this.list.add(bg);
 
+    ensurePlayerLook(this, p.classId, p.look ?? 0);
     this.list.add(
-      this.add.image(858, y + 18, guardianKey('down', 'idle', 0)).setScale(0.46),
+      this.add.image(858, y + 18, playerKey(p.classId, 'down', 'idle', 0, p.look ?? 0)).setScale(0.46),
     );
 
     const name = `${p.name}${p.id === selfId ? ' (YOU)' : ''}`;

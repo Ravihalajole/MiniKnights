@@ -1,11 +1,5 @@
 import Phaser from 'phaser';
 import { VIEW_H, VIEW_W } from '@shared';
-import {
-  GUARDIAN_CELL,
-  GUARDIAN_FRAME_COUNT,
-  GUARDIAN_SHEET,
-  bakeGuardianFrames,
-} from '../art/guardian';
 import { C } from '../art/palette';
 import { generateAllTextures, requiredKeys, type AssetAudit } from '../art/textures';
 import { label, textStyle } from '../ui/theme';
@@ -13,19 +7,9 @@ import { centerUiCamera, uiLeft, uiRight } from '../view';
 
 export class BootScene extends Phaser.Scene {
   private audit: AssetAudit | null = null;
-  private guardianFrames = 0;
 
   constructor() {
     super('Boot');
-  }
-
-  preload(): void {
-    if (!this.textures.exists(GUARDIAN_SHEET)) {
-      this.load.spritesheet(GUARDIAN_SHEET, 'art/guardian-sheet.png', {
-        frameWidth: GUARDIAN_CELL,
-        frameHeight: GUARDIAN_CELL,
-      });
-    }
   }
 
   create(): void {
@@ -69,7 +53,6 @@ export class BootScene extends Phaser.Scene {
       const t0 = performance.now();
       try {
         this.audit = generateAllTextures(this);
-        this.guardianFrames = bakeGuardianFrames(this);
       } catch (err) {
         console.error('[MK] texture generation failed', err);
         status.setText('ASSET GENERATION FAILED — see console');
@@ -88,20 +71,13 @@ export class BootScene extends Phaser.Scene {
 
       const total = requiredKeys().length;
       const missing = this.audit?.missing.length ?? total;
-      const guardianOk = this.guardianFrames === GUARDIAN_FRAME_COUNT;
       status.setText(
-        missing === 0 && guardianOk
-          ? `textures: ${total}/${total} · guardian: ${this.guardianFrames}/${GUARDIAN_FRAME_COUNT} · ${ms} ms`
-          : `textures: ${total - missing}/${total} · guardian: ${this.guardianFrames}/${GUARDIAN_FRAME_COUNT}`,
+        missing === 0
+          ? `textures: ${total}/${total} · audio: 26/26 · ${ms} ms`
+          : `textures: ${total - missing}/${total} — MISSING ${missing}`,
       );
-      status.setColor(missing === 0 && guardianOk ? '#46a86b' : '#e0445c');
-      console.log(
-        `[MK] textures: ${total - missing}/${total} · guardian: ${this.guardianFrames}/${GUARDIAN_FRAME_COUNT} (${ms} ms)`,
-      );
-      if (!guardianOk) {
-        this.drawError(new Error('Guardian sprite sheet missing: art/guardian-sheet.png'));
-        return;
-      }
+      status.setColor(missing === 0 ? '#46a86b' : '#e0445c');
+      console.log(`[MK] textures: ${total - missing}/${total} (${ms} ms)`);
       if (missing > 0) {
         this.drawError(new Error(`Missing textures: ${this.audit?.missing.join(', ')}`));
         return;
