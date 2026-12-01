@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Version | 1.4 (0.7.4 home art) |
-| Date | 2026-11-29 |
+| Version | 1.5 (0.7.5 player redesign) |
+| Date | 2026-12-01 |
 | Style | Smooth chibi art (2× supersampled), rounded silhouettes, glossy visors, lit walls |
 | Asset source | Procedural at runtime (Canvas pixel matrices + Web Audio synthesis), plus one painted menu backdrop |
 | Binary assets | One JPEG: `client/public/art/menu-hall.jpg`. No other image, audio or font files |
@@ -20,15 +20,18 @@
    confetti, not gore.
 3. **One light source story.** Everything is lit by a cool ambient moon + warm local sources
    (torches, lava, muzzle flashes). Glows are additive, shadows are simple ellipses.
-4. **Chunky pixels, smooth motion.** 32×32 sprites on a 32 px tile grid; positions move on
-   sub-pixels (smooth) while art stays pixel-snapped to avoid shimmer.
+4. **Drawn, not recoloured.** Every player class reads as a different outfit (silhouette,
+   materials, headgear), never as the same body in another colour. World props stay chunky at
+   32 px while characters are authored at 2× resolution, so limbs and cloth can carry detail.
 
 ### 1.2 Resolution & scale
 
 | Item | Value |
 |---|---|
 | Tile | 32×32 px |
-| Character sprite | 32×32 px, feet at y=29, collision radius 11 |
+| Character art grid | 64×64 units, feet at y=58, centre x=32, collision radius 11 |
+| Character textures | 64×64 px per animation frame (see 3.4b) |
+| Character on screen | 48 px in the world; 42 px in roster/HUD portraits |
 | Boss sprite | 96×96 px (3×3 tiles) |
 | Small prop | 32×32; barrel/crate 32×32; pillar 64×64 |
 | Projectile | 6×6 to 16×16 depending on type |
@@ -145,41 +148,109 @@ and is drawn as a separate 16×16 texture with 8 pre-rendered angles (0°, 45°,
 
 ### 3.4 Animation tables
 
+Player avatars (see 3.4b for the rig that draws them):
+
 | State | Frames | Frame ms | Loop | Notes |
 |---|---|---|---|---|
-| idle | 2 | 420 | yes | 1 px breathing offset on torso |
-| walk | 4 | 110 | yes | legs 0/+2/0/−2, body bob 1 px |
-| attack | 3 | 60 | no | recoil 2 px back, muzzle flash frame 1 |
-| dash | 2 | 90 | no | squash 110%×90% then stretch 90%×110% |
+| idle | 4 | 500 | yes | breath: chest swell, shoulder sway, cape settle |
+| walk | 8 | 85 | yes | two-contact stride, pelvis lift, foot lift, arm counter-swing |
+| attack | 1 | — | no | braced lunge with the hands reaching forward |
+| dash | 1 | — | no | low forward drive, cape streaming |
 | hurt | 1 | 120 | no | white flash overlay |
 | downed | 1 | — | — | prone silhouette, revive ring drawn separately |
 | death | 4 | 80 | no | 6-piece pixel burst, not a body animation |
 
-Each class has 4 directions × (2+4+3+2+1) = 48 frames + weapon angles. Total per class ≈ 60
-textures at 32×32 → under 300 KB of GPU memory. Generate into 2 atlases per class.
+Each class has 3 directions × (4+8+1+1) = 42 frames at 64×64, so all four default classes cost
+168 textures ≈ 10.5 MB. Weapon textures are separate (44×14).
 
 **Enemies:** Slime (2 frames squash), Turret (3 rotation frames), Charger (4 walk), Archer (4
 walk + 2 shoot), Bomber (4 walk, fuse flash), Shielder (4 walk, shield 2 states), Summoner (4
 float), Boss (idle 4, slam 3, sweep 4, summon 3, hurt 1, death 6) at 96×96.
 
-### 3.4a Player avatars and cosmetics (0.7.0)
+### 3.4a Player avatars and cosmetics (0.7.0, redrawn in 0.7.5)
 
 A **look** is one packed integer: bits 0–3 suit colour, 4–5 pattern, 6–8 headgear. Colour 0
-keeps the class palette; colours 1–8 are fixed suit palettes. Patterns are painted over the bean
-body and under the badge/visor; headgear replaces or sits beside the class hat. A look therefore
-survives the wire in a single number and never needs its own entity fields.
+keeps the class palette; colours 1–8 are fixed suit palettes. Patterns and headgear are drawn
+as real garments and real hats on top of the class body. A look therefore survives the wire in
+a single number and never needs its own entity fields.
 
 - **Textures:** the default look keeps the historical `p_<class>_<dir>_<state>_<frame>` keys.
-  Any other look lazily forges `p_<class>_l<look>_<dir>_<state>_<frame>` (24 frames per class,
-  ~0.4 MB) the first time that look is seen, and reuses it for the session. Generated once per
+  Any other look lazily forges `p_<class>_l<look>_<dir>_<state>_<frame>` (168 frames per class,
+  ~2.7 MB) the first time that look is seen, and reuses it for the session. Generated once per
   player, never per frame.
-- **Preview:** `paintPlayerPreview()` paints a single 3× frame for the profile screen. The screen
-  removes the previous preview key before replacing it, so browsing colours does not leak
-  textures.
-- **Readability:** patterns and hats stay inside the 32×32 art box with the 1 px `Void` outline;
-  the visor and class badge are drawn last so a pattern never hides aim state.
+- **Preview:** `paintPlayerPreview()` paints a single 2× (128 px) frame for the profile screen.
+  The screen removes the previous preview key before replacing it, so browsing colours does not
+  leak textures.
 - **Unlock levels** live in `shared/src/cosmetics.ts` and are enforced by the profile screen and
   by save sanitising: colours at levels 1–10, patterns at 1/2/4/7, headgear at 1/1/3/5/9.
+
+### 3.4b Player rig and animation (0.7.5)
+
+The player characters are no longer a shared bean body tinted per class. A procedural rig builds
+one skeleton per frame, and each class draws its own outfit, head and default headgear on top.
+
+**Numbers**
+
+| Item | Value |
+|---|---|
+| Authoring grid | 64×64 units, centre `x=32`, ground line `y=58` |
+| Stored frame | 64×64 px (`PLAYER_FRAME_SCALE = 1`) |
+| Portrait texture | 128×128 px (`PLAYER_ART_SCALE = 2`), drawn only by the profile screen |
+| World display | 48 px (`PLAYER_DISPLAY_SCALE = 0.75`) |
+| UI display | legacy 32-unit values × `PLAYER_UI_SCALE` (0.5) |
+| Frames per direction | idle 4, walk 8, attack 1, dash 1 = 14 |
+| Textures per class | 3 directions × 14 = 42, × 4 classes = 168 defaults |
+| Memory | ~10.5 MB for all default frames, ~2.7 MB per extra look |
+
+Frames are stored 1:1 with the grid rather than at 2×: every animated use is ≤48 px on screen, so
+doubling the sheet would quadruple memory (43 MB) for no visible gain. Only the profile portrait
+is painted at 2×, where it is actually shown at ~129 px.
+
+**Layout**
+
+- `art/player/rig.ts` — a 64-unit skeleton built from the pose: hips, chest, shoulders, head,
+  both arms and both legs. Shared primitives (`rr`, `ell`, `poly`, `seg`, `limb`, `taper`) plus
+  shared head parts (skull, eyes, hair, leg) live here. No Phaser import.
+- `art/player/pose.ts` — `Pose` curves and timings. Walk is a full eight-pose cycle with a
+  two-contact stride, pelvis lift over the passing leg, shoulder counter-rotation against the
+  hips and per-foot lift; idle is a four-frame breath; attack is a braced lunge; dash is a
+  low forward drive.
+- `art/player/knight.ts`, `wizard.ts`, `rogue.ts`, `engineer.ts` — outfit, head and default
+  headgear per class.
+- `art/player/hats.ts` — `BARE`, `BEANIE`, `CAP`, `CROWN` drawn per direction.
+- `art/player/frame.ts` — composes body → cosmetic pattern → head → headgear → top light.
+- `art/player/palette.ts` — fixed class materials (metal, leather, trim, boot, hair) and the
+  player-tintable cloth.
+
+**Class identity** comes from silhouette and material, and the player colour only tints cloth:
+
+| Class | Silhouette | Head | Default headgear |
+|---|---|---|---|
+| Knight | Great helm, pauldrons, cape, plate greaves | Fully helmed, glowing visor | Barded helm with plume |
+| Wizard | Floor-length flared robe, wide bell sleeves | Long white beard and hair | Brimmed pointed hat |
+| Rogue | Quilted hood, shoulder mantle, short cloak | Face scarf over the mouth | Hood |
+| Engineer | Hard hat, goggles, backpack, one heavy gauntlet | Freckled face, short hair | Amber hard hat |
+
+**Cosmetic hats** are drawn as garments in every direction: a knitted beanie with a folded brim
+and pom, a baseball cap with a curved brim and badge, and a five-point crown with a jewelled
+band. `BARE` removes the class hat and shows hair. **Patterns** are a chest sash, a bandolier
+with three rounds, or an embroidered glowing sigil.
+
+**Readability:** the whole figure carries a 1 px `Void` contour; far limbs are darkened in
+profile so overlapping arms and legs never fuse into one shape, and every outline is drawn at the
+authoring resolution so it stays 1 px at 48 px display size.
+
+**Tests:** `client/test/player.test.ts` asserts the frame table, that every idle/walk frame has a
+distinct pose, that a foot is planted on every walk frame while the other lifts, that the planted
+foot sits on the ground line in all three directions, that profile legs stay separated, that each
+class paints its own signature material (not just a recolour), that all five hat values produce
+different art, that each pattern adds its garment, and that the scale constants stay consistent
+with the 48 px world size.
+
+**Manual check (needs a device):** walk a full circle with each class — legs must alternate
+cleanly, the feet must not float, and the weapon hand must stay aligned. Browse every colour,
+pattern and hat in Profile: each hat must be recognisable, the beanie/cap/crown must sit on the
+head in all three directions, and switching looks must not stutter.
 
 ### 3.5 Tile generation & autotiling
 
@@ -219,8 +290,11 @@ pixels). Missing → error panel listing keys. Dev overlay shows `textures: 412/
 
 ### 3.8 Optional build-time export
 
-`npm run gen:assets` runs the same generators in Node with `canvas` (dev dependency only) and
-writes PNGs to `/tmp/mk-art-review/` for inspection. **These PNGs are never shipped or loaded.**
+The generator modules under `client/src/art/player/` have no Phaser import, so a throwaway
+Node script can import them and render contact sheets with a native canvas binding
+(`@napi-rs/canvas`, installed only for the review session) to `/tmp/mk-art-review/`. This is how
+the class, walk-cycle, hat and game-size sheets were checked during the 0.7.5 redesign.
+**These PNGs are never shipped or loaded.**
 
 ---
 

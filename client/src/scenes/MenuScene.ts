@@ -9,7 +9,7 @@ import {
   type ClassId,
 } from '@shared';
 import { C, css } from '../art/palette';
-import { PLAYER_ART_SCALE, ensurePlayerLook, playerKey } from '../art/sprites';
+import { PLAYER_UI_SCALE, ensurePlayerLook, playerKey } from '../art/sprites';
 import { Sfx } from '../audio/sfx';
 import { loadSettings, saveSettings } from '../settings';
 import { loadProfile } from '../profile';
@@ -33,7 +33,7 @@ const ROW_GAP = 4;
 const BRIEF_Y = 400;
 const BRIEF_H = 84;
 const BAR_Y = VIEW_H - 40;
-const PORTRAIT_SCALE = 1.32 / PLAYER_ART_SCALE;
+const PORTRAIT_SCALE = 1.32 * PLAYER_UI_SCALE;
 
 export class MenuScene extends Phaser.Scene {
   private selected = 0;

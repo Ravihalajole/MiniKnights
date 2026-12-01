@@ -1250,6 +1250,45 @@ campfire stays visible:
 - [ ] Confirm rotation/aspect changes and a browser window still fill the
       background without gaps.
 
+## P6-15 Player redesign (0.7.5)
+
+The four player classes were a single bean body recoloured per class, with two
+idle and four walk frames. They are now drawn from a shared 64×64 rig with
+per-class outfits, and the guardian skin sheet added in 0.7.4 was removed.
+
+- **Art:** `client/src/art/player/` splits into `rig.ts` (skeleton + shared
+  head/limb primitives), `pose.ts` (animation curves and timings), one module
+  per class, `hats.ts`, `frame.ts` and `palette.ts`. No image assets.
+- **Class identity** is silhouette + materials, not suit colour: knight great
+  helm/pauldrons/cape, wizard flared robe and brimmed hat, rogue hood and face
+  scarf, engineer hard hat, goggles and backpack. Player colour only tints cloth.
+- **Animation:** idle 4, walk 8, attack 1, dash 1 per direction = 14 frames ×
+  3 directions × 4 classes = 168 default textures. Walk has a two-contact
+  stride, pelvis lift, per-foot lift, shoulder counter-rotation and arm
+  counter-swing; pose curves are periodic so speed only changes the frame time.
+- **Cosmetics:** `BARE`, `BEANIE`, `CAP`, `CROWN` are drawn as real hats in every
+  direction; patterns draw a chest sash, bandolier or glowing sigil.
+- **Memory:** frames are stored 1:1 with the 64-unit grid (~10.5 MB for all
+  defaults, ~2.7 MB per custom look). The profile portrait alone is painted at
+  2× (128 px) where it is actually shown large.
+- **Removed:** the painted Hooded Guardian sheet and its loader/fallback code
+  (`client/public/art/` now holds only `menu-hall.jpg`).
+
+**DoD**
+
+- [x] `npm run verify` (232 tests / 34 files), typecheck clean.
+- [x] `client/test/player.test.ts`: frame table, distinct poses, planted foot on
+      every walk frame, ground line in all directions, profile leg separation,
+      per-class signature materials, five distinct hats, three patterns, and
+      scale constants against the 48 px world size.
+- [x] Contact sheets rendered offline for all classes, directions, states and
+      hats, and inspected before shipping.
+- [ ] On a phone: walk a full circle with each class and confirm the feet do not
+      float or slide, the weapon hand stays aligned, and 60 fps holds with four
+      players on screen.
+- [ ] On a phone: browse every colour, pattern and hat in Profile and confirm
+      each hat sits correctly in all three directions and switching is instant.
+
 ## Phase 6 Gate
 
 ```bash

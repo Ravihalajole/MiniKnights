@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { CLASSES, ENT, ENT_FLAG, EV, type ClassId, type Ent, type Ev, type MatchStart } from '@shared';
 import { C } from '../art/palette';
-import { PLAYER_DISPLAY_SCALE, ensurePlayerLook, playerKey, weaponKey } from '../art/sprites';
+import { FRAMES, PLAYER_DISPLAY_SCALE, ensurePlayerLook, playerKey, weaponKey } from '../art/sprites';
+import { IDLE_FRAME_TIME, frameTime } from '../art/player/pose';
 import { Sfx } from '../audio/sfx';
 import { buzz } from '../haptics';
 import type { Juice } from '../game/Juice';
@@ -128,7 +129,11 @@ export class NetView {
     const flipX = dir === 'side' && Math.cos(aim) < 0;
     const animState = !alive || downed ? 'idle' : state === 2 ? 'dash' : speed > 12 ? 'walk' : 'idle';
     const frame =
-      animState === 'walk' ? Math.floor(r.anim / 0.11) % 4 : animState === 'idle' ? Math.floor(r.anim / 0.42) % 2 : 0;
+      animState === 'walk'
+        ? Math.floor(r.anim / frameTime('walk', speed)) % FRAMES.walk
+        : animState === 'idle'
+          ? Math.floor(r.anim / IDLE_FRAME_TIME) % FRAMES.idle
+          : 0;
 
     r.sprite
       .setTexture(playerKey(r.classId, dir, animState, frame, r.look))

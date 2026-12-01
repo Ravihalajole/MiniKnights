@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { ClassId } from '@shared';
-import { PLAYER_DISPLAY_SCALE, ensurePlayerLook, playerKey, weaponKey, type AnimState, type Dir } from '../art/sprites';
+import { FRAMES, PLAYER_DISPLAY_SCALE, ensurePlayerLook, playerKey, weaponKey, type AnimState, type Dir } from '../art/sprites';
+import { IDLE_FRAME_TIME, frameTime } from '../art/player/pose';
 import type { Player } from './Player';
 
 /** Owns the player's sprite, shadow and weapon overlay, and animates them. */
@@ -10,6 +11,7 @@ export class PlayerView {
   readonly weaponSprite: Phaser.GameObjects.Image;
   private walkTimer = 0;
   private idleTimer = 0;
+  private lastState: AnimState = 'idle';
   private readonly look: number;
 
   constructor(scene: Phaser.Scene, classId: ClassId, x: number, y: number, look = 0) {
@@ -40,6 +42,11 @@ export class PlayerView {
     else if (speed > 12) state = 'walk';
     else if (p.cooldown > 0.01) state = 'attack';
 
+    if (state !== this.lastState) {
+      if (state === 'walk') this.walkTimer = 0;
+      if (state === 'idle') this.idleTimer = 0;
+      this.lastState = state;
+    }
     this.walkTimer += dt;
     this.idleTimer += dt;
     const sin = Math.sin(p.aimAngle);
@@ -47,9 +54,9 @@ export class PlayerView {
     const flipX = dir === 'side' && Math.cos(p.aimAngle) < 0;
     const frame =
       state === 'walk'
-        ? Math.floor(this.walkTimer / 0.11) % 4
+        ? Math.floor(this.walkTimer / frameTime('walk', speed)) % FRAMES.walk
         : state === 'idle'
-          ? Math.floor(this.idleTimer / 0.42) % 2
+          ? Math.floor(this.idleTimer / IDLE_FRAME_TIME) % FRAMES.idle
           : 0;
 
     this.sprite

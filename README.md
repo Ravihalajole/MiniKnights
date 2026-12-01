@@ -78,5 +78,5 @@ instead with `npm start`.
 
 Phases 1–5 are code-complete: movement, combat, procedural art/audio, co-op
 dungeon, PvP arena, and the networking stack. Phase 6 (Android packaging,
-performance, robustness, profile and cosmetics) is in progress at `0.7.4`; the
+performance, robustness, profile and cosmetics) is in progress at `0.7.5`; the
 physical multi-device gates need real phones.

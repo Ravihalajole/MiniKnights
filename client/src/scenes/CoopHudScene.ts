@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { CLASSES, VIEW_H, VIEW_W, type ChoiceItem, type DungeonFloor } from '@shared';
 import { C, css } from '../art/palette';
-import { PLAYER_ART_SCALE, ensurePlayerLook, playerKey } from '../art/sprites';
+import { PLAYER_UI_SCALE, ensurePlayerLook, playerKey } from '../art/sprites';
 import { TouchControls } from '../input/TouchControls';
 import { session } from '../net/Session';
 import { loadProfile } from '../profile';
@@ -57,7 +57,7 @@ export class CoopHudScene extends Phaser.Scene {
     const look = loadProfile().look;
     panel(this, 18, 16, 274, 74, C.ink, 0.86);
     ensurePlayerLook(this, def.id, look);
-    this.add.image(46, 52, playerKey(def.id, 'down', 'idle', 0, look)).setScale(1.45 / PLAYER_ART_SCALE).setDepth(2);
+    this.add.image(46, 52, playerKey(def.id, 'down', 'idle', 0, look)).setScale(1.45 * PLAYER_UI_SCALE).setDepth(2);
     label(this, 78, 24, def.name.toUpperCase(), { size: 13, color: def.color, bold: true, letterSpacing: 1 });
     this.hpText = label(this, 278, 22, '', { size: 9, color: C.bone, align: 'right' }).setOrigin(1, 0);
     this.hpBar = this.add.graphics();
@@ -73,7 +73,7 @@ export class CoopHudScene extends Phaser.Scene {
       this.icons.push(
         this.add
           .image(PARTY_X + 18, PARTY_Y + 16 + i * ROW, 'fx_dot')
-          .setScale(1 / PLAYER_ART_SCALE)
+          .setScale(1 * PLAYER_UI_SCALE)
           .setDepth(3)
           .setVisible(false),
       );

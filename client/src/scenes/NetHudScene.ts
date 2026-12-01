@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { CLASSES, VIEW_H, VIEW_W } from '@shared';
 import { C, css } from '../art/palette';
-import { PLAYER_ART_SCALE, ensurePlayerLook, playerKey } from '../art/sprites';
+import { PLAYER_UI_SCALE, ensurePlayerLook, playerKey } from '../art/sprites';
 import { TouchControls } from '../input/TouchControls';
 import { session } from '../net/Session';
 import { loadProfile } from '../profile';
@@ -54,7 +54,7 @@ export class NetHudScene extends Phaser.Scene {
 
     panel(this, 18, 16, 274, 74, C.ink, 0.86);
     ensurePlayerLook(this, def.id, look);
-    this.add.image(46, 52, playerKey(def.id, 'down', 'idle', 0, look)).setScale(1.45 / PLAYER_ART_SCALE).setDepth(2);
+    this.add.image(46, 52, playerKey(def.id, 'down', 'idle', 0, look)).setScale(1.45 * PLAYER_UI_SCALE).setDepth(2);
     this.nameText = label(this, 78, 24, def.name.toUpperCase(), {
       size: 13,
       color: def.color,

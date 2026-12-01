@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { VIEW_H, VIEW_W, decodeLook, encodeLook, levelInfo, type ClassId } from '@shared';
 import { C, css } from '../art/palette';
-import { paintPlayerPreview } from '../art/sprites';
+import { FRAMES, PLAYER_TEX, paintPlayerPreview } from '../art/sprites';
 import { Sfx } from '../audio/sfx';
 import { ClassPicker } from '../net/ClassPicker';
 import { HtmlField } from '../net/HtmlField';
@@ -13,6 +13,8 @@ import { button, label, panel } from '../ui/theme';
 import { centerUiCamera, uiWidth } from '../view';
 
 const RIGHT_X = 360;
+/** Portrait art is 128 px; 1.0125 keeps the old 96 px on-screen size. */
+const PREVIEW_SCALE = (1.35 * 96) / PLAYER_TEX;
 
 /**
  * Player identity screen: callsign, class, suit cosmetics and lifetime stats.
@@ -97,7 +99,7 @@ export class ProfileScene extends Phaser.Scene {
     g.lineStyle(1, C.steel, 0.4);
     g.strokeEllipse(182, 260, 132, 22);
 
-    this.previewSprite = this.add.image(182, 194, 'shadow').setScale(1.35).setDepth(2);
+    this.previewSprite = this.add.image(182, 194, 'shadow').setScale(PREVIEW_SCALE).setDepth(2);
     this.refreshPreview();
     this.previewTimer = this.time.addEvent({
       delay: 460,
@@ -218,7 +220,7 @@ export class ProfileScene extends Phaser.Scene {
   private refreshPreview(): void {
     const old = this.previewKeys;
     const keys: string[] = [];
-    for (let frame = 0; frame < 2; frame++) {
+    for (let frame = 0; frame < FRAMES.idle; frame++) {
       keys.push(paintPlayerPreview(this, this.classId, this.look, frame));
     }
     this.previewKeys = keys;
