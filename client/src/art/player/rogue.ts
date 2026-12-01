@@ -1,118 +1,121 @@
 /**
- * Rogue — a lean hooded duelist with cat ears on the hood, a face scarf,
- * strapped leathers and two crossed daggers on the back.
+ * Rogue — a chubby hooded duelist: a cat-eared hood, a face scarf, a leather
+ * harness, a short cape and two crossed daggers on the back. Keeps the player
+ * colour on the tunic while the hood and leathers stay green and brown.
  */
-import { shade } from './palette';
-import { bar, dot, limb, oval, poly, rect } from './pixels';
-import { boot, eyes, hair, skull, type Skeleton } from './rig';
+import { shade, tint } from './palette';
+import { bar, dot, oval, poly, rect } from './pixels';
+import { boot, eyes, hair, hand, skull, type Skeleton } from './rig';
 import type { Look, Palette } from './types';
 
 const INK = 0x0b0e14;
 
 function cloak(ctx: CanvasRenderingContext2D, f: Skeleton, pal: Palette): void {
   const x = f.cx;
-  const top = f.chest.y - 2;
-  const c = shade(pal.cloth, f.back ? 0.3 : 0.45);
-  const fold = shade(c, 0.3);
+  const top = f.chest.y - 3;
+  const c = shade(pal.cloth, f.back ? 0.32 : 0.42);
+  const fold = shade(c, 0.32);
   if (f.side) {
     poly(ctx, [
-      { x: x - 2, y: top + 1 },
-      { x: x + 2, y: top + 2 },
-      { x: x + 2, y: 24 },
-      { x: x - 4 - f.cape * 2, y: 26 },
-      { x: x - 8 - f.cape * 4, y: 22 },
-      { x: x - 5 - f.cape * 2, y: 17 },
+      { x: x - 1, y: top + 1 },
+      { x: x + 4, y: top + 2 },
+      { x: x + 4, y: top + 10 },
+      { x: x - 3 - f.cape * 2, y: top + 12 },
+      { x: x - 9 - f.cape * 4, y: top + 7 },
+      { x: x - 6 - f.cape * 2, y: top + 3 },
     ], c);
-    rect(ctx, x - 6 - f.cape * 2, 20, 2, 4, fold);
+    rect(ctx, x - 5 - f.cape * 2, top + 6, 2, 4, fold);
     return;
   }
-  const spread = f.back ? 7 : 6;
+  const spread = f.back ? 10 : 8;
   poly(ctx, [
-    { x: x - spread, y: top + 4 },
-    { x: x - 4, y: top + 4 },
-    { x: x - 3, y: 23 },
-    { x: x, y: 25 },
-    { x: x + 3, y: 23 },
-    { x: x + 4, y: top + 4 },
-    { x: x + spread, y: top + 4 },
-    { x: x + 5, y: 21 },
-    { x: x, y: 22 },
-    { x: x - 5, y: 21 },
+    { x: x - spread, y: top + 2 },
+    { x: x - 5, y: top + 2 },
+    { x: x - 4, y: top + 11 },
+    { x: x, y: top + 13 },
+    { x: x + 4, y: top + 11 },
+    { x: x + 5, y: top + 2 },
+    { x: x + spread, y: top + 2 },
+    { x: x + 6, y: top + 9 },
+    { x: x, y: top + 10 },
+    { x: x - 6, y: top + 9 },
   ], c);
-  rect(ctx, x - 1, top + 5, 1, 8, fold);
+  rect(ctx, x - 1, top + 3, 1, 7, fold);
 }
 
 function blades(ctx: CanvasRenderingContext2D, f: Skeleton): void {
   if (!f.back) return;
   const x = f.cx;
   const y = f.chest.y;
-  // Two blades crossed low on the back, handles by the shoulders.
-  bar(ctx, x - 5, y - 1, x + 3, y + 7, 2, 0xc9d6de);
-  bar(ctx, x + 4, y - 1, x - 4, y + 7, 2, 0xc9d6de);
-  bar(ctx, x - 6, y - 2, x - 4, y, 2, 0x7a4b2a);
-  bar(ctx, x + 5, y - 2, x + 3, y, 2, 0x7a4b2a);
-  dot(ctx, x - 6, y - 3, 0xf2c14e);
-  dot(ctx, x + 5, y - 3, 0xf2c14e);
+  bar(ctx, x - 6, y - 2, x + 4, y + 8, 2, 0xc9d6de);
+  bar(ctx, x + 5, y - 2, x - 5, y + 8, 2, 0xc9d6de);
+  bar(ctx, x - 7, y - 3, x - 5, y - 1, 2, 0x7a4b2a);
+  bar(ctx, x + 6, y - 3, x + 4, y - 1, 2, 0x7a4b2a);
+  dot(ctx, x - 7, y - 4, 0xf2c14e);
+  dot(ctx, x + 6, y - 4, 0xf2c14e);
 }
 
 function torso(ctx: CanvasRenderingContext2D, f: Skeleton, pal: Palette, narrow: boolean): void {
   const x = f.cx;
-  const top = f.chest.y - 2;
-  const half = narrow ? 4 : 5;
-  poly(ctx, [
-    { x: x - half, y: top },
-    { x: x + half, y: top },
-    { x: x + half - 1, y: top + 7 },
-    { x: x - half + 1, y: top + 7 },
-  ], pal.cloth);
-  rect(ctx, x - half, top, 2, 6, pal.clothLight);
-  rect(ctx, x + half - 2, top + 1, 2, 6, pal.clothDark);
-  // Leather harness and belt.
-  rect(ctx, x - half, top + 5, half * 2, 2, pal.leatherDark);
-  rect(ctx, x - half, top + 5, half * 2, 1, pal.leather);
-  dot(ctx, x - 2, top + 5, pal.trim);
-  rect(ctx, x - 1, top + 1, 1, 4, pal.leatherDark);
-  rect(ctx, x + 1, top + 2, 2, 2, pal.leather);
+  const cy = f.chest.y + 3;
+  const half = narrow ? 8 : 9;
+  const base = pal.cloth;
+  // Rounded tunic with a lit left edge and a shadowed flank.
+  oval(ctx, x, cy, half + 1, 7, base);
+  oval(ctx, x + 2, cy + 1, half - 2, 5, shade(base, 0.15));
+  rect(ctx, x - 5, cy - 5, 5, 1, tint(base, 0.28));
+  // Leather harness: one diagonal strap and a belt.
+  bar(ctx, x - half + 2, cy - 4, x + half - 2, cy + 4, 2, pal.leatherDark);
+  rect(ctx, x - half, cy + 4, half * 2, 2, pal.leatherDark);
+  rect(ctx, x - 1, cy + 4, 3, 2, pal.trim);
+  dot(ctx, x - half + 1, cy + 2, pal.leatherLight);
+  rect(ctx, x + half - 4, cy - 1, 2, 2, pal.leather);
 }
 
-function drawFront(ctx: CanvasRenderingContext2D, f: Skeleton, pal: Palette): void {
+function frontBack(ctx: CanvasRenderingContext2D, f: Skeleton, pal: Palette): void {
   cloak(ctx, f, pal);
   for (const [leg, far] of [[f.legB, true], [f.legA, false]] as const) {
-    limb(ctx, leg.a, leg.b, leg.c, 3, far ? pal.clothDark : pal.cloth, shade(far ? pal.clothDark : pal.cloth, 0.4));
-    boot(ctx, leg.c.x, leg.c.y, far ? pal.leatherDark : pal.leather, INK, f.side);
+    const col = far ? shade(pal.cloth, 0.3) : pal.cloth;
+    bar(ctx, leg.a.x, leg.a.y - 2, leg.b.x, leg.b.y, 7, INK);
+    bar(ctx, leg.b.x, leg.b.y, leg.c.x, leg.c.y, 7, INK);
+    bar(ctx, leg.a.x, leg.a.y - 2, leg.b.x, leg.b.y, 5, col);
+    bar(ctx, leg.b.x, leg.b.y, leg.c.x, leg.c.y, 5, col);
+    boot(ctx, leg.c.x, leg.c.y, far ? pal.boot : pal.leatherDark, pal.boot, f.side, far);
   }
   torso(ctx, f, pal, false);
   for (const [arm, far] of [[f.armB, true], [f.armA, false]] as const) {
-    limb(ctx, arm.a, arm.b, arm.c, 2, far ? pal.clothDark : pal.cloth, shade(far ? pal.clothDark : pal.cloth, 0.45));
-    rect(ctx, arm.c.x - 1, arm.c.y - 1, 3, 3, far ? pal.leatherDark : pal.leather);
+    const col = far ? shade(pal.cloth, 0.3) : pal.cloth;
+    bar(ctx, arm.a.x, arm.a.y, arm.b.x, arm.b.y, 7, INK);
+    bar(ctx, arm.b.x, arm.b.y, arm.c.x, arm.c.y, 7, INK);
+    bar(ctx, arm.a.x, arm.a.y, arm.b.x, arm.b.y, 5, col);
+    bar(ctx, arm.b.x, arm.b.y, arm.c.x, arm.c.y, 5, col);
+    hand(ctx, arm.c.x, arm.c.y + 1, far ? pal.leatherDark : pal.leather, pal.leatherDark, pal.leatherLight);
   }
+  if (f.back) blades(ctx, f);
 }
 
-function drawSide(ctx: CanvasRenderingContext2D, f: Skeleton, pal: Palette): void {
-  cloak(ctx, f, pal);
-  limb(ctx, f.legB.a, f.legB.b, f.legB.c, 3, pal.clothDark, shade(pal.clothDark, 0.35));
-  boot(ctx, f.legB.c.x, f.legB.c.y, pal.leatherDark, INK, true);
-  limb(ctx, f.legA.a, f.legA.b, f.legA.c, 3, pal.cloth, shade(pal.cloth, 0.4));
-  boot(ctx, f.legA.c.x, f.legA.c.y, pal.leather, INK, true);
-
-  torso(ctx, f, pal, true);
-  limb(ctx, f.armA.a, f.armA.b, f.armA.c, 2, pal.cloth, shade(pal.cloth, 0.45));
-  rect(ctx, f.armA.c.x - 1, f.armA.c.y - 1, 3, 3, pal.leather);
-}
-
-function drawBack(ctx: CanvasRenderingContext2D, f: Skeleton, pal: Palette): void {
+function side(ctx: CanvasRenderingContext2D, f: Skeleton, pal: Palette): void {
   cloak(ctx, f, pal);
   for (const [leg, far] of [[f.legB, true], [f.legA, false]] as const) {
-    limb(ctx, leg.a, leg.b, leg.c, 3, far ? pal.clothDark : pal.cloth, shade(far ? pal.clothDark : pal.cloth, 0.4));
-    boot(ctx, leg.c.x, leg.c.y, far ? pal.leatherDark : pal.leather, INK, f.side);
+    const col = far ? shade(pal.cloth, 0.32) : pal.cloth;
+    bar(ctx, leg.a.x, leg.a.y - 2, leg.b.x, leg.b.y, 7, INK);
+    bar(ctx, leg.b.x, leg.b.y, leg.c.x, leg.c.y, 7, INK);
+    bar(ctx, leg.a.x, leg.a.y - 2, leg.b.x, leg.b.y, 5, col);
+    bar(ctx, leg.b.x, leg.b.y, leg.c.x, leg.c.y, 5, col);
+    boot(ctx, leg.c.x, leg.c.y, far ? pal.boot : pal.leatherDark, pal.boot, true, far);
   }
-  blades(ctx, f);
+  torso(ctx, f, pal, true);
+  const arm = f.armA;
+  bar(ctx, arm.a.x, arm.a.y, arm.b.x, arm.b.y, 7, INK);
+  bar(ctx, arm.b.x, arm.b.y, arm.c.x, arm.c.y, 7, INK);
+  bar(ctx, arm.a.x, arm.a.y, arm.b.x, arm.b.y, 5, pal.cloth);
+  bar(ctx, arm.b.x, arm.b.y, arm.c.x, arm.c.y, 5, pal.cloth);
+  hand(ctx, arm.c.x, arm.c.y + 1, pal.leather, pal.leatherDark, pal.leatherLight);
 }
 
 export function drawRogueBody(ctx: CanvasRenderingContext2D, f: Skeleton, pal: Palette): void {
-  if (f.side) drawSide(ctx, f, pal);
-  else if (f.back) drawBack(ctx, f, pal);
-  else drawFront(ctx, f, pal);
+  if (f.side) side(ctx, f, pal);
+  else frontBack(ctx, f, pal);
 }
 
 /* ------------------------------------------------------------------ */
@@ -121,32 +124,32 @@ export function drawRogueBody(ctx: CanvasRenderingContext2D, f: Skeleton, pal: P
 
 function ears(ctx: CanvasRenderingContext2D, f: Skeleton, pal: Palette): void {
   const h = f.head;
-  const ear = shade(pal.cloth, 0.15);
-  const inner = shade(pal.clothDark, 0.2);
+  const ear = shade(pal.cloth, 0.08);
+  const inner = shade(pal.cloth, 0.4);
   if (f.side) {
-    // Profile shows both ears: the far one sits behind and a little lower so
-    // the hood reads as a cat hood instead of a single horn.
+    // Both ears show in profile: one in front, one peeking behind.
     poly(ctx, [
-      { x: h.x - 5, y: h.y - 4 },
-      { x: h.x - 2, y: h.y - 4 },
-      { x: h.x - 5, y: h.y - 6 },
-    ], shade(ear, 0.55));
+      { x: h.x - 7, y: h.y - 5 },
+      { x: h.x - 3, y: h.y - 5 },
+      { x: h.x - 8, y: h.y - 11 },
+    ], shade(ear, 0.35));
     poly(ctx, [
-      { x: h.x - 1, y: h.y - 4 },
-      { x: h.x + 2, y: h.y - 4 },
-      { x: h.x + 1, y: h.y - 7 },
+      { x: h.x + 1, y: h.y - 6 },
+      { x: h.x + 5, y: h.y - 6 },
+      { x: h.x + 3, y: h.y - 12 },
     ], ear);
-    dot(ctx, h.x + 1, h.y - 5, inner);
+    dot(ctx, h.x + 3, h.y - 8, inner);
     return;
   }
   for (const s of [-1, 1]) {
-    const bx = h.x + s * 4;
+    const bx = h.x + s * 5;
     poly(ctx, [
-      { x: bx - 2, y: h.y - 4 },
-      { x: bx + 1, y: h.y - 4 },
-      { x: bx + (s > 0 ? 1 : -1), y: h.y - 7 },
+      { x: bx - 3, y: h.y - 5 },
+      { x: bx + 2, y: h.y - 5 },
+      { x: bx + s, y: h.y - 12 },
     ], ear);
-    dot(ctx, bx, h.y - 5, inner);
+    dot(ctx, bx, h.y - 7, inner);
+    dot(ctx, bx, h.y - 8, inner);
   }
 }
 
@@ -154,30 +157,35 @@ function hood(ctx: CanvasRenderingContext2D, f: Skeleton, pal: Palette): void {
   const h = f.head;
   const x = h.x;
   const y = h.y;
-  // Hood shell.
-  oval(ctx, x, y + 0.5, 5.0, 4.6, pal.cloth);
-  rect(ctx, x - 5, y, 1, 5, pal.clothDark);
-  rect(ctx, x + 4, y, 1, 5, pal.clothDark);
-  rect(ctx, x - 4, y - 4, 3, 1, pal.clothLight);
+  const base = pal.cloth;
+  // Hood shell behind the face.
+  oval(ctx, x, y - 1, 8.6, 8.2, shade(base, 0.22));
+  oval(ctx, x, y - 2, 8, 7.6, base);
+  rect(ctx, x - 8, y - 3, 2, 7, shade(base, 0.35));
+  rect(ctx, x + 7, y - 3, 2, 7, shade(base, 0.35));
   if (f.back) {
-    rect(ctx, x - 1, y - 3, 2, 9, pal.clothDark);
+    rect(ctx, x - 1, y - 7, 2, 13, shade(base, 0.3));
+    rect(ctx, x - 5, y + 4, 10, 2, shade(base, 0.3));
     return;
   }
-  // Face opening.
+  // Face opening: a big chubby face with a scarf over the chin.
   if (f.side) {
-    // Brow shadow, then a face with a nose breaking the profile.
-    rect(ctx, x - 1, y - 3, 5, 1, pal.clothDark);
-    rect(ctx, x, y - 2, 4, 6, pal.skin);
-    rect(ctx, x + 4, y, 1, 2, pal.skin);
-    dot(ctx, x + 4, y + 2, pal.skinDark);
-    // Scarf over the chin and throat.
-    rect(ctx, x, y + 3, 4, 2, pal.clothDark);
-    rect(ctx, x + 4, y + 3, 1, 2, pal.skinDark);
+    oval(ctx, x + 2, y + 1, 5.5, 5.6, pal.skin);
+    rect(ctx, x - 2, y - 6, 6, 2, base);
+    rect(ctx, x + 7, y - 2, 1, 4, shade(base, 0.3));
+    rect(ctx, x - 1, y + 4, 6, 3, shade(base, 0.42));
+    rect(ctx, x + 5, y + 4, 2, 3, shade(base, 0.3));
     return;
   }
-  oval(ctx, x, y + 0.5, 4.2, 3.8, pal.skin);
-  rect(ctx, x - 3, y - 3, 6, 1, pal.skinDark);
-  rect(ctx, x - 4, y + 3, 8, 2, pal.clothDark);
+  oval(ctx, x, y + 1, 6.5, 6.2, pal.skin);
+  oval(ctx, x, y + 4, 5, 3, pal.skin);
+  rect(ctx, x - 6, y - 6, 12, 2, base);
+  rect(ctx, x - 7, y - 3, 2, 6, shade(base, 0.3));
+  rect(ctx, x + 6, y - 3, 2, 6, shade(base, 0.3));
+  // Scarf across the mouth.
+  rect(ctx, x - 5, y + 4, 11, 3, shade(base, 0.42));
+  rect(ctx, x - 5, y + 4, 9, 1, shade(base, 0.3));
+  dot(ctx, x + 5, y + 5, pal.trim);
 }
 
 export function drawRogueHead(
@@ -189,11 +197,11 @@ export function drawRogueHead(
   if (look.hat === 0) {
     ears(ctx, f, pal);
     hood(ctx, f, pal);
-    eyes(ctx, f, pal.void);
+    eyes(ctx, f, pal.void, pal.glow);
     return;
   }
-  // A cosmetic hat replaces the hood: show the head underneath.
   skull(ctx, f, pal);
-  hair(ctx, f, pal.hair, shade(pal.hair, 0.3), 'short');
+  hair(ctx, f, pal.hair, shade(pal.hair, 0.3), 'wild');
   eyes(ctx, f, pal.void);
 }
+

@@ -22,16 +22,17 @@
    (torches, lava, muzzle flashes). Glows are additive, shadows are simple ellipses.
 4. **Drawn, not recoloured.** Every player class reads as a different outfit (silhouette,
    materials, headgear), never as the same body in another colour. World props stay chunky at
-   32 px while characters are authored at 2× resolution, so limbs and cloth can carry detail.
+   32 px while characters are authored at 48 px with chibi proportions, so the class gear reads
+   at a glance on a phone.
 
 ### 1.2 Resolution & scale
 
 | Item | Value |
 |---|---|
 | Tile | 32×32 px |
-| Character art grid | 32×32 px, boot sole at y=30, centre x=16, collision radius 11 |
-| Character textures | 32×32 px per animation frame (see 3.4b) |
-| Character on screen | 48 px in the world; 42 px in roster/HUD portraits |
+| Character art grid | 48×48 px, boot sole at y=44, centre x=24, collision radius 11 |
+| Character textures | 48×48 px per animation frame (see 3.4b) |
+| Character on screen | 48 px in the world, drawn 1:1; 32 px in roster/HUD slots |
 | Boss sprite | 96×96 px (3×3 tiles) |
 | Small prop | 32×32; barrel/crate 32×32; pillar 64×64 |
 | Projectile | 6×6 to 16×16 depending on type |
@@ -129,18 +130,20 @@ All drawing writes into a `Uint32Array`; `toCanvasTexture()` converts once at bo
 
 ### 3.3 Character generation
 
-A 32×32 character is composed from a **rig description**:
+A 48×48 character is composed from a **rig description** in chibi proportions — two heads tall,
+a wide body and stubby limbs:
 
 | Part | Pixels (approx) | Notes |
 |---|---|---|
-| Shadow | ellipse 18×6 at y=29 | `Void` at 35% alpha, drawn as a separate texture |
-| Legs | 2 rects 5×8 at y=20 | walk frames offset ±2 px |
-| Torso | rect 14×12 at y=10 | class color + armor plate |
-| Head | rect 12×10 at y=2 | skin tone per class |
-| Eyes | 2×2 each | `Bone`, or glowing accent for Wizard |
-| Class accessory | 6–10×6–10 | Knight helm crest, Wizard hat, Rogue hood, Engineer goggles |
+| Shadow | ellipse 16×5 at y=44 | `Void` at 35% alpha, drawn as a separate texture |
+| Boots | 7×4 each, sole on y=44 | walk frames swing ±4 px, one foot lifts |
+| Legs | 5-px-wide bars from hip y=33 | short; mostly hidden by the tunic or robe |
+| Body | oval 20×14 centred (24, 27) | wide egg, class colour on cloth |
+| Head | disc r≈8 centred (24, 13) | ~40% of the height, class headgear over it |
+| Eyes | 2×3 each, 1-px glint | `Bone`, or glowing accent for the Wizard |
+| Class accessory | 8–16×10–18 | Knight crest/shield, Wizard hat/beard, Rogue hood, Engineer visor/pack |
 | Weapon | 12×4 in hand | matches equipped weapon silhouette |
-| Outline | 1 px, `Void` | 8-way for players, 4-way for props |
+| Outline | 1 px, `Void` | baked around the whole figure; 4-way on props |
 
 **Directions:** `down`, `up`, `side` (flipped for left). Rotation-based aiming is *not* used for
 bodies (keeps pixel art crisp); the weapon sprite rotates independently around the hand anchor
@@ -160,8 +163,8 @@ Player avatars (see 3.4b for the rig that draws them):
 | downed | 1 | — | — | prone silhouette, revive ring drawn separately |
 | death | 4 | 80 | no | 6-piece pixel burst, not a body animation |
 
-Each class has 3 directions × (4+8+1+1) = 42 frames at 32×32, so all four default classes cost
-168 textures ≈ 0.7 MB. Weapon textures are separate (44×14).
+Each class has 3 directions × (4+8+1+1) = 42 frames at 48×48, so all four default classes cost
+168 textures ≈ 1.5 MB. Weapon textures are separate (44×14).
 
 **Enemies:** Slime (2 frames squash), Turret (3 rotation frames), Charger (4 walk), Archer (4
 walk + 2 shoot), Bomber (4 walk, fuse flash), Shielder (4 walk, shield 2 states), Summoner (4
@@ -178,7 +181,7 @@ a single number and never needs its own entity fields.
   Any other look lazily forges `p_<class>_l<look>_<dir>_<state>_<frame>` (168 frames per class,
   ~2.7 MB) the first time that look is seen, and reuses it for the session. Generated once per
   player, never per frame.
-- **Preview:** `paintPlayerPreview()` paints a single 4× (128 px) frame for the profile screen.
+- **Preview:** `paintPlayerPreview()` paints a single 3× (144 px) frame for the profile screen.
   The screen removes the previous preview key before replacing it, so browsing colours does not
   leak textures.
 - **Unlock levels** live in `shared/src/cosmetics.ts` and are enforced by the profile screen and
@@ -195,25 +198,25 @@ no anti-aliasing.
 
 | Item | Value |
 |---|---|
-| Authoring grid | 32×32 px, centre `x=16`, boot sole on `y=30` |
-| Stored frame | 32×32 px (`PLAYER_FRAME_SCALE = 1`) |
-| Portrait texture | 128×128 px (`PLAYER_ART_SCALE = 4`), drawn only by the profile screen |
-| World display | 48 px (`PLAYER_DISPLAY_SCALE = 1.5`) |
-| UI display | existing 32-px targets × `PLAYER_UI_SCALE` (1.0) |
+| Authoring grid | 48×48 px, centre `x=24`, boot sole on `y=44` |
+| Stored frame | 48×48 px (`PLAYER_FRAME_SCALE = 1`) |
+| Portrait texture | 144×144 px (`PLAYER_ART_SCALE = 3`), drawn only by the profile screen |
+| World display | 48 px (`PLAYER_DISPLAY_SCALE = 1`), one authored pixel per screen pixel |
+| UI display | existing 32-px targets × `PLAYER_UI_SCALE` (0.667) |
 | Frames per direction | idle 4, walk 8, attack 1, dash 1 = 14 |
 | Textures per class | 3 directions × 14 = 42, × 4 classes = 168 defaults |
-| Memory | ~0.7 MB for all default frames, ~0.7 MB per extra look |
+| Memory | ~1.5 MB for all default frames, ~1.5 MB per extra look |
 
-Frames are stored 1:1 with the grid and sampled with `NEAREST`, so the 1.5× world scale keeps
-hard pixels instead of blurring them. The only large use is the profile portrait, painted at 4×
-where it is shown at ~129 px. A 168-frame set costs well under a megabyte, which leaves room for
-lazily forged cosmetic looks.
+Frames are stored 1:1 with the grid and sampled with `NEAREST`; the world draw is also 1:1, so
+every authored pixel lands on a screen pixel and nothing is resampled. The only large use is the
+profile portrait, painted at 3× where it is shown at ~144 px. A 168-frame set costs about 1.5 MB,
+which still leaves room for lazily forged cosmetic looks.
 
 **Layout**
 
 - `art/player/pixels.ts` — integer primitives: `rect`, `dot`, `oval`, `disc`, `poly`, `line`,
   `bar` and `limb`. Every coordinate is rounded before a 1-px `fillRect`, so nothing anti-aliases.
-- `art/player/rig.ts` — the 32-px skeleton (hips, chest, shoulders, head, both arms and both
+- `art/player/rig.ts` — the 48-px skeleton (hips, chest, shoulders, head, both arms and both
   legs) plus shared head parts (`skull`, `eyes`, `hair`), `boot` and `hand`. No Phaser import.
 - `art/player/pose.ts` — `Pose` curves and timings. Walk is a full eight-pose cycle with a
   two-contact stride, pelvis lift over the passing leg, shoulder counter-rotation against the
@@ -230,17 +233,17 @@ lazily forged cosmetic looks.
 
 | Class | Silhouette | Head | Default headgear |
 |---|---|---|---|
-| Knight | Blue plate, steel pauldrons, fauld, round shield on the back | Fully helmed | Steel great helm with a barred visor and red plume |
-| Wizard | Floor-length flared robe, gold hem, wide sleeves | Long white beard and hair, glowing eyes | Wide-brimmed pointed hat with a gold star |
-| Rogue | Cropped cloak, leather harness, slim legs | Cat-eared hood and face scarf | Green hood with two crossed daggers on the back |
-| Engineer | Orange padded suit, coat skirt, shoulder straps | Full-face visor with glowing goggles | Steel visor plus a field backpack with a lit gauge |
+| Knight | Blue tunic, steel pauldrons, skirt, round shield on the back | Fully helmed | Round great helm with glowing eye slits and a red plume |
+| Wizard | Floor-length flared robe, gold hem, wide sleeves | Big white beard, glowing eyes | Wide-brimmed pointed hat with a gold star |
+| Rogue | Short cloak, leather harness, leggings | Cat-eared hood and face scarf | Hood with two crossed daggers on the back |
+| Engineer | Orange padded suit, tool belt, shoulder straps | Padded hood and steel visor | Steel goggles plus a field backpack with a lit gauge |
 
 **Cosmetic hats** are drawn as garments in every direction: a knitted beanie with a folded cuff
 and pompom, a baseball cap with a forward brim and button, and a three-point crown with jewels.
 `BARE` removes the class hat and shows hair. **Patterns** are a chest sash, a bandolier with three
 rounds, or an embroidered glowing sigil.
 
-**Readability:** the whole figure carries a 1 px `Void` contour baked at 32 px, and far limbs are
+**Readability:** the whole figure carries a 1 px `Void` contour baked at 48 px, and far limbs are
 darkened in profile so overlapping arms and legs never fuse into one shape. The boot is drawn
 over the ankle joint and lands on the sole, so a lifted foot never leaves a stray leg pixel
 behind, and the side-view knees bend forward on each step.

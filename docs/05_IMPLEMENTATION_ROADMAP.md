@@ -1254,8 +1254,8 @@ campfire stays visible:
 
 The four player classes were a single bean body recoloured per class, with two
 idle and four walk frames. They are now hand-drawn pixel-art sprites on a
-shared 32×32 integer grid with per-class outfits, and the guardian skin sheet
-added in 0.7.4 was removed.
+shared 48×48 integer grid with chibi proportions and per-class outfits, and the
+guardian skin sheet added in 0.7.4 was removed.
 
 - **Art:** `client/src/art/player/` splits into `pixels.ts` (integer 1-px
   primitives), `rig.ts` (skeleton + shared head/boot/hand parts), `pose.ts`
@@ -1271,9 +1271,12 @@ added in 0.7.4 was removed.
   counter-swing; pose curves are periodic so speed only changes the frame time.
 - **Cosmetics:** `BARE`, `BEANIE`, `CAP`, `CROWN` are drawn as real hats in every
   direction; patterns draw a chest sash, bandolier or glowing sigil.
-- **Memory:** frames are stored 1:1 with the 32-px grid (~0.7 MB for all
-  defaults, ~0.7 MB per custom look). The profile portrait alone is painted at
-  4× (128 px) where it is actually shown large.
+- **Proportions:** two heads tall — a wide egg body, a big round head (~40% of
+  the height) and stubby limbs with oversized boots. The world draw is 1:1 at
+  48 px, so authored pixels are screen pixels.
+- **Memory:** frames are stored 1:1 with the 48-px grid (~1.5 MB for all
+  defaults, ~1.5 MB per custom look). The profile portrait alone is painted at
+  3× (144 px) where it is actually shown large.
 - **Removed:** the painted Hooded Guardian sheet and its loader/fallback code
   (`client/public/art/` now holds only `menu-hall.jpg`).
 
@@ -1285,7 +1288,7 @@ added in 0.7.4 was removed.
       per-class signature materials, five distinct hats, three patterns, and
       scale constants against the 48 px world size.
 - [x] Contact sheets (`docs/screenshots/player-*.png`) rendered offline for all
-      classes, directions, states, hats and the real 48/32/128 px display sizes,
+      classes, directions, states, hats and the real 48/32/144 px display sizes,
       then inspected before shipping.
 - [ ] On a phone: walk a full circle with each class and confirm the feet do not
       float or slide, the weapon hand stays aligned, and 60 fps holds with four

@@ -1,7 +1,7 @@
 /**
  * Animation curves for the player sprites.
  *
- * Poses are expressed in art pixels on the 32×32 grid, so the drawing code
+ * Poses are expressed in art pixels on the 48×48 grid, so the drawing code
  * never hard-codes an animation. Every state is periodic, which keeps the walk
  * cycle smooth at any movement speed.
  */
@@ -98,9 +98,9 @@ export function poseFor(state: AnimState, frame: number): Pose {
         // The pelvis is highest over the passing leg (stride 0), which is what
         // separates a real walk cycle from a four-frame shuffle. `bob` counts
         // downwards, so passing is negative and the contacts sit at zero.
-        bob: -Math.abs(swing) * 1.2,
-        sway: swing * 0.8,
-        lean: 0.8,
+        bob: -Math.abs(swing) * 1.6,
+        sway: swing * 1.2,
+        lean: 1,
         legL: stride,
         legR: -stride,
         armL: -stride * 1.05,
@@ -109,8 +109,8 @@ export function poseFor(state: AnimState, frame: number): Pose {
         breathe: 0.3,
         twist: -swing * 0.7,
         // A foot is lifted while it travels forward, not while it is planted.
-        liftL: Math.round(Math.max(0, -swing) * 3),
-        liftR: Math.round(Math.max(0, swing) * 3),
+        liftL: Math.round(Math.max(0, -swing) * 4),
+        liftR: Math.round(Math.max(0, swing) * 4),
       };
     }
     case 'attack':

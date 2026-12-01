@@ -23,30 +23,30 @@ function drawPattern(ctx: CanvasRenderingContext2D, f: Skeleton, pal: Palette, l
   if (look.pattern === 0) return;
   const x = f.chest.x;
   const top = f.chest.y - 2;
-  const half = f.side ? 4 : 5;
+  const half = f.side ? 6 : 7;
 
   if (look.pattern === 1) {
     // Sash from the left shoulder to the right hip, with a dark under-edge.
-    bar(ctx, x - half, top + 1, x + half, top + 6, 3, pal.clothDark);
-    bar(ctx, x - half, top + 1, x + half, top + 6, 2, pal.clothLight);
-    dot(ctx, x + half - 1, top + 6, pal.trim);
+    bar(ctx, x - half, top + 1, x + half, top + 8, 4, pal.clothDark);
+    bar(ctx, x - half, top + 1, x + half, top + 8, 3, pal.clothLight);
+    dot(ctx, x + half - 1, top + 8, pal.trim);
     return;
   }
   if (look.pattern === 2) {
     // Bandolier with three gold rounds.
-    bar(ctx, x - half, top + 1, x + half - 1, top + 6, 2, pal.leatherDark);
+    bar(ctx, x - half, top + 1, x + half - 1, top + 8, 3, pal.leatherDark);
     for (let i = 0; i < 3; i++) {
-      dot(ctx, x - half + 2 + i * 3, top + 2 + i * 2, pal.trim);
+      dot(ctx, x - half + 2 + i * 4, top + 2 + i * 3, pal.trim);
     }
     return;
   }
   // Glowing sigil stitched onto the chest.
   const s = pal.glow;
-  rect(ctx, x - 1, top + 2, 2, 4, s);
-  rect(ctx, x - 2, top + 3, 4, 2, s);
-  dot(ctx, x - 1, top + 3, pal.clothLight);
-  dot(ctx, x + 2, top + 1, shade(s, 0.35));
-  dot(ctx, x - 2, top + 5, shade(s, 0.35));
+  rect(ctx, x - 1, top + 2, 3, 6, s);
+  rect(ctx, x - 3, top + 4, 7, 2, s);
+  dot(ctx, x - 1, top + 4, pal.clothLight);
+  dot(ctx, x + 3, top + 2, shade(s, 0.35));
+  dot(ctx, x - 3, top + 7, shade(s, 0.35));
 }
 
 export interface FrameRequest {

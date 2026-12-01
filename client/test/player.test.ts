@@ -211,18 +211,18 @@ describe('player palette and rendering', () => {
   });
 
   it('keeps the texture scale consistent with the world size', () => {
-    expect(PLAYER_GRID).toBe(32);
-    // Frames are 1:1 with the authoring grid; only the portrait is 4×.
-    expect(PLAYER_FRAME_TEX).toBe(32);
-    expect(PLAYER_TEX).toBe(128);
+    expect(PLAYER_GRID).toBe(48);
+    // Frames are 1:1 with the authoring grid; only the portrait is 3×.
+    expect(PLAYER_FRAME_TEX).toBe(48);
+    expect(PLAYER_TEX).toBe(144);
     expect(PLAYER_WORLD_PX).toBe(48);
-    expect(PLAYER_DISPLAY_SCALE).toBeCloseTo(48 / 32, 5);
+    expect(PLAYER_DISPLAY_SCALE).toBeCloseTo(1, 5);
     expect(PLAYER_UI_SCALE * PLAYER_FRAME_TEX).toBeCloseTo(32, 5);
-    // Pixel art is upscaled, never resampled: 32 px frames stay crisp.
-    expect(Number.isInteger(PLAYER_DISPLAY_SCALE)).toBe(false);
+    // World sprites are drawn 1:1, so every authored pixel lands on a pixel.
+    expect(PLAYER_DISPLAY_SCALE).toBe(1);
     // Animation frames stay small enough to hold 168 of them per class.
     expect(168 * PLAYER_FRAME_TEX * PLAYER_FRAME_TEX * 4).toBeLessThan(2 * 1024 * 1024);
     // Feet sit on the ground line in authoring units.
-    expect(GROUND).toBe(30);
+    expect(GROUND).toBe(44);
   });
 });

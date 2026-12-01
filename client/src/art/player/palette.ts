@@ -49,7 +49,7 @@ const MATERIALS: Record<ClassId, Materials> = {
     leatherLight: 0x8a7052,
     trim: 0xf2c14e,
     trimDark: 0xa97c22,
-    boot: 0x2a2140,
+    boot: 0x543b24,
     hair: 0xe8eef7,
   },
   rogue: {

@@ -12,19 +12,18 @@ export type { AnimState, Dir } from './player/pose';
 export { DIRS, FRAMES, STATES } from './player/pose';
 
 /**
- * Player art is authored on a 32×32 pixel grid.
+ * Player art is authored on a 48×48 pixel grid.
  *
- * Frames are stored 1:1 with that grid and drawn with nearest-neighbour
- * sampling, so the pixels stay hard edges when the game scales them up to
- * 48 px. With 168 frames per class a 2× sheet would quadruple texture memory
- * for no visible gain; the profile portrait is the one large use, so it is
- * painted separately at 4× (128 px).
+ * Frames are stored 1:1 with that grid and drawn 1:1 in the world, so every
+ * pixel stays a hard edge. With 168 frames per class a larger sheet would
+ * cost texture memory for no visible gain; the profile portrait is the one
+ * large use, so it is painted separately at 3× (144 px).
  */
-export const PLAYER_GRID = 32;
+export const PLAYER_GRID = 48;
 /** Storage multiplier for the animation frames. */
 export const PLAYER_FRAME_SCALE = 1;
 /** Storage multiplier for the large profile portrait. */
-export const PLAYER_ART_SCALE = 4;
+export const PLAYER_ART_SCALE = 3;
 export const PLAYER_FRAME_TEX = PLAYER_GRID * PLAYER_FRAME_SCALE;
 export const PLAYER_TEX = PLAYER_GRID * PLAYER_ART_SCALE;
 export const PLAYER_WORLD_PX = 48;
