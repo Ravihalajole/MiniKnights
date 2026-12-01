@@ -1,26 +1,26 @@
 import type { ClassId } from '@shared';
-import type { Dir } from './pose';
 
-/** Cosmetic look data, mirroring the packed wire value. */
+/** Packed cosmetic look, as decoded from the wire. */
 export interface Look {
   color: number;
   pattern: number;
   hat: number;
 }
 
-export type HeroClass = ClassId;
-
 /**
- * Colours handed to the outfit painters. Class colours are fixed; `cloth` is
- * the only part a player can recolour, so class identity never depends on it.
+ * Flat colour set for one sprite. Every material carries base / shadow / light
+ * so the pixel art can shade with three tones and no gradients.
  */
 export interface Palette {
+  /** Player-tintable garment. */
   cloth: number;
   clothDark: number;
   clothLight: number;
+  /** Fixed class accent. */
   classColor: number;
   classDark: number;
   classLight: number;
+  /** Secondary accent (plume, hat stars, goggle glass). */
   accent: number;
   metal: number;
   metalDark: number;
@@ -36,12 +36,8 @@ export interface Palette {
   hair: number;
   boot: number;
   glow: number;
+  /** The universal outline ink. */
+  void: number;
 }
 
-export interface OutfitArgs {
-  ctx: CanvasRenderingContext2D;
-  f: import('./rig').Skeleton;
-  pal: Palette;
-  look: Look;
-  dir: Dir;
-}
+export type { ClassId };

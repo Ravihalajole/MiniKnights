@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { CLASSES, ENT, ENT_FLAG, EV, type ClassId, type Ent, type Ev, type MatchStart } from '@shared';
 import { C } from '../art/palette';
-import { FRAMES, PLAYER_DISPLAY_SCALE, ensurePlayerLook, playerKey, weaponKey } from '../art/sprites';
+import { FRAMES, PLAYER_DISPLAY_SCALE, PLAYER_SHADOW_Y, ensurePlayerLook, playerKey, weaponKey } from '../art/sprites';
 import { IDLE_FRAME_TIME, frameTime } from '../art/player/pose';
 import { Sfx } from '../audio/sfx';
 import { buzz } from '../haptics';
@@ -86,7 +86,7 @@ export class NetView {
       const look = this.lookOf(id);
       ensurePlayerLook(this.scene, classId, look);
       const shadow = this.scene.add
-        .image(e[2], e[3] + 18, 'shadow')
+        .image(e[2], e[3] + PLAYER_SHADOW_Y, 'shadow')
         .setDepth(14)
         .setScale(1.3)
         .setAlpha(0.75)
@@ -143,7 +143,7 @@ export class NetView {
       .setDepth(e[3])
       .setAlpha(out ? 0.12 : hidden ? 0.45 : downed ? 0.72 : (e[10] & ENT_FLAG.Iframe) ? 0.6 : 1)
       .setTint(downed ? 0xff6b7a : 0xffffff);
-    r.shadow.setPosition(e[2], e[3] + 18).setVisible(!out && !hidden && this.showShadows);
+    r.shadow.setPosition(e[2], e[3] + PLAYER_SHADOW_Y).setVisible(!out && !hidden && this.showShadows);
     r.tag.setPosition(e[2], e[3] - 46).setAlpha(local ? 0 : out ? 0.2 : downed ? 0.6 : 0.85);
 
     const hand = 14;

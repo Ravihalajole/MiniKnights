@@ -29,8 +29,8 @@
 | Item | Value |
 |---|---|
 | Tile | 32×32 px |
-| Character art grid | 64×64 units, feet at y=58, centre x=32, collision radius 11 |
-| Character textures | 64×64 px per animation frame (see 3.4b) |
+| Character art grid | 32×32 px, boot sole at y=30, centre x=16, collision radius 11 |
+| Character textures | 32×32 px per animation frame (see 3.4b) |
 | Character on screen | 48 px in the world; 42 px in roster/HUD portraits |
 | Boss sprite | 96×96 px (3×3 tiles) |
 | Small prop | 32×32; barrel/crate 32×32; pillar 64×64 |
@@ -160,8 +160,8 @@ Player avatars (see 3.4b for the rig that draws them):
 | downed | 1 | — | — | prone silhouette, revive ring drawn separately |
 | death | 4 | 80 | no | 6-piece pixel burst, not a body animation |
 
-Each class has 3 directions × (4+8+1+1) = 42 frames at 64×64, so all four default classes cost
-168 textures ≈ 10.5 MB. Weapon textures are separate (44×14).
+Each class has 3 directions × (4+8+1+1) = 42 frames at 32×32, so all four default classes cost
+168 textures ≈ 0.7 MB. Weapon textures are separate (44×14).
 
 **Enemies:** Slime (2 frames squash), Turret (3 rotation frames), Charger (4 walk), Archer (4
 walk + 2 shoot), Bomber (4 walk, fuse flash), Shielder (4 walk, shield 2 states), Summoner (4
@@ -178,7 +178,7 @@ a single number and never needs its own entity fields.
   Any other look lazily forges `p_<class>_l<look>_<dir>_<state>_<frame>` (168 frames per class,
   ~2.7 MB) the first time that look is seen, and reuses it for the session. Generated once per
   player, never per frame.
-- **Preview:** `paintPlayerPreview()` paints a single 2× (128 px) frame for the profile screen.
+- **Preview:** `paintPlayerPreview()` paints a single 4× (128 px) frame for the profile screen.
   The screen removes the previous preview key before replacing it, so browsing colours does not
   leak textures.
 - **Unlock levels** live in `shared/src/cosmetics.ts` and are enforced by the profile screen and
@@ -186,66 +186,74 @@ a single number and never needs its own entity fields.
 
 ### 3.4b Player rig and animation (0.7.5)
 
-The player characters are no longer a shared bean body tinted per class. A procedural rig builds
-one skeleton per frame, and each class draws its own outfit, head and default headgear on top.
+The player characters are no longer a shared bean body tinted per class. A small pixel-art rig
+builds one skeleton per frame, and each class draws its own outfit, head and default headgear on
+top. Every shape lands on whole pixels, so frames are true sprites: hard edges, flat colour and
+no anti-aliasing.
 
 **Numbers**
 
 | Item | Value |
 |---|---|
-| Authoring grid | 64×64 units, centre `x=32`, ground line `y=58` |
-| Stored frame | 64×64 px (`PLAYER_FRAME_SCALE = 1`) |
-| Portrait texture | 128×128 px (`PLAYER_ART_SCALE = 2`), drawn only by the profile screen |
-| World display | 48 px (`PLAYER_DISPLAY_SCALE = 0.75`) |
-| UI display | legacy 32-unit values × `PLAYER_UI_SCALE` (0.5) |
+| Authoring grid | 32×32 px, centre `x=16`, boot sole on `y=30` |
+| Stored frame | 32×32 px (`PLAYER_FRAME_SCALE = 1`) |
+| Portrait texture | 128×128 px (`PLAYER_ART_SCALE = 4`), drawn only by the profile screen |
+| World display | 48 px (`PLAYER_DISPLAY_SCALE = 1.5`) |
+| UI display | existing 32-px targets × `PLAYER_UI_SCALE` (1.0) |
 | Frames per direction | idle 4, walk 8, attack 1, dash 1 = 14 |
 | Textures per class | 3 directions × 14 = 42, × 4 classes = 168 defaults |
-| Memory | ~10.5 MB for all default frames, ~2.7 MB per extra look |
+| Memory | ~0.7 MB for all default frames, ~0.7 MB per extra look |
 
-Frames are stored 1:1 with the grid rather than at 2×: every animated use is ≤48 px on screen, so
-doubling the sheet would quadruple memory (43 MB) for no visible gain. Only the profile portrait
-is painted at 2×, where it is actually shown at ~129 px.
+Frames are stored 1:1 with the grid and sampled with `NEAREST`, so the 1.5× world scale keeps
+hard pixels instead of blurring them. The only large use is the profile portrait, painted at 4×
+where it is shown at ~129 px. A 168-frame set costs well under a megabyte, which leaves room for
+lazily forged cosmetic looks.
 
 **Layout**
 
-- `art/player/rig.ts` — a 64-unit skeleton built from the pose: hips, chest, shoulders, head,
-  both arms and both legs. Shared primitives (`rr`, `ell`, `poly`, `seg`, `limb`, `taper`) plus
-  shared head parts (skull, eyes, hair, leg) live here. No Phaser import.
+- `art/player/pixels.ts` — integer primitives: `rect`, `dot`, `oval`, `disc`, `poly`, `line`,
+  `bar` and `limb`. Every coordinate is rounded before a 1-px `fillRect`, so nothing anti-aliases.
+- `art/player/rig.ts` — the 32-px skeleton (hips, chest, shoulders, head, both arms and both
+  legs) plus shared head parts (`skull`, `eyes`, `hair`), `boot` and `hand`. No Phaser import.
 - `art/player/pose.ts` — `Pose` curves and timings. Walk is a full eight-pose cycle with a
   two-contact stride, pelvis lift over the passing leg, shoulder counter-rotation against the
-  hips and per-foot lift; idle is a four-frame breath; attack is a braced lunge; dash is a
-  low forward drive.
+  hips and per-foot lift; idle is a four-frame breath; attack is a braced lunge; dash is a low
+  forward drive.
 - `art/player/knight.ts`, `wizard.ts`, `rogue.ts`, `engineer.ts` — outfit, head and default
   headgear per class.
 - `art/player/hats.ts` — `BARE`, `BEANIE`, `CAP`, `CROWN` drawn per direction.
-- `art/player/frame.ts` — composes body → cosmetic pattern → head → headgear → top light.
+- `art/player/frame.ts` — composes body → cosmetic pattern → neck → head → headgear.
 - `art/player/palette.ts` — fixed class materials (metal, leather, trim, boot, hair) and the
-  player-tintable cloth.
+  player-tintable cloth, each with base / shadow / light tones.
 
 **Class identity** comes from silhouette and material, and the player colour only tints cloth:
 
 | Class | Silhouette | Head | Default headgear |
 |---|---|---|---|
-| Knight | Great helm, pauldrons, cape, plate greaves | Fully helmed, glowing visor | Barded helm with plume |
-| Wizard | Floor-length flared robe, wide bell sleeves | Long white beard and hair | Brimmed pointed hat |
-| Rogue | Quilted hood, shoulder mantle, short cloak | Face scarf over the mouth | Hood |
-| Engineer | Hard hat, goggles, backpack, one heavy gauntlet | Freckled face, short hair | Amber hard hat |
+| Knight | Blue plate, steel pauldrons, fauld, round shield on the back | Fully helmed | Steel great helm with a barred visor and red plume |
+| Wizard | Floor-length flared robe, gold hem, wide sleeves | Long white beard and hair, glowing eyes | Wide-brimmed pointed hat with a gold star |
+| Rogue | Cropped cloak, leather harness, slim legs | Cat-eared hood and face scarf | Green hood with two crossed daggers on the back |
+| Engineer | Orange padded suit, coat skirt, shoulder straps | Full-face visor with glowing goggles | Steel visor plus a field backpack with a lit gauge |
 
-**Cosmetic hats** are drawn as garments in every direction: a knitted beanie with a folded brim
-and pom, a baseball cap with a curved brim and badge, and a five-point crown with a jewelled
-band. `BARE` removes the class hat and shows hair. **Patterns** are a chest sash, a bandolier
-with three rounds, or an embroidered glowing sigil.
+**Cosmetic hats** are drawn as garments in every direction: a knitted beanie with a folded cuff
+and pompom, a baseball cap with a forward brim and button, and a three-point crown with jewels.
+`BARE` removes the class hat and shows hair. **Patterns** are a chest sash, a bandolier with three
+rounds, or an embroidered glowing sigil.
 
-**Readability:** the whole figure carries a 1 px `Void` contour; far limbs are darkened in
-profile so overlapping arms and legs never fuse into one shape, and every outline is drawn at the
-authoring resolution so it stays 1 px at 48 px display size.
+**Readability:** the whole figure carries a 1 px `Void` contour baked at 32 px, and far limbs are
+darkened in profile so overlapping arms and legs never fuse into one shape. The boot is drawn
+over the ankle joint and lands on the sole, so a lifted foot never leaves a stray leg pixel
+behind, and the side-view knees bend forward on each step.
+
+**Contact sheets:** `docs/screenshots/player-classes.png`, `player-walk.png`, `player-hats.png` and
+`player-scale.png` are rendered offline from the same frame code.
 
 **Tests:** `client/test/player.test.ts` asserts the frame table, that every idle/walk frame has a
 distinct pose, that a foot is planted on every walk frame while the other lifts, that the planted
-foot sits on the ground line in all three directions, that profile legs stay separated, that each
-class paints its own signature material (not just a recolour), that all five hat values produce
-different art, that each pattern adds its garment, and that the scale constants stay consistent
-with the 48 px world size.
+ankle sits one row above the sole in all three directions, that profile legs stay separated, that
+each class paints its own signature material (not just a recolour), that all five hat values
+produce different art, that each pattern adds its garment, and that the scale constants stay
+consistent with the 48 px world size.
 
 **Manual check (needs a device):** walk a full circle with each class — legs must alternate
 cleanly, the feet must not float, and the weapon hand must stay aligned. Browse every colour,

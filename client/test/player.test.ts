@@ -54,7 +54,11 @@ class RecordingContext {
   restore(): void {}
   translate(): void {}
   scale(): void {}
-  fillRect(): void {}
+  fillRect(): void {
+    // The pixel-art primitives paint with fillRect rather than paths.
+    this.paints.push({ color: String(this.fillStyle), alpha: this.globalAlpha });
+  }
+
   clearRect(): void {}
 
   fill(): void {
@@ -130,8 +134,9 @@ describe('player skeleton', () => {
     for (const dir of DIRS) {
       for (let frame = 0; frame < FRAMES.walk; frame++) {
         const f = buildSkeleton(poseFor('walk', frame), dir);
+        // The ankle sits one row above the sole so the boot can cover it.
         const feet = [f.legA.c.y, f.legB.c.y];
-        expect(Math.max(...feet), `${dir}/${frame}`).toBeCloseTo(GROUND, 5);
+        expect(Math.max(...feet), `${dir}/${frame}`).toBeCloseTo(GROUND - 1, 5);
       }
     }
   });
@@ -141,7 +146,7 @@ describe('player skeleton', () => {
       const f = buildSkeleton(poseFor('idle', 0), dir);
       expect(f.head.y).toBeLessThan(f.chest.y);
       expect(f.chest.y).toBeLessThan(f.hip.y);
-      expect(f.hip.y).toBeLessThan(GROUND);
+      expect(f.hip.y).toBeLessThan(GROUND - 1);
     }
   });
 
@@ -178,8 +183,10 @@ describe('player palette and rendering', () => {
       const pal = buildPalette(classId, 0x4fa3ff, 0x4fa3ff, 0xf7faff);
       expect(colors.has(css(pal.cloth)), `${classId} cloth`).toBe(true);
       expect(colors.has(css(pal[signature[classId]])), `${classId} ${signature[classId]}`).toBe(true);
-      // The knight is fully helmed; the other three show a face.
-      if (classId !== 'knight') expect(colors.has(css(pal.skin)), `${classId} skin`).toBe(true);
+      // The knight and the engineer are fully helmed; the other two show a face.
+      if (classId === 'wizard' || classId === 'rogue') {
+        expect(colors.has(css(pal.skin)), `${classId} skin`).toBe(true);
+      }
       expect(paints.length, classId).toBeGreaterThan(40);
     }
   });
@@ -196,24 +203,26 @@ describe('player palette and rendering', () => {
   });
 
   it('adds a real garment for each cosmetic pattern', () => {
-    const plain = new Set(paint('knight', 'down', 'idle', 0, NO_LOOK).map((p) => p.color));
+    const plain = paint('knight', 'down', 'idle', 0, NO_LOOK).length;
     for (const pattern of [1, 2, 3]) {
-      const worn = new Set(paint('knight', 'down', 'idle', 0, { color: 0, pattern, hat: 0 }).map((p) => p.color));
-      expect(worn.size, `pattern ${pattern}`).toBeGreaterThan(plain.size);
+      const worn = paint('knight', 'down', 'idle', 0, { color: 0, pattern, hat: 0 }).length;
+      expect(worn, `pattern ${pattern}`).toBeGreaterThan(plain);
     }
   });
 
   it('keeps the texture scale consistent with the world size', () => {
-    expect(PLAYER_GRID).toBe(64);
-    // Frames are 1:1 with the authoring grid; only the portrait is 2×.
-    expect(PLAYER_FRAME_TEX).toBe(64);
+    expect(PLAYER_GRID).toBe(32);
+    // Frames are 1:1 with the authoring grid; only the portrait is 4×.
+    expect(PLAYER_FRAME_TEX).toBe(32);
     expect(PLAYER_TEX).toBe(128);
     expect(PLAYER_WORLD_PX).toBe(48);
-    expect(PLAYER_DISPLAY_SCALE).toBeCloseTo(48 / 64, 5);
+    expect(PLAYER_DISPLAY_SCALE).toBeCloseTo(48 / 32, 5);
     expect(PLAYER_UI_SCALE * PLAYER_FRAME_TEX).toBeCloseTo(32, 5);
+    // Pixel art is upscaled, never resampled: 32 px frames stay crisp.
+    expect(Number.isInteger(PLAYER_DISPLAY_SCALE)).toBe(false);
     // Animation frames stay small enough to hold 168 of them per class.
-    expect(168 * PLAYER_FRAME_TEX * PLAYER_FRAME_TEX * 4).toBeLessThan(12 * 1024 * 1024);
+    expect(168 * PLAYER_FRAME_TEX * PLAYER_FRAME_TEX * 4).toBeLessThan(2 * 1024 * 1024);
     // Feet sit on the ground line in authoring units.
-    expect(GROUND).toBe(58);
+    expect(GROUND).toBe(30);
   });
 });

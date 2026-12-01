@@ -1253,24 +1253,27 @@ campfire stays visible:
 ## P6-15 Player redesign (0.7.5)
 
 The four player classes were a single bean body recoloured per class, with two
-idle and four walk frames. They are now drawn from a shared 64×64 rig with
-per-class outfits, and the guardian skin sheet added in 0.7.4 was removed.
+idle and four walk frames. They are now hand-drawn pixel-art sprites on a
+shared 32×32 integer grid with per-class outfits, and the guardian skin sheet
+added in 0.7.4 was removed.
 
-- **Art:** `client/src/art/player/` splits into `rig.ts` (skeleton + shared
-  head/limb primitives), `pose.ts` (animation curves and timings), one module
-  per class, `hats.ts`, `frame.ts` and `palette.ts`. No image assets.
-- **Class identity** is silhouette + materials, not suit colour: knight great
-  helm/pauldrons/cape, wizard flared robe and brimmed hat, rogue hood and face
-  scarf, engineer hard hat, goggles and backpack. Player colour only tints cloth.
+- **Art:** `client/src/art/player/` splits into `pixels.ts` (integer 1-px
+  primitives), `rig.ts` (skeleton + shared head/boot/hand parts), `pose.ts`
+  (animation curves and timings), one module per class, `hats.ts`, `frame.ts`
+  and `palette.ts`. No image assets, no anti-aliasing, `NEAREST` sampling.
+- **Class identity** is silhouette + materials, not suit colour: knight steel
+  great helm with a red plume and a back shield, wizard flared robe and star
+  hat, rogue cat-eared hood with crossed daggers, engineer visor, goggles and
+  backpack. Player colour only tints cloth.
 - **Animation:** idle 4, walk 8, attack 1, dash 1 per direction = 14 frames ×
   3 directions × 4 classes = 168 default textures. Walk has a two-contact
   stride, pelvis lift, per-foot lift, shoulder counter-rotation and arm
   counter-swing; pose curves are periodic so speed only changes the frame time.
 - **Cosmetics:** `BARE`, `BEANIE`, `CAP`, `CROWN` are drawn as real hats in every
   direction; patterns draw a chest sash, bandolier or glowing sigil.
-- **Memory:** frames are stored 1:1 with the 64-unit grid (~10.5 MB for all
-  defaults, ~2.7 MB per custom look). The profile portrait alone is painted at
-  2× (128 px) where it is actually shown large.
+- **Memory:** frames are stored 1:1 with the 32-px grid (~0.7 MB for all
+  defaults, ~0.7 MB per custom look). The profile portrait alone is painted at
+  4× (128 px) where it is actually shown large.
 - **Removed:** the painted Hooded Guardian sheet and its loader/fallback code
   (`client/public/art/` now holds only `menu-hall.jpg`).
 
@@ -1281,8 +1284,9 @@ per-class outfits, and the guardian skin sheet added in 0.7.4 was removed.
       every walk frame, ground line in all directions, profile leg separation,
       per-class signature materials, five distinct hats, three patterns, and
       scale constants against the 48 px world size.
-- [x] Contact sheets rendered offline for all classes, directions, states and
-      hats, and inspected before shipping.
+- [x] Contact sheets (`docs/screenshots/player-*.png`) rendered offline for all
+      classes, directions, states, hats and the real 48/32/128 px display sizes,
+      then inspected before shipping.
 - [ ] On a phone: walk a full circle with each class and confirm the feet do not
       float or slide, the weapon hand stays aligned, and 60 fps holds with four
       players on screen.

@@ -5,29 +5,32 @@ import { ellipse, makeTexture, outline, rect, softShadow } from './pixel';
 import { drawPlayerFrame } from './player/frame';
 import { buildPalette } from './player/palette';
 import { DIRS, FRAMES, STATES, type AnimState, type Dir } from './player/pose';
+import { GROUND } from './player/rig';
 import type { Look, Palette } from './player/types';
 
 export type { AnimState, Dir } from './player/pose';
 export { DIRS, FRAMES, STATES } from './player/pose';
 
 /**
- * Player art is authored on a 64×64 grid.
+ * Player art is authored on a 32×32 pixel grid.
  *
- * Animation frames are stored 1:1 with the grid. Every animated use is at most
- * 48 px on screen, so a 2× sheet would quadruple texture memory for no visible
- * gain — with 168 frames per class that is the difference between ~10 MB and
- * ~43 MB of canvas memory on a phone. The profile portrait is the one large
- * use, so it is painted separately at 2× (128 px).
+ * Frames are stored 1:1 with that grid and drawn with nearest-neighbour
+ * sampling, so the pixels stay hard edges when the game scales them up to
+ * 48 px. With 168 frames per class a 2× sheet would quadruple texture memory
+ * for no visible gain; the profile portrait is the one large use, so it is
+ * painted separately at 4× (128 px).
  */
-export const PLAYER_GRID = 64;
+export const PLAYER_GRID = 32;
 /** Storage multiplier for the animation frames. */
 export const PLAYER_FRAME_SCALE = 1;
 /** Storage multiplier for the large profile portrait. */
-export const PLAYER_ART_SCALE = 2;
+export const PLAYER_ART_SCALE = 4;
 export const PLAYER_FRAME_TEX = PLAYER_GRID * PLAYER_FRAME_SCALE;
 export const PLAYER_TEX = PLAYER_GRID * PLAYER_ART_SCALE;
 export const PLAYER_WORLD_PX = 48;
 export const PLAYER_DISPLAY_SCALE = PLAYER_WORLD_PX / PLAYER_FRAME_TEX;
+/** World-space offset from the sprite centre down to the boot soles. */
+export const PLAYER_SHADOW_Y = Math.round(((GROUND) - PLAYER_GRID / 2) * PLAYER_DISPLAY_SCALE);
 /** Legacy 32-unit scale: UI code multiplies its old pixel targets by this. */
 export const PLAYER_UI_SCALE = 32 / PLAYER_FRAME_TEX;
 export const PLAYER_WORLD_SCALE = 1.5;
@@ -71,7 +74,7 @@ function paintFrame(scene: Phaser.Scene, classId: ClassId, look: Look, dir: Dir,
       });
       outline(ctx, PLAYER_FRAME_TEX, PLAYER_FRAME_TEX, C.void);
     },
-    { artScale: PLAYER_FRAME_SCALE, superSample: 1 },
+    { artScale: PLAYER_FRAME_SCALE, superSample: 1, nearest: true },
   );
 }
 
@@ -125,7 +128,7 @@ export function paintPlayerPreview(
       });
       outline(ctx, PLAYER_TEX, PLAYER_TEX, C.void);
     },
-    { artScale: PLAYER_ART_SCALE, superSample: 1 },
+    { artScale: PLAYER_ART_SCALE, superSample: 1, nearest: true },
   );
   return key;
 }

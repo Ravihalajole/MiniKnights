@@ -1,9 +1,9 @@
 /**
- * Animation timing and pose curves for the player characters.
+ * Animation curves for the player sprites.
  *
- * Poses are expressed in art units (the figure is authored on a 64×64 grid) so
- * the drawing code never hard-codes an animation. Every state is periodic, which
- * keeps the walk cycle smooth at any speed.
+ * Poses are expressed in art pixels on the 32×32 grid, so the drawing code
+ * never hard-codes an animation. Every state is periodic, which keeps the walk
+ * cycle smooth at any movement speed.
  */
 
 export type Dir = 'down' | 'up' | 'side';
@@ -21,16 +21,16 @@ export const STATES: AnimState[] = ['idle', 'walk', 'attack', 'dash'];
 export const FRAMES: Record<AnimState, number> = { idle: 4, walk: 8, attack: 1, dash: 1 };
 
 /** Seconds each walk frame is held at a normal walking pace. */
-export const WALK_FRAME_TIME = 0.085;
+export const WALK_FRAME_TIME = 0.09;
 /** Seconds each idle frame is held. */
 export const IDLE_FRAME_TIME = 0.5;
 
 export interface Pose {
-  /** Whole-body vertical offset in units; positive moves the figure down. */
+  /** Whole-body vertical offset in pixels; positive moves the figure down. */
   bob: number;
-  /** Horizontal body offset in units. */
+  /** Horizontal body offset in pixels. */
   sway: number;
-  /** Forward lean in units along the facing direction. */
+  /** Forward lean in pixels along the facing direction. */
   lean: number;
   /** Left leg stride, -1 (back) to 1 (forward). */
   legL: number;
@@ -48,7 +48,7 @@ export interface Pose {
   twist: number;
   /** Hands reach along the facing direction: +1 strike, -1 trail behind. */
   reach: number;
-  /** Foot lift in units for the striding leg (already resolved per side). */
+  /** Foot lift in pixels for the striding leg (already resolved per side). */
   liftL: number;
   liftR: number;
 }
@@ -81,7 +81,7 @@ export function poseFor(state: AnimState, frame: number): Pose {
       const s = Math.sin(t);
       return {
         ...REST,
-        bob: s * 0.6,
+        bob: s,
         breathe: (s + 1) / 2,
         armL: s * 0.3,
         armR: -s * 0.3,
@@ -96,10 +96,11 @@ export function poseFor(state: AnimState, frame: number): Pose {
       return {
         ...REST,
         // The pelvis is highest over the passing leg (stride 0), which is what
-        // separates a real walk cycle from a four-frame shuffle.
-        bob: Math.abs(stride) * 0.9 - 0.9,
-        sway: swing * 0.55,
-        lean: 0.9,
+        // separates a real walk cycle from a four-frame shuffle. `bob` counts
+        // downwards, so passing is negative and the contacts sit at zero.
+        bob: -Math.abs(swing) * 1.2,
+        sway: swing * 0.8,
+        lean: 0.8,
         legL: stride,
         legR: -stride,
         armL: -stride * 1.05,
@@ -108,15 +109,15 @@ export function poseFor(state: AnimState, frame: number): Pose {
         breathe: 0.3,
         twist: -swing * 0.7,
         // A foot is lifted while it travels forward, not while it is planted.
-        liftL: Math.max(0, -swing) * 3.4,
-        liftR: Math.max(0, swing) * 3.4,
+        liftL: Math.round(Math.max(0, -swing) * 3),
+        liftR: Math.round(Math.max(0, swing) * 3),
       };
     }
     case 'attack':
       return {
         ...REST,
-        bob: 0.6,
-        lean: 2.2,
+        bob: 0,
+        lean: 1,
         legL: 0.9,
         legR: -0.75,
         armL: -1,
@@ -128,8 +129,8 @@ export function poseFor(state: AnimState, frame: number): Pose {
     case 'dash':
       return {
         ...REST,
-        bob: 1.4,
-        lean: 3.6,
+        bob: 1,
+        lean: 2,
         legL: 1,
         legR: -1,
         armL: -1,

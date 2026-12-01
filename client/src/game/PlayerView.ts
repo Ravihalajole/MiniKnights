@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { ClassId } from '@shared';
-import { FRAMES, PLAYER_DISPLAY_SCALE, ensurePlayerLook, playerKey, weaponKey, type AnimState, type Dir } from '../art/sprites';
+import { FRAMES, PLAYER_DISPLAY_SCALE, PLAYER_SHADOW_Y, ensurePlayerLook, playerKey, weaponKey, type AnimState, type Dir } from '../art/sprites';
 import { IDLE_FRAME_TIME, frameTime } from '../art/player/pose';
 import type { Player } from './Player';
 
@@ -18,7 +18,7 @@ export class PlayerView {
     this.look = look;
     ensurePlayerLook(scene, classId, look);
     this.shadow = scene.add
-      .image(x, y + 18, 'shadow')
+      .image(x, y + PLAYER_SHADOW_Y, 'shadow')
       .setDepth(14)
       .setScale(1.3)
       .setAlpha(0.75);
@@ -35,7 +35,7 @@ export class PlayerView {
 
   update(dt: number, p: Player): void {
     this.sprite.setPosition(p.body.x, p.body.y);
-    this.shadow.setPosition(p.body.x, p.body.y + 18);
+    this.shadow.setPosition(p.body.x, p.body.y + PLAYER_SHADOW_Y);
     const speed = Math.hypot(p.body.vx, p.body.vy);
     let state: AnimState = 'idle';
     if (p.isDashing) state = 'dash';

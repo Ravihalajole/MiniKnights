@@ -3,51 +3,50 @@
  * Pure canvas code with no Phaser import, so it can be rendered by the art
  * preview tool outside the game.
  */
-import { lighten } from '../palette';
+import { shade } from './palette';
+import { bar, dot, rect } from './pixels';
 import { drawEngineerBody, drawEngineerHead } from './engineer';
 import { drawHeadgear } from './hats';
 import { drawKnightBody, drawKnightHead } from './knight';
-import { buildSkeleton, ell, poly, pt, rr, seg, type Skeleton } from './rig';
+import { buildSkeleton, type Skeleton } from './rig';
 import { poseFor } from './pose';
 import type { AnimState, Dir } from './pose';
 import { drawRogueBody, drawRogueHead } from './rogue';
 import { drawWizardBody, drawWizardHead } from './wizard';
 import type { Look, Palette } from './types';
 
+/**
+ * A cosmetic garment painted over the suit: a diagonal sash, a bandolier or a
+ * glowing sigil. Kept to whole pixels like the rest of the sprite.
+ */
 function drawPattern(ctx: CanvasRenderingContext2D, f: Skeleton, pal: Palette, look: Look): void {
   if (look.pattern === 0) return;
-  const { chest, hip } = f;
+  const x = f.chest.x;
+  const top = f.chest.y - 2;
+  const half = f.side ? 4 : 5;
+
   if (look.pattern === 1) {
-    // A sash worn across the chest — a garment detail, not a recolour.
-    const x0 = chest.x - (f.side ? 6.6 : 8);
-    const x1 = chest.x + (f.side ? 6.2 : 8);
-    poly(
-      ctx,
-      [pt(x0, chest.y + 1.2), pt(x1, chest.y + 5.4), pt(x1, chest.y + 8.4), pt(x0, chest.y + 4.2)],
-      pal.clothLight,
-      0.9,
-    );
-    seg(ctx, [pt(x0, chest.y + 1.4), pt(x1, chest.y + 5.6)], 0.7, pal.clothDark, 0.7);
-    seg(ctx, [pt(x0, chest.y + 4), pt(x1, chest.y + 8.2)], 0.7, pal.clothDark, 0.7);
-    ell(ctx, chest.x + 2.4, chest.y + 4.6, 1.4, 1.4, pal.trim, 0.95);
+    // Sash from the left shoulder to the right hip, with a dark under-edge.
+    bar(ctx, x - half, top + 1, x + half, top + 6, 3, pal.clothDark);
+    bar(ctx, x - half, top + 1, x + half, top + 6, 2, pal.clothLight);
+    dot(ctx, x + half - 1, top + 6, pal.trim);
     return;
   }
   if (look.pattern === 2) {
-    // Bandolier with three rounds.
-    seg(ctx, [pt(chest.x - 5, chest.y - 0.4), pt(hip.x + 5, hip.y - 3.4)], 2.2, pal.leatherDark);
+    // Bandolier with three gold rounds.
+    bar(ctx, x - half, top + 1, x + half - 1, top + 6, 2, pal.leatherDark);
     for (let i = 0; i < 3; i++) {
-      const t = 0.28 + i * 0.22;
-      ell(ctx, chest.x - 5 + t * 10, chest.y - 0.4 + t * (hip.y - chest.y - 2.2), 1.1, 1.1, pal.trim, 0.95);
+      dot(ctx, x - half + 2 + i * 3, top + 2 + i * 2, pal.trim);
     }
     return;
   }
   // Glowing sigil stitched onto the chest.
-  const c = lighten(pal.classColor, 0.25);
-  ell(ctx, chest.x, chest.y + 5.4, 3.6, 3.6, c, 0.16);
-  ell(ctx, chest.x, chest.y + 5.4, 2.2, 2.2, c, 0.75);
-  ell(ctx, chest.x, chest.y + 5.4, 1, 1, pal.glow, 1);
-  seg(ctx, [pt(chest.x - 5, chest.y + 5.4), pt(chest.x + 5, chest.y + 5.4)], 0.6, c, 0.35);
-  seg(ctx, [pt(chest.x, chest.y + 1.4), pt(chest.x, chest.y + 9.4)], 0.6, c, 0.35);
+  const s = pal.glow;
+  rect(ctx, x - 1, top + 2, 2, 4, s);
+  rect(ctx, x - 2, top + 3, 4, 2, s);
+  dot(ctx, x - 1, top + 3, pal.clothLight);
+  dot(ctx, x + 2, top + 1, shade(s, 0.35));
+  dot(ctx, x - 2, top + 5, shade(s, 0.35));
 }
 
 export interface FrameRequest {
@@ -59,7 +58,7 @@ export interface FrameRequest {
   palette: Palette;
 }
 
-/** Paints one frame in the 64×64 authoring space. */
+/** Paints one frame in the 32×32 authoring space. */
 export function drawPlayerFrame(ctx: CanvasRenderingContext2D, req: FrameRequest): void {
   const f = buildSkeleton(poseFor(req.state, req.frame), req.dir);
   const pal = req.palette;
@@ -78,8 +77,9 @@ export function drawPlayerFrame(ctx: CanvasRenderingContext2D, req: FrameRequest
       break;
   }
   drawPattern(ctx, f, pal, req.look);
-  // Neck collar shadow keeps the head attached to the body.
-  ell(ctx, f.neck.x, f.neck.y + 1.2, 4.2, 2.2, pal.clothDark, 0.35);
+  // A short neck and collar keep the head attached to the shoulders.
+  rect(ctx, f.neck.x - 1, f.chest.y - 4, 2, 4, pal.clothDark);
+  rect(ctx, f.neck.x - 2, f.chest.y - 2, 4, 1, pal.clothDark);
   switch (req.classId) {
     case 'knight':
       drawKnightHead(ctx, f, pal, req.look);
@@ -95,7 +95,4 @@ export function drawPlayerFrame(ctx: CanvasRenderingContext2D, req: FrameRequest
       break;
   }
   drawHeadgear(ctx, f, pal, req.look);
-  // A soft top light ties every material to the same light source.
-  ell(ctx, f.head.x - f.headR * 0.28, f.head.y - f.headR * 0.62, f.headR * 0.44, f.headR * 0.24, 0xffffff, 0.14);
-  rr(ctx, f.chest.x - 7, f.chest.y - 2, 14, 1.4, 0.7, 0xffffff, 0.06);
 }

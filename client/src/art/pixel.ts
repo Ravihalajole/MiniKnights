@@ -8,6 +8,8 @@ export interface TextureOptions {
   artScale?: number;
   /** Draw larger, then downsample, to anti-alias every edge. */
   superSample?: number;
+  /** Sample the stored texture with nearest-neighbour, for pixel art. */
+  nearest?: boolean;
 }
 
 /**
@@ -33,6 +35,12 @@ export function makeTexture(
   if (!tex) {
     console.error(`[MK] could not create texture ${key}`);
     return;
+  }
+  if (opts.nearest && typeof tex.setFilter === 'function') {
+    // 1 = NEAREST. Read the constant defensively so the art tests, which stub
+    // Phaser out, can still forge every texture.
+    const mode = Phaser.Textures?.FilterMode?.NEAREST ?? 1;
+    tex.setFilter(mode);
   }
   const ctx = tex.getContext() as Ctx;
   ctx.imageSmoothingEnabled = true;

@@ -1,21 +1,27 @@
 /**
- * Character rig for the painted player art.
+ * Sprite rig for the pixel-art player characters.
  *
- * Everything is authored on a 64×64 grid: the figure stands on a shared
- * baseline at y=58 and is centred at x=32. Direction-specific joints are
- * derived from the animation pose, so the outfits only have to draw shapes and
- * never care about animation timing. Shape primitives live in `shapes.ts` and
- * are re-exported here so outfits only need one import.
+ * Everything is authored on a 32×32 pixel grid — centre x=16, feet on y=31 —
+ * and every primitive fills whole pixels, so a frame is a true sprite: hard
+ * edges, flat colours and no anti-aliasing. A pose yields the joints for one
+ * frame; the outfits only draw shapes and never care about animation timing.
  */
-import { css, darken, lighten } from '../palette';
+import type { Palette } from './types';
 import type { Dir, Pose } from './pose';
-import { GROUND, CX, ell, limb, poly, pt, rr, seg, taper, type Pt, type Range } from './shapes';
+import { disc, dot, oval, px, rect, type Px } from './pixels';
 
-export * from './shapes';
+export { px, type Px };
 
-/* ------------------------------------------------------------------ */
-/* Skeleton                                                           */
-/* ------------------------------------------------------------------ */
+export const GRID = 32;
+export const CX = 16;
+/** Feet sole line: boots occupy the last row of the grid. */
+export const GROUND = 30;
+
+export interface Bone {
+  a: Px;
+  b: Px;
+  c: Px;
+}
 
 export interface Skeleton {
   dir: Dir;
@@ -25,258 +31,196 @@ export interface Skeleton {
   bob: number;
   lean: number;
   cape: number;
-  head: Pt;
+  head: Px;
   headR: number;
-  neck: Pt;
-  chest: Pt;
-  hip: Pt;
-  /** A = left in front/back views, front leg/arm in side view. */
-  legA: Range;
-  legB: Range;
-  armA: Range;
-  armB: Range;
+  neck: Px;
+  chest: Px;
+  hip: Px;
+  /** A = near/front arm and leg, B = far/back. */
+  armA: Bone;
+  armB: Bone;
+  legA: Bone;
+  legB: Bone;
 }
 
-/**
- * Build the joint positions for one frame. Feet stay planted on the shared
- * ground line; the pelvis rises over the passing leg, which is what makes the
- * cycle read as a walk rather than a shuffle.
- */
+const P = (x: number, y: number): Px => px(x, y);
+
+/** Build the joints for one frame. */
 export function buildSkeleton(pose: Pose, dir: Dir): Skeleton {
   const side = dir === 'side';
   const back = dir === 'up';
-  const cx = CX + pose.sway * 0.45;
-  const bob = pose.bob;
-  const breathe = pose.breathe;
-  const hipY = 41 + bob;
-  const fwd = back ? -1 : 1;
-  const chestY = 27 + bob - breathe * 0.5 + (side ? 0 : pose.lean * 0.3 * fwd);
-  const shoulderY = 27.5 + bob - breathe * 0.4 + (side ? 0 : pose.lean * 0.26 * fwd);
-  const headY = 14.5 + bob - breathe * 0.7 + (side ? 0 : pose.lean * 0.18 * fwd);
-  const headX = cx + (side ? 2.6 + pose.lean * 0.7 : pose.sway * 0.25);
-  const chestX = cx + (side ? 0.7 + pose.lean * 0.42 : 0);
+  const cx = CX + Math.round(pose.sway * 0.5);
+  const bob = Math.round(pose.bob);
+  const lean = Math.round(pose.lean);
+  const headY = 8 + bob;
+  const chestY = 17 + bob;
+  const hipY = 22 + bob;
 
   if (side) {
-    const footA = pt(cx + 2.6 + pose.legL * 5.6, GROUND - pose.liftL);
-    const footB = pt(cx - 3.4 - pose.legR * 5.6, GROUND - pose.liftR);
-    const hipA = pt(cx + 1.2, hipY);
-    const hipB = pt(cx - 2.2, hipY);
-    const kneeA = pt((hipA.x + footA.x) / 2 + 1.7, (hipA.y + footA.y) / 2 - 1.2);
-    const kneeB = pt((hipB.x + footB.x) / 2 - 0.8, (hipB.y + footB.y) / 2 - 0.8);
-    const reach = pose.reach;
-    const shA = pt(cx + 4.4 + pose.lean * 0.42 + pose.twist * 0.9, shoulderY + 1 - pose.twist * 0.4);
-    const shB = pt(cx - 3.2 + pose.lean * 0.42 - pose.twist * 0.9, shoulderY + 1.4 + pose.twist * 0.4);
-    // In profile the near arm hangs beside the hip, a touch forward of it, so
-    // it never covers the face and never fuses with the legs.
-    const handA = pt(cx + 7.2 + pose.armL * 2.2 + reach * 4.4, 40.2 + bob + pose.armL * 1.1 - reach * 1.4);
-    const handB = pt(cx - 2.6 + pose.armR * 3 + reach * 3.6, 39.4 + bob - reach * 1.2);
+    // Profile: the near leg leads with the stride and the far leg trails
+    // behind it, so the two silhouettes never collapse into one column.
+    const footA = P(cx + 1 + pose.legL * 3.6, GROUND - 1 - pose.liftL);
+    const footB = P(cx - 1 + pose.legR * 3.6, GROUND - 1 - pose.liftR);
+    const hipA = P(cx + 1, hipY);
+    const hipB = P(cx - 1, hipY);
+    // Knees bend forward, and a lifted foot pulls its knee up with it.
+    const kneeA = P((hipA.x + footA.x) / 2 + 1, (hipA.y + footA.y) / 2 - pose.liftL * 0.35);
+    const kneeB = P((hipB.x + footB.x) / 2, (hipB.y + footB.y) / 2 - pose.liftR * 0.35);
+    const shA = P(cx + 2 + lean, chestY - 1);
+    const shB = P(cx - 1 + lean, chestY - 1);
+    const handA = P(shA.x + pose.armL * 3 + pose.reach * 4, 22 + bob - Math.abs(pose.armL) * 1.2);
+    const handB = P(shB.x + pose.armR * 3 + pose.reach * 3, 21.5 + bob - Math.abs(pose.armR) * 1.2);
     return {
       dir,
       side,
       back,
       cx,
       bob,
-      lean: pose.lean,
+      lean,
       cape: pose.cape,
-      head: pt(headX, headY),
-      headR: 9.3,
-      neck: pt(cx + 0.8, headY + 7.4),
-      chest: pt(chestX, chestY),
-      hip: pt(cx, hipY),
+      head: P(cx + 1 + lean, headY),
+      headR: 4.2,
+      neck: P(cx + lean * 0.5, chestY - 2),
+      chest: P(cx + lean * 0.5, chestY),
+      hip: P(cx, hipY),
+      armA: { a: shA, b: P((shA.x + handA.x) / 2 + 1, (shA.y + handA.y) / 2), c: handA },
+      armB: { a: shB, b: P((shB.x + handB.x) / 2, (shB.y + handB.y) / 2), c: handB },
       legA: { a: hipA, b: kneeA, c: footA },
       legB: { a: hipB, b: kneeB, c: footB },
-      armA: { a: shA, b: pt((shA.x + handA.x) / 2 + 2, (shA.y + handA.y) / 2 - 0.6), c: handA },
-      armB: { a: shB, b: pt((shB.x + handB.x) / 2 - 1.6, (shB.y + handB.y) / 2), c: handB },
     };
   }
 
-  const spread = side ? 4.6 : 5.4;
-  const footA = pt(cx - spread - pose.legL * 0.9, GROUND - pose.liftL);
-  const footB = pt(cx + spread + pose.legR * 0.9, GROUND - pose.liftR);
-  const hipA = pt(cx - 4.6, hipY);
-  const hipB = pt(cx + 4.6, hipY);
-  const kneeA = pt((hipA.x + footA.x) / 2 - 0.7, (hipA.y + footA.y) / 2 - 0.5);
-  const kneeB = pt((hipB.x + footB.x) / 2 + 0.7, (hipB.y + footB.y) / 2 - 0.5);
-  const shA = pt(cx - 8.6 - pose.twist * 0.5, shoulderY + pose.twist * 0.5);
-  const shB = pt(cx + 8.6 + pose.twist * 0.5, shoulderY - pose.twist * 0.5);
-  const swing = back ? -1 : 1;
-  const reach = pose.reach * 3.4 * swing;
-  const handA = pt(cx - 9.8 - pose.armL * 0.8, 39 + bob + pose.armL * 3.2 * swing + reach);
-  const handB = pt(cx + 9.8 - pose.armR * 0.8, 39 + bob + pose.armR * 3.2 * swing + reach);
+  // Front and back: the stride lifts the foot and pushes it slightly under the
+  // body, which reads as depth without breaking the symmetrical silhouette.
+  const footA = P(cx - 2.5 + pose.legL * 1.3, GROUND - 1 - pose.liftL);
+  const footB = P(cx + 2.5 + pose.legR * 1.3, GROUND - 1 - pose.liftR);
+  const hipA = P(cx - 2, hipY);
+  const hipB = P(cx + 2, hipY);
+  const kneeA = P(hipA.x - 0.5 - pose.legL * 0.4, (hipA.y + footA.y) / 2);
+  const kneeB = P(hipB.x + 0.5 - pose.legR * 0.4, (hipB.y + footB.y) / 2);
+  const shA = P(cx - 6, chestY - 1);
+  const shB = P(cx + 6, chestY - 1);
+  const handA = P(cx - 7 - pose.armL * 0.6, 21 + bob - pose.armL * 2);
+  const handB = P(cx + 7 - pose.armR * 0.6, 21 + bob - pose.armR * 2);
   return {
     dir,
     side,
     back,
     cx,
     bob,
-    lean: pose.lean,
+    lean: 0,
     cape: pose.cape,
-    head: pt(headX, headY),
-    headR: 9.6,
-    neck: pt(cx, headY + 7.6),
-    chest: pt(chestX, chestY),
-    hip: pt(cx, hipY),
+    head: P(cx, headY),
+    headR: 4.2,
+    neck: P(cx, chestY - 2),
+    chest: P(cx, chestY),
+    hip: P(cx, hipY),
+    armA: { a: shA, b: P((shA.x + handA.x) / 2 - 1, (shA.y + handA.y) / 2), c: handA },
+    armB: { a: shB, b: P((shB.x + handB.x) / 2 + 1, (shB.y + handB.y) / 2), c: handB },
     legA: { a: hipA, b: kneeA, c: footA },
     legB: { a: hipB, b: kneeB, c: footB },
-    armA: { a: shA, b: pt((shA.x + handA.x) / 2 - 1.4, (shA.y + handA.y) / 2), c: handA },
-    armB: { a: shB, b: pt((shB.x + handB.x) / 2 + 1.4, (shB.y + handB.y) / 2), c: handB },
   };
 }
 
 /* ------------------------------------------------------------------ */
-/* Shared figure parts                                                */
+/* Shared head parts                                                   */
 /* ------------------------------------------------------------------ */
 
-export function drawLeg(
-  ctx: CanvasRenderingContext2D,
-  leg: Range,
-  width: number,
-  color: number,
-  rim: number,
-  boot: number,
-  bootTop = 5,
-): void {
-  limb(ctx, [leg.a, leg.b, leg.c], width, color, rim);
-  // Boot: a rounded shoe that points along the walking direction.
-  const dirX = Math.sign(leg.c.x - leg.a.x) || 0;
-  rr(ctx, leg.c.x - 3.2 + (dirX > 0 ? 0.7 : -0.7), leg.c.y - bootTop / 2, 6.4, bootTop, 2.2, boot);
-  ell(ctx, leg.c.x + (dirX > 0 ? 2.2 : -2.2), leg.c.y + bootTop / 2 - 0.6, 1.9, 1.1, darken(boot, 0.25));
+/** Skinned face: rounded head, a shadow down the far cheek, a lit brow. */
+export function skull(ctx: CanvasRenderingContext2D, f: Skeleton, pal: Palette): void {
+  const { head: h } = f;
+  oval(ctx, h.x, h.y, f.headR + 0.6, f.headR, pal.skin);
+  rect(ctx, h.x + 3, h.y - 2, 1, 6, pal.skinDark);
+  rect(ctx, h.x + 1, h.y + 3, 2, 1, pal.skinDark);
+  rect(ctx, h.x - 4, h.y - 3, 3, 1, pal.skinLight);
+  // Jaw narrows at the chin.
+  rect(ctx, h.x - 4, h.y + 4, 2, 1, pal.skinDark);
+  rect(ctx, h.x + 2, h.y + 4, 2, 1, pal.skinDark);
 }
 
-export function drawArm(
-  ctx: CanvasRenderingContext2D,
-  arm: Range,
-  width: number,
-  sleeve: number,
-  rim: number,
-  hand: number,
-  handR = 2.5,
-): void {
-  limb(ctx, [arm.a, arm.b, arm.c], width, sleeve, rim);
-  ell(ctx, arm.c.x, arm.c.y, handR, handR, hand);
-}
-
-/** Head shape + ears, shared by every class before their face is added. */
-export function drawSkull(
-  ctx: CanvasRenderingContext2D,
-  f: Skeleton,
-  skin: number,
-  skinDark: number,
-  skinLight: number,
-): void {
-  const { head, headR } = f;
-  // Neck and jaw shadow.
-  rr(ctx, f.neck.x - 3.1, f.neck.y - 2.5, 6.2, 7, 2.4, skinDark);
-  ell(ctx, head.x, head.y + 0.6, headR, headR * 0.98, skin);
-  // Cheek light and jaw shade keep the head from reading as a flat disc.
-  ell(ctx, head.x - headR * 0.32, head.y - headR * 0.24, headR * 0.62, headR * 0.5, skinLight, 0.4);
-  ell(ctx, head.x, head.y + headR * 0.5, headR * 0.78, headR * 0.42, skinDark, 0.28);
-  if (f.side) {
-    ell(ctx, head.x - headR * 0.82, head.y + 0.8, 1.9, 2.6, skinDark, 0.9);
-    ell(ctx, head.x - headR * 0.82, head.y + 0.8, 1.1, 1.7, skin, 0.8);
-  } else {
-    ell(ctx, head.x - headR, head.y + 0.9, 1.7, 2.5, skinDark, 0.9);
-    ell(ctx, head.x + headR, head.y + 0.9, 1.7, 2.5, skinDark, 0.9);
-  }
-}
-
-/** Two eyes, or one in profile. `glow` makes them read through a visor. */
-export function drawEyes(
-  ctx: CanvasRenderingContext2D,
-  f: Skeleton,
-  color: number,
-  glow = 0,
-  squint = 0,
-): void {
+/** Two dark eyes, with a glowing iris for enchanted characters. */
+export function eyes(ctx: CanvasRenderingContext2D, f: Skeleton, ink: number, glow?: number): void {
+  const { head: h } = f;
+  const draw = (x: number, y: number): void => {
+    rect(ctx, x, y, 2, 2, ink);
+    if (glow !== undefined) dot(ctx, x, y, glow);
+  };
   if (f.back) return;
-  const { head } = f;
-  const eyeY = head.y + 0.4;
-  if (glow > 0) {
-    ell(ctx, head.x - 3.2, eyeY, 3.3, 2.2, glow, 0.18);
-    ell(ctx, head.x + 3.2, eyeY, 3.3, 2.2, glow, 0.18);
-  }
-  const h = 1.7 - squint * 0.7;
   if (f.side) {
-    ell(ctx, head.x + 3.6, eyeY, 1.5, h, color);
-    if (glow > 0) ell(ctx, head.x + 3.6, eyeY, 0.7, h * 0.6, glow);
+    draw(h.x + 3, h.y - 1);
     return;
   }
-  ell(ctx, head.x - 3.1, eyeY, 1.5, h, color);
-  ell(ctx, head.x + 3.1, eyeY, 1.5, h, color);
-  if (glow > 0) {
-    ell(ctx, head.x - 3.1, eyeY, 0.7, h * 0.6, glow);
-    ell(ctx, head.x + 3.1, eyeY, 0.7, h * 0.6, glow);
-  } else {
-    ell(ctx, head.x - 3.5, eyeY - 0.6, 0.5, 0.5, 0xf7faff, 0.85);
-    ell(ctx, head.x + 2.7, eyeY - 0.6, 0.5, 0.5, 0xf7faff, 0.85);
-  }
+  draw(h.x - 3, h.y - 1);
+  draw(h.x + 1, h.y - 1);
 }
 
-/** Short hair / default scalp for a class that is not wearing a helmet. */
-export function drawHair(
+/** Hair: a fringe on the flat views, a full cap from behind. */
+export function hair(
   ctx: CanvasRenderingContext2D,
   f: Skeleton,
   color: number,
-  style: 'short' | 'long' | 'wild' | 'bun' = 'short',
+  dark: number,
+  style: 'short' | 'long' | 'wild' = 'short',
 ): void {
-  const { head, headR } = f;
-  const dark = darken(color, 0.3);
-  const lit = lighten(color, 0.18);
+  const { head: h } = f;
   if (f.back) {
-    ell(ctx, head.x, head.y - 0.4, headR * 1.02, headR * 1.02, color);
-    ell(ctx, head.x - 2, head.y - 2.5, headR * 0.5, headR * 0.4, lit, 0.35);
-    if (style === 'long') {
-      rr(ctx, head.x - headR, head.y + 2, headR * 2, headR * 1.1, 4, color);
-      for (const dx of [-3.4, 0, 3.4]) {
-        seg(ctx, [pt(head.x + dx, head.y - 2), pt(head.x + dx * 0.8, head.y + headR)], 0.7, dark, 0.45);
-      }
-    }
-    if (style === 'bun') ell(ctx, head.x, head.y - headR * 0.9, 3.2, 3.2, color);
+    oval(ctx, h.x, h.y, f.headR + 0.8, f.headR + 0.4, color);
+    rect(ctx, h.x - 3, h.y + 2, 6, 4, color);
+    rect(ctx, h.x - 4, h.y - 1, 1, 5, dark);
+    rect(ctx, h.x + 3, h.y - 1, 1, 5, dark);
     return;
   }
-  // Fringe cap.
-  ctx.save();
-  ctx.beginPath();
-  ctx.ellipse(head.x, head.y, headR * 1.02, headR * 1.02, 0, Math.PI, Math.PI * 2);
-  ctx.fillStyle = css(color);
-  ctx.fill();
-  ctx.restore();
-  if (style === 'wild') {
-    poly(
-      ctx,
-      [
-        pt(head.x - headR, head.y - 2),
-        pt(head.x - headR - 1.6, head.y - 6),
-        pt(head.x - headR + 2, head.y - 4.2),
-        pt(head.x - 2, head.y - headR - 1.6),
-        pt(head.x + 1.5, head.y - headR + 0.4),
-        pt(head.x + headR + 1.4, head.y - 5),
-        pt(head.x + headR, head.y - 1.4),
-      ],
-      color,
-    );
+  if (f.side) {
+    rect(ctx, h.x - 5, h.y - 4, 5, 3, color);
+    rect(ctx, h.x - 6, h.y - 1, 2, 3, color);
+    rect(ctx, h.x - 6, h.y, 1, 2, dark);
+    if (style === 'long') rect(ctx, h.x - 7, h.y + 1, 2, 6, color);
+    return;
   }
+  rect(ctx, h.x - 5, h.y - 5, 10, 2, color);
+  rect(ctx, h.x - 5, h.y - 3, 2, 2, color);
+  rect(ctx, h.x + 3, h.y - 3, 2, 2, color);
+  rect(ctx, h.x - 3, h.y - 4, 3, 1, dark);
   if (style === 'long') {
-    rr(ctx, head.x - headR - 1.4, head.y - 2, 3.4, headR * 1.5, 1.6, color);
-    rr(ctx, head.x + headR - 2, head.y - 2, 3.4, headR * 1.5, 1.6, color);
+    rect(ctx, h.x - 6, h.y - 2, 2, 7, color);
+    rect(ctx, h.x + 4, h.y - 2, 2, 7, color);
+  } else if (style === 'wild') {
+    rect(ctx, h.x - 6, h.y - 4, 2, 2, color);
+    rect(ctx, h.x + 4, h.y - 4, 2, 2, color);
   }
-  // Fringe notches.
-  poly(
-    ctx,
-    [
-      pt(head.x - headR, head.y - 1),
-      pt(head.x - 3, head.y - 3.6),
-      pt(head.x - 0.4, head.y - 1.2),
-      pt(head.x + 2.6, head.y - 4),
-      pt(head.x + headR, head.y - 1),
-      pt(head.x + headR, head.y - 3),
-      pt(head.x - headR, head.y - 4),
-    ],
-    dark,
-    0.55,
-  );
 }
 
-export function shadowUnder(ctx: CanvasRenderingContext2D, f: Skeleton): void {
-  ell(ctx, f.cx, GROUND + 2.2, 12, 3.2, 0x000000, 0.22);
+/**
+ * Boot facing with the stride: in profile the toe points forward, flat views
+ * keep a chunky square boot. `facing` is +1 for a side view looking right.
+ */
+export function boot(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  leather: number,
+  dark: number,
+  side: boolean,
+): void {
+  const bx = Math.round(x);
+  const by = Math.round(y);
+  // `y` is the ankle joint; the boot swallows it and the sole lands on the
+  // ground line one row below, leaving the last row for the outline.
+  rect(ctx, bx - 2, by - 2, 4, 3, leather);
+  rect(ctx, bx - 2, by - 2, 1, 2, dark);
+  rect(ctx, bx - 2, by + 1, 4, 1, dark);
+  if (side) {
+    rect(ctx, bx + 2, by - 1, 1, 2, leather);
+    rect(ctx, bx + 2, by + 1, 1, 1, dark);
+  } else {
+    rect(ctx, bx + 2, by - 1, 1, 2, dark);
+  }
 }
+
+/** A flat hand: skin at the end of a sleeve. */
+export function hand(ctx: CanvasRenderingContext2D, x: number, y: number, skin: number, dark: number): void {
+  rect(ctx, x - 1, y - 1, 3, 3, skin);
+  rect(ctx, x - 1, y + 1, 3, 1, dark);
+}
+
+export { disc, dot, oval, rect };
