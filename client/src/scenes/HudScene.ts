@@ -7,6 +7,7 @@ import {
   WEAPONS,
 } from '@shared';
 import { C, css } from '../art/palette';
+import { ART_INV } from '../art/pixel';
 import { PLAYER_UI_SCALE, ensurePlayerLook, playerKey } from '../art/sprites';
 import { Minimap } from '../game/Minimap';
 import { TouchControls } from '../input/TouchControls';
@@ -119,7 +120,7 @@ export class HudScene extends Phaser.Scene {
 
     this.crosshair = this.add
       .image(0, 0, 'fx_ring')
-      .setScale(0.2)
+      .setScale(0.2 * ART_INV)
       .setAlpha(0.5)
       .setDepth(920)
       .setVisible(!coarse);

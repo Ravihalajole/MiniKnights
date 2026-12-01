@@ -5,6 +5,7 @@ import {
   type WeaponDef,
 } from '@shared';
 import { C } from '../art/palette';
+import { ART_INV } from '../art/pixel';
 import { Sfx, weaponSfx } from '../audio/sfx';
 import { fireLaser } from './Laser';
 import type { Juice } from './Juice';
@@ -74,7 +75,7 @@ export class Projectiles {
     this.juice = juice;
     this.hooks = hooks;
     for (let i = 0; i < MAX_PROJECTILES; i++) {
-      const img = scene.add.image(0, 0, 'fx_bullet').setVisible(false).setDepth(22);
+      const img = scene.add.image(0, 0, 'fx_bullet').setScale(ART_INV).setVisible(false).setDepth(22);
       this.shots.push({
         active: false,
         img,
@@ -134,7 +135,7 @@ export class Projectiles {
       .setPosition(x, y)
       .setTint(def.kind === 'saw' ? C.silver : def.color)
       .setRotation(angle)
-      .setScale(scale)
+      .setScale(scale * ART_INV)
       .setAlpha(1)
       .setBlendMode(def.kind === 'flame' ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL)
       .setVisible(true);

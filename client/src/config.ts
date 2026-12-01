@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { Capacitor } from '@capacitor/core';
-import { VIEW_H } from '@shared';
+import { RENDER_SCALE, VIEW_H } from '@shared';
 import { chooseGameWidth } from './view';
 import { BootScene } from './scenes/BootScene';
 import { MenuScene } from './scenes/MenuScene';
@@ -30,11 +30,15 @@ export function createGame(parent: string): Phaser.Game {
   const rawW = native ? Math.max(window.screen.width, window.screen.height) : window.innerWidth;
   const rawH = native ? Math.min(window.screen.width, window.screen.height) : window.innerHeight;
   const gameW = chooseGameWidth(rawW, rawH);
+  // Logical layout stays 960×540; the backing store is denser so the same
+  // picture is drawn with RENDER_SCALE× the pixels.
+  const canvasW = Math.round(gameW * RENDER_SCALE);
+  const canvasH = Math.round(VIEW_H * RENDER_SCALE);
   return new Phaser.Game({
     type: forceCanvas ? Phaser.CANVAS : Phaser.AUTO,
     parent,
-    width: gameW,
-    height: VIEW_H,
+    width: canvasW,
+    height: canvasH,
     backgroundColor: '#0b0e14',
     // Smooth (non pixel-art) presentation: textures are anti-aliased when forged.
     pixelArt: false,
@@ -43,8 +47,8 @@ export function createGame(parent: string): Phaser.Game {
     scale: {
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH,
-      width: gameW,
-      height: VIEW_H,
+      width: canvasW,
+      height: canvasH,
     },
     render: {
       powerPreference: 'high-performance',

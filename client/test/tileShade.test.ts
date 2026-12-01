@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Tile } from '@shared';
+import { RENDER_SCALE, Tile } from '@shared';
 import { paintWallShadows } from '../src/art/tileShade';
 
 interface Draw {
@@ -25,8 +25,8 @@ describe('wall contact shadows', () => {
       tiles: [Tile.Wall, Tile.Floor, Tile.Floor, Tile.Floor],
     });
     expect(draws).toEqual([
-      { key: 'tile_wall_shade', x: 0, y: 29 },
-      { key: 'tile_wall_shade_side', x: 30, y: 0 },
+      { key: 'tile_wall_shade', x: 0, y: 29 * RENDER_SCALE },
+      { key: 'tile_wall_shade_side', x: 30 * RENDER_SCALE, y: 0 },
     ]);
   });
 
@@ -45,8 +45,8 @@ describe('wall contact shadows', () => {
     ];
     paintWallShadows(fakeRt(draws), { width: 4, height: 3, tiles }, { x: 1, y: 1, w: 1, h: 1 });
     expect(draws).toEqual([
-      { key: 'tile_wall_shade', x: 0, y: 29 },
-      { key: 'tile_wall_shade_side', x: 30, y: 0 },
+      { key: 'tile_wall_shade', x: 0, y: 29 * RENDER_SCALE },
+      { key: 'tile_wall_shade_side', x: 30 * RENDER_SCALE, y: 0 },
     ]);
   });
 });

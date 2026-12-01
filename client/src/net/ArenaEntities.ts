@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { ENT, EV, TILE_SIZE, powerWeaponAt, type Ent, type Ev } from '@shared';
 import { C } from '../art/palette';
+import { ART_INV } from '../art/pixel';
 import { weaponKey } from '../art/sprites';
 import { Sfx } from '../audio/sfx';
 import type { Juice } from '../game/Juice';
@@ -51,7 +52,7 @@ export class ArenaEntities {
 
   private syncCrate(e: Ent): void {
     if (!this.crate) {
-      this.crate = this.scene.add.image(e[2], e[3], 'chest').setDepth(e[3] + 2);
+      this.crate = this.scene.add.image(e[2], e[3], 'chest').setScale(ART_INV).setDepth(e[3] + 2);
       this.crateRing = this.scene.add
         .image(e[2], e[3], 'fx_ring')
         .setTint(C.gold)
@@ -71,13 +72,13 @@ export class ArenaEntities {
       .setDepth(e[3] + 1)
       .setVisible(state !== 2)
       .setAlpha(state === 0 ? 0.18 + 0.12 * Math.sin(this.pulse * 8) : 0.35 + 0.2 * Math.sin(this.pulse * 3))
-      .setScale(state === 1 ? 1.1 + 0.1 * Math.sin(this.pulse * 3) : 0.8);
+      .setScale((state === 1 ? 1.1 + 0.1 * Math.sin(this.pulse * 3) : 0.8) * ART_INV);
   }
 
   private syncWeapon(id: number, e: Ent): void {
     let img = this.weapons.get(id);
     if (!img) {
-      img = this.scene.add.image(e[2], e[3], weaponKey(powerWeaponAt(e[11]))).setDepth(e[3] + 1).setScale(1.15);
+      img = this.scene.add.image(e[2], e[3], weaponKey(powerWeaponAt(e[11]))).setDepth(e[3] + 1).setScale(1.15 * ART_INV);
       this.scene.tweens.add({ targets: img, y: e[3] - 4, yoyo: true, repeat: -1, duration: 700 });
       this.weapons.set(id, img);
     }
@@ -91,7 +92,7 @@ export class ArenaEntities {
       this.invaders.set(id, img);
     }
     const pct = e[8] > 0 ? Math.max(0, e[7] / e[8]) : 0;
-    img.setPosition(e[2], e[3]).setDepth(e[3] + 1).setAlpha(0.55 + 0.45 * pct).setScale(0.8);
+    img.setPosition(e[2], e[3]).setDepth(e[3] + 1).setAlpha(0.55 + 0.45 * pct).setScale(0.8 * ART_INV);
   }
 
   private syncFire(id: number, e: Ent): void {
@@ -101,7 +102,7 @@ export class ArenaEntities {
         .image(e[2], e[3], 'fx_glow')
         .setTint(C.ember)
         .setBlendMode(Phaser.BlendModes.ADD)
-        .setScale(0.3)
+        .setScale(0.3 * ART_INV)
         .setDepth(e[3] + 1);
       this.fires.set(id, img);
     }
@@ -109,7 +110,7 @@ export class ArenaEntities {
       .setPosition(e[2], e[3])
       .setDepth(e[3] + 1)
       .setAlpha(0.35 + 0.2 * Math.sin(this.pulse * 9 + id))
-      .setScale(0.26 + 0.05 * Math.sin(this.pulse * 7 + id));
+      .setScale((0.26 + 0.05 * Math.sin(this.pulse * 7 + id)) * ART_INV);
   }
 
   private sweep(map: Map<number, Phaser.GameObjects.Image>, seen: Set<number>): void {
@@ -144,7 +145,7 @@ export class ArenaEntities {
             .image(x, y, 'fx_pixel')
             .setTint(C.stoneLit)
             .setAlpha(0.65)
-            .setScale(6)
+            .setScale(6 * ART_INV)
             .setDepth(y + 1);
           this.scene.tweens.add({
             targets: chip,

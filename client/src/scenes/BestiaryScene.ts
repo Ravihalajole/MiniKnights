@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { BOSS, ENEMY_DEFS, ENEMY_LIST, VIEW_H, VIEW_W } from '@shared';
 import { C } from '../art/palette';
+import { ART_INV } from '../art/pixel';
 import { Sfx } from '../audio/sfx';
 import { button, label, panel } from '../ui/theme';
 import { centerUiCamera, uiLeft, uiWidth } from '../view';
@@ -56,7 +57,7 @@ export class BestiaryScene extends Phaser.Scene {
     const bx = startX;
     const by = 78 + 2 * (CARD_H + 14);
     panel(this, bx, by, CARD_W * 4 + 18 * 3, 64, C.ink, 0.94);
-    const boss = this.add.image(bx + 44, by + 32, 'boss_warden').setScale(0.52).setDepth(2);
+    const boss = this.add.image(bx + 44, by + 32, 'boss_warden').setScale(0.52 * ART_INV).setDepth(2);
     this.sprites.push({ img: boss, baseY: by + 32, phase: 0.3 });
     label(this, bx + 92, by + 10, BOSS.name, { size: 14, color: C.lava, bold: true, letterSpacing: 2 });
     label(this, bx + 92, by + 30, 'Three phases: slam, laser sweep, lava vents, pillar throws and summons.', {
@@ -88,7 +89,7 @@ export class BestiaryScene extends Phaser.Scene {
     glow.lineStyle(1, def.color, 0.5);
     glow.strokeRect(x + 1, y + 1, CARD_W - 2, CARD_H - 2);
 
-    const img = this.add.image(x + 34, y + 30, KEYS[id] ?? 'enemy_slime').setScale(1.05).setDepth(2);
+    const img = this.add.image(x + 34, y + 30, KEYS[id] ?? 'enemy_slime').setScale(1.05 * ART_INV).setDepth(2);
     this.sprites.push({ img, baseY: y + 30, phase: def.name.length * 0.7 });
     label(this, x + 62, y + 12, def.name.toUpperCase(), { size: 12, color: def.color, bold: true, letterSpacing: 1 });
     label(this, x + 62, y + 30, `HP ${def.hp}  ·  DMG ${def.damage}`, { size: 8, color: C.steel });

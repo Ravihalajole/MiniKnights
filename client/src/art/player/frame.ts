@@ -3,11 +3,11 @@
  * Pure canvas code with no Phaser import, so it can be rendered by the art
  * preview tool outside the game.
  */
+import { drawKnightBitmap } from './bitmap';
 import { shade } from './palette';
 import { bar, dot, rect } from './pixels';
 import { drawEngineerBody, drawEngineerHead } from './engineer';
 import { drawHeadgear } from './hats';
-import { drawKnightBody, drawKnightHead } from './knight';
 import { buildSkeleton, type Skeleton } from './rig';
 import { poseFor } from './pose';
 import type { AnimState, Dir } from './pose';
@@ -56,16 +56,27 @@ export interface FrameRequest {
   frame: number;
   look: Look;
   palette: Palette;
+  /**
+   * Loaded plumed-knight sheet. Required for the knight; ignored by the
+   * procedural classes.
+   */
+  bitmap?: CanvasImageSource;
 }
 
 /** Paints one frame in the 48×48 authoring space. */
 export function drawPlayerFrame(ctx: CanvasRenderingContext2D, req: FrameRequest): void {
   const f = buildSkeleton(poseFor(req.state, req.frame), req.dir);
   const pal = req.palette;
+  if (req.classId === 'knight') {
+    if (!req.bitmap) throw new Error('[MK] knight bitmap sheet is not loaded');
+    drawKnightBitmap(ctx, req.bitmap, 48, req.dir, req.state, req.frame, pal.cloth);
+    // The helm is part of the bitmap, so only a chest pattern goes on top.
+    // Hats are not offered for the knight: the suit colour recolours the
+    // whole armour instead.
+    drawPattern(ctx, f, pal, req.look);
+    return;
+  }
   switch (req.classId) {
-    case 'knight':
-      drawKnightBody(ctx, f, pal);
-      break;
     case 'wizard':
       drawWizardBody(ctx, f, pal);
       break;
@@ -81,9 +92,6 @@ export function drawPlayerFrame(ctx: CanvasRenderingContext2D, req: FrameRequest
   rect(ctx, f.neck.x - 1, f.chest.y - 4, 2, 4, pal.clothDark);
   rect(ctx, f.neck.x - 2, f.chest.y - 2, 4, 1, pal.clothDark);
   switch (req.classId) {
-    case 'knight':
-      drawKnightHead(ctx, f, pal, req.look);
-      break;
     case 'wizard':
       drawWizardHead(ctx, f, pal, req.look);
       break;

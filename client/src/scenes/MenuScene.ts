@@ -10,6 +10,7 @@ import {
 } from '@shared';
 import { C, css } from '../art/palette';
 import { PLAYER_UI_SCALE, ensurePlayerLook, playerKey } from '../art/sprites';
+import { ART_INV } from '../art/pixel';
 import { Sfx } from '../audio/sfx';
 import { loadSettings, saveSettings } from '../settings';
 import { loadProfile } from '../profile';
@@ -176,7 +177,7 @@ export class MenuScene extends Phaser.Scene {
       const ember = this.add
         .image(x, VIEW_H + 10, 'fx_pixel')
         .setTint(i % 4 === 0 ? C.gold : C.ember)
-        .setScale(s)
+        .setScale(s * ART_INV)
         .setAlpha(0.25 + Math.random() * 0.4)
         .setBlendMode(Phaser.BlendModes.ADD);
       this.tweens.add({
@@ -197,7 +198,7 @@ export class MenuScene extends Phaser.Scene {
     const glow = this.add
       .image(VIEW_W / 2, 58, 'fx_glow')
       .setTint(C.ember)
-      .setScale(5, 1.7)
+      .setScale(5 * ART_INV, 1.7 * ART_INV)
       .setAlpha(0.1)
       .setBlendMode(Phaser.BlendModes.ADD);
     this.tweens.add({ targets: glow, alpha: 0.17, duration: 1800, yoyo: true, repeat: -1 });

@@ -1,4 +1,5 @@
-import { DESIGN_W, centerUiCamera, chooseGameWidth, gameWidth, sideInset, uiLeft, uiRight, uiWidth } from '../src/view';
+import { RENDER_SCALE } from '@shared';
+import { DESIGN_W, DESIGN_H, centerUiCamera, chooseGameWidth, gameWidth, sideInset, uiLeft, uiRight, uiWidth } from '../src/view';
 
 describe('wide canvas layout', () => {
   afterEach(() => {
@@ -27,25 +28,40 @@ describe('wide canvas layout', () => {
     expect(chooseGameWidth(1280, -1)).toBe(DESIGN_W);
   });
 
-  it('scrolls a UI camera left so the 960-wide layout stays centred', () => {
-    chooseGameWidth(2400, 1080);
-    let scrollX = Number.NaN;
-    centerUiCamera({
-      setScroll(x: number) {
-        scrollX = x;
+  function cameraProbe() {
+    const seen = { zoom: Number.NaN, cx: Number.NaN, cy: Number.NaN };
+    return {
+      seen,
+      cam: {
+        setScroll() {
+          /* superseded by centreOn */
+        },
+        setZoom(zoom: number) {
+          seen.zoom = zoom;
+        },
+        centerOn(x: number, y: number) {
+          seen.cx = x;
+          seen.cy = y;
+        },
       },
-    });
-    expect(scrollX).toBe(-120);
+    };
+  }
+
+  it('scales the UI camera and centres the 960 layout on a wide screen', () => {
+    chooseGameWidth(2400, 1080);
+    const { seen, cam } = cameraProbe();
+    centerUiCamera(cam);
+    expect(seen.zoom).toBe(RENDER_SCALE);
+    // The extra side strips keep the 960-wide layout centred.
+    expect(seen.cx).toBe(DESIGN_W / 2);
+    expect(seen.cy).toBe(DESIGN_H / 2);
   });
 
-  it('leaves a 16:9 UI camera alone', () => {
+  it('keeps the same UI camera scale on a 16:9 screen', () => {
     chooseGameWidth(1280, 720);
-    let touched = false;
-    centerUiCamera({
-      setScroll() {
-        touched = true;
-      },
-    });
-    expect(touched).toBe(false);
+    const { seen, cam } = cameraProbe();
+    centerUiCamera(cam);
+    expect(seen.zoom).toBe(RENDER_SCALE);
+    expect(seen.cx).toBe(DESIGN_W / 2);
   });
 });

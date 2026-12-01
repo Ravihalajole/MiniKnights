@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { CLASS_LIST, CLASSES, VIEW_H, VIEW_W, WEAPON_LIST, type ClassId } from '@shared';
 import { C, RARITY_COLOR, css } from '../art/palette';
 import { DIRS, FRAMES, PLAYER_UI_SCALE, STATES, playerKey, weaponKey } from '../art/sprites';
+import { ART_INV } from '../art/pixel';
 import { requiredKeys } from '../art/textures';
 import { Sfx } from '../audio/sfx';
 import { label, textStyle } from '../ui/theme';
@@ -209,7 +210,7 @@ export class ArtScene extends Phaser.Scene {
       const row = Math.floor(i / 2);
       const x = 90 + col * 430;
       const y = 96 + row * 50;
-      const img = this.add.image(x, y + 12, weaponKey(w.id)).setScale(1.5);
+      const img = this.add.image(x, y + 12, weaponKey(w.id)).setScale(1.5 * ART_INV);
       this.content.add(img);
       this.addText(x + 78, y - 4, w.name.toUpperCase(), 10, RARITY_COLOR[w.rarity] ?? C.bone, 0);
       this.addText(
@@ -269,7 +270,7 @@ export class ArtScene extends Phaser.Scene {
     });
 
     this.addText(24, 78, 'ADDITIVE LIGHT, SPARKS, CASINGS AND SCREEN OVERLAYS', 8, C.steel, 0);
-    const demo = this.add.image(820, 452, 'fx_muzzle').setScale(2).setBlendMode(Phaser.BlendModes.ADD);
+    const demo = this.add.image(820, 452, 'fx_muzzle').setScale(2 * ART_INV).setBlendMode(Phaser.BlendModes.ADD);
     this.content.add(demo);
     this.tweens.add({ targets: demo, angle: 360, duration: 3200, repeat: -1 });
     this.addText(820, 480, 'fx_muzzle · additive, rotating', 8, C.steel);

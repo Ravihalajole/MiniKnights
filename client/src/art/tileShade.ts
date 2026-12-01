@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { TILE_SIZE, Tile } from '@shared';
+import { RENDER_SCALE, TILE_SIZE, Tile } from '@shared';
 
 export interface ShadowGrid {
   width: number;
@@ -33,10 +33,11 @@ export function paintWallShadows(
   for (let y = region.y; y < region.y + region.h; y++) {
     for (let x = region.x; x < region.x + region.w; x++) {
       if (grid.tiles[y * grid.width + x] !== Tile.Wall) continue;
-      const lx = (x - region.x) * TILE_SIZE;
-      const ly = (y - region.y) * TILE_SIZE;
-      if (!solid(x, y + 1)) rt.batchDraw('tile_wall_shade', lx, ly + TILE_SIZE - 3);
-      if (!solid(x + 1, y)) rt.batchDraw('tile_wall_shade_side', lx + TILE_SIZE - 2, ly);
+      // Baked at the texture density, so RT-local pixels are world × scale.
+      const lx = (x - region.x) * TILE_SIZE * RENDER_SCALE;
+      const ly = (y - region.y) * TILE_SIZE * RENDER_SCALE;
+      if (!solid(x, y + 1)) rt.batchDraw('tile_wall_shade', lx, ly + (TILE_SIZE - 3) * RENDER_SCALE);
+      if (!solid(x + 1, y)) rt.batchDraw('tile_wall_shade_side', lx + (TILE_SIZE - 2) * RENDER_SCALE, ly);
     }
   }
 }

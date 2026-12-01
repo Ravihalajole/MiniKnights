@@ -1,7 +1,11 @@
 import Phaser from 'phaser';
+import { RENDER_SCALE } from '@shared';
 import { css, rgba } from './palette';
 
 export type Ctx = CanvasRenderingContext2D;
+
+/** World display scale for a texture forged at `RENDER_SCALE`. */
+export const ART_INV = 1 / RENDER_SCALE;
 
 export interface TextureOptions {
   /** Render at this multiple of the logical size, so sprites can show more detail. */
@@ -15,8 +19,9 @@ export interface TextureOptions {
 /**
  * Paint a texture from code. By default every shape is rendered at 2× and
  * box-filtered down, which removes the hard pixel-art jaggies while leaving
- * the authoring coordinates untouched. `artScale` additionally stores a
- * higher-resolution source for sprites that are displayed larger than 1×.
+ * the authoring coordinates untouched. `artScale` stores the texture at the
+ * game-wide `RENDER_SCALE`, so the same drawing code gains real pixels on a
+ * high-density phone; world sprites then use `ART_INV` to keep their size.
  */
 export function makeTexture(
   scene: Phaser.Scene,
@@ -26,10 +31,10 @@ export function makeTexture(
   draw: (ctx: Ctx) => void,
   opts: TextureOptions = {},
 ): void {
-  const artScale = Math.max(1, Math.round(opts.artScale ?? 1));
+  const artScale = Math.max(1, opts.artScale ?? RENDER_SCALE);
   const ss = Math.max(1, Math.min(4, Math.round(opts.superSample ?? 2)));
-  const texW = w * artScale;
-  const texH = h * artScale;
+  const texW = Math.round(w * artScale);
+  const texH = Math.round(h * artScale);
   if (scene.textures.exists(key)) scene.textures.remove(key);
   const tex = scene.textures.createCanvas(key, texW, texH);
   if (!tex) {
@@ -258,20 +263,31 @@ export function dither(
   ctx.globalAlpha = 1;
 }
 
-/** Adds a 1 px outline around all opaque pixels. */
-export function outline(ctx: Ctx, w: number, h: number, color: number): void {
-  const img = ctx.getImageData(0, 0, w, h);
+/**
+ * Adds a 1 px outline around all opaque pixels.
+ *
+ * Textures are forged at `RENDER_SCALE`, so the drawing context's backing
+ * store is larger than the logical size the art code authors. The outline is
+ * applied in backing-store pixels, which keeps it exactly one texture texel
+ * thick at every density.
+ */
+export function outline(ctx: Ctx, color: number): void {
+  const canvas = (ctx as Ctx & { canvas?: { width: number; height: number } }).canvas;
+  const tw = canvas?.width ?? 0;
+  const th = canvas?.height ?? 0;
+  if (!tw || !th) return;
+  const img = ctx.getImageData(0, 0, tw, th);
   const src = new Uint8ClampedArray(img.data);
   const r = (color >> 16) & 0xff;
   const g = (color >> 8) & 0xff;
   const b = color & 0xff;
   const alphaAt = (x: number, y: number): number => {
-    if (x < 0 || y < 0 || x >= w || y >= h) return 0;
-    return src[(y * w + x) * 4 + 3] as number;
+    if (x < 0 || y < 0 || x >= tw || y >= th) return 0;
+    return src[(y * tw + x) * 4 + 3] as number;
   };
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const i = (y * w + x) * 4;
+  for (let y = 0; y < th; y++) {
+    for (let x = 0; x < tw; x++) {
+      const i = (y * tw + x) * 4;
       if ((src[i + 3] as number) > 20) continue;
       if (
         alphaAt(x - 1, y) > 60 ||

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
-import { MAP_PX_H, MAP_PX_W, TILE_SIZE, Tile, type MapDef } from '@shared';
+import { MAP_PX_H, MAP_PX_W, RENDER_SCALE, TILE_SIZE, Tile, type MapDef } from '@shared';
 import { C, css } from '../art/palette';
+import { ART_INV, makeTexture } from '../art/pixel';
 import type { Player } from './Player';
 import type { PropSystem } from './Props';
 
@@ -28,33 +29,37 @@ export class Minimap {
     this.height = map.height * CELL;
 
     const key = 'minimap_base';
-    if (scene.textures.exists(key)) scene.textures.remove(key);
-    const tex = scene.textures.createCanvas(key, this.width, this.height);
-    if (!tex) throw new Error('[MK] minimap canvas failed');
-    const ctx = tex.getContext();
-    ctx.imageSmoothingEnabled = false;
-    ctx.fillStyle = css(C.ink);
-    ctx.fillRect(0, 0, this.width, this.height);
-    for (let ty = 0; ty < map.height; ty++) {
-      for (let tx = 0; tx < map.width; tx++) {
-        const t = map.tiles[ty * map.width + tx] ?? Tile.Floor;
-        let color: number | null = null;
-        if (t === Tile.Wall || t === Tile.Door) color = C.stone;
-        else if (t === Tile.Lava) color = C.lava;
-        else if (t === Tile.Chasm) color = C.void;
-        else if (t === Tile.Bush) color = C.moss;
-        else if (t === Tile.Spike) color = C.steel;
-        else if (t === Tile.Pad) color = C.ice;
-        else if (t === Tile.Teleport) color = C.arcane;
-        else if (t === Tile.Crumble) color = C.stoneLit;
-        if (color === null) continue;
-        ctx.fillStyle = css(color);
-        ctx.fillRect(tx * CELL, ty * CELL, CELL, CELL);
-      }
-    }
-    tex.refresh();
+    makeTexture(
+      scene,
+      key,
+      this.width,
+      this.height,
+      (ctx) => {
+        ctx.imageSmoothingEnabled = false;
+        ctx.fillStyle = css(C.ink);
+        ctx.fillRect(0, 0, this.width, this.height);
+        for (let ty = 0; ty < map.height; ty++) {
+          for (let tx = 0; tx < map.width; tx++) {
+            const t = map.tiles[ty * map.width + tx] ?? Tile.Floor;
+            let color: number | null = null;
+            if (t === Tile.Wall || t === Tile.Door) color = C.stone;
+            else if (t === Tile.Lava) color = C.lava;
+            else if (t === Tile.Chasm) color = C.void;
+            else if (t === Tile.Bush) color = C.moss;
+            else if (t === Tile.Spike) color = C.steel;
+            else if (t === Tile.Pad) color = C.ice;
+            else if (t === Tile.Teleport) color = C.arcane;
+            else if (t === Tile.Crumble) color = C.stoneLit;
+            if (color === null) continue;
+            ctx.fillStyle = css(color);
+            ctx.fillRect(tx * CELL, ty * CELL, CELL, CELL);
+          }
+        }
+      },
+      { artScale: RENDER_SCALE, superSample: 1, nearest: true },
+    );
 
-    this.base = scene.add.image(x, y, key).setOrigin(0, 0).setDepth(10);
+    this.base = scene.add.image(x, y, key).setOrigin(0, 0).setScale(ART_INV).setDepth(10);
     this.dynamic = scene.add.graphics().setDepth(11);
     this.frame = scene.add.graphics().setDepth(12);
     this.frame.lineStyle(2, C.steel, 0.9);
@@ -68,6 +73,7 @@ export class Minimap {
         fontFamily: 'monospace',
         fontSize: '9px',
         color: '#9aa8bc',
+        resolution: RENDER_SCALE,
       })
       .setDepth(13);
   }

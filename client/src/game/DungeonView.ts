@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
-import { TILE_SIZE, Tile, type DungeonFloor, type DungeonRoom } from '@shared';
+import { RENDER_SCALE, TILE_SIZE, Tile, type DungeonFloor, type DungeonRoom } from '@shared';
 import { C } from '../art/palette';
+import { ART_INV } from '../art/pixel';
 import { paintWallShadows } from '../art/tileShade';
 
 interface RoomLayer {
@@ -30,7 +31,7 @@ export class DungeonView {
     const glow = scene.add
       .image((floor.width * TILE_SIZE) / 2, (floor.height * TILE_SIZE) / 2, 'fx_glow')
       .setTint(floor.theme === 'ember' ? C.ember : floor.theme === 'frozen' ? C.ice : C.arcane)
-      .setScale(20, 16)
+      .setScale(20 * ART_INV, 16 * ART_INV)
       .setAlpha(0.035)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setDepth(780);
@@ -41,15 +42,16 @@ export class DungeonView {
     const px = room.x * TILE_SIZE;
     const py = room.y * TILE_SIZE;
     const rt = this.scene.add
-      .renderTexture(px, py, room.w * TILE_SIZE, room.h * TILE_SIZE)
+      .renderTexture(px, py, room.w * TILE_SIZE * RENDER_SCALE, room.h * TILE_SIZE * RENDER_SCALE)
       .setOrigin(0, 0)
+      .setScale(ART_INV)
       .setDepth(0);
     rt.beginDraw();
     for (let y = room.y; y < room.y + room.h; y++) {
       for (let x = room.x; x < room.x + room.w; x++) {
         const t = this.floor.tiles[y * this.floor.width + x] ?? Tile.Wall;
-        const vx = (x - room.x) * TILE_SIZE;
-        const vy = (y - room.y) * TILE_SIZE;
+        const vx = (x - room.x) * TILE_SIZE * RENDER_SCALE;
+        const vy = (y - room.y) * TILE_SIZE * RENDER_SCALE;
         const variant = (x * 7 + y * 13) % 3;
         if (t === Tile.Wall) rt.batchDraw(`tile_wall_${variant}`, vx, vy);
         else if (t === Tile.Door) rt.batchDraw('tile_door', vx, vy);
@@ -73,7 +75,11 @@ export class DungeonView {
       if (def.x < px || def.x >= px + room.w * TILE_SIZE) continue;
       if (def.y < py || def.y >= py + room.h * TILE_SIZE) continue;
       if (def.kind === 'torch') {
-        const img = this.scene.add.image(def.x + 16, def.y + 16, 'torch_0').setOrigin(0.5).setDepth(def.y + 20);
+        const img = this.scene.add
+          .image(def.x + 16, def.y + 16, 'torch_0')
+          .setScale(ART_INV)
+          .setOrigin(0.5)
+          .setDepth(def.y + 20);
         torches.push({ img, phase: (def.id * 1.7) % 2 });
         continue;
       }
@@ -92,11 +98,12 @@ export class DungeonView {
       if (!key) continue;
       this.scene.add
         .image(def.x + def.w / 2, def.y + def.h - 3, 'fx_shadow')
-        .setScale(def.w / 32, def.h / 24)
+        .setScale((def.w / 32) * ART_INV, (def.h / 24) * ART_INV)
         .setAlpha(0.5)
         .setDepth(def.y - 1);
       const img = this.scene.add
         .image(def.x + def.w / 2, def.y + def.h / 2, key)
+        .setScale(ART_INV)
         .setOrigin(0.5)
         .setDepth(def.y + def.h);
       if (def.kind === 'chest' || def.kind === 'shrine') props.set(def.id, img);

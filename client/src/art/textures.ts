@@ -6,6 +6,7 @@ import { generatePropTextures } from './props';
 import { generateFxTextures } from './fx';
 import { generateEnemyTextures } from './enemies';
 import { TOUCH_ICON_KEYS, generateIconTextures } from './icons';
+import { KNIGHT_SHEET_KEY } from './player/bitmap';
 
 export interface AssetAudit {
   total: number;
@@ -13,7 +14,7 @@ export interface AssetAudit {
 }
 
 export function requiredKeys(): string[] {
-  const keys: string[] = [];
+  const keys: string[] = [KNIGHT_SHEET_KEY];
   for (const classId of ['knight', 'wizard', 'rogue', 'engineer'] as const) {
     for (const dir of DIRS) {
       for (const state of STATES) {

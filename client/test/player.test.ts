@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { RENDER_SCALE } from '@shared';
 
 // The sprite module pulls in the scale constants from Phaser; stub it so the
 // rig can be exercised as plain canvas code.
@@ -40,6 +41,7 @@ class RecordingContext {
   lineWidth = 1;
   lineCap = 'butt';
   lineJoin = 'miter';
+  readonly canvas = { width: 96, height: 96 };
   /** Every colour handed to fill() or stroke(), in paint order. */
   readonly paints: { color: string; alpha: number }[] = [];
 
@@ -54,6 +56,15 @@ class RecordingContext {
   restore(): void {}
   translate(): void {}
   scale(): void {}
+  drawImage(): void {
+    // The bitmap knight only draws the supplied sheet; record that fact so a
+    // test can tell it apart from the procedural classes.
+    this.paints.push({ color: 'bitmap', alpha: 1 });
+  }
+  getImageData(_x: number, _y: number, w: number, h: number): ImageData {
+    return { data: new Uint8ClampedArray(w * h * 4), width: w, height: h } as ImageData;
+  }
+  putImageData(): void {}
   fillRect(): void {
     // The pixel-art primitives paint with fillRect rather than paths.
     this.paints.push({ color: String(this.fillStyle), alpha: this.globalAlpha });
@@ -70,6 +81,8 @@ class RecordingContext {
   }
 }
 
+const FAKE_BITMAP = {} as CanvasImageSource;
+
 function paint(classId: ClassId, dir: Dir, state: AnimState, frame: number, look: Look) {
   const ctx = new RecordingContext();
   drawPlayerFrame(ctx as unknown as CanvasRenderingContext2D, {
@@ -79,6 +92,7 @@ function paint(classId: ClassId, dir: Dir, state: AnimState, frame: number, look
     frame,
     look,
     palette: buildPalette(classId, 0x4fa3ff, 0x4fa3ff, 0xf7faff),
+    bitmap: classId === 'knight' ? FAKE_BITMAP : undefined,
   });
   return ctx.paints;
 }
@@ -170,35 +184,39 @@ describe('player palette and rendering', () => {
     expect(new Set(pals.map((p) => p.boot)).size).toBeGreaterThan(2);
   });
 
-  it('paints the signature material of every class', () => {
+  it('paints the signature material of every procedural class', () => {
     const signature = {
-      knight: 'metal',
       wizard: 'trim',
       rogue: 'leather',
       engineer: 'metal',
     } as const;
-    for (const classId of CLASSES) {
+    for (const classId of ['wizard', 'rogue', 'engineer'] as const) {
       const paints = paint(classId, 'down', 'idle', 0, NO_LOOK);
       const colors = new Set(paints.map((p) => p.color));
       const pal = buildPalette(classId, 0x4fa3ff, 0x4fa3ff, 0xf7faff);
       expect(colors.has(css(pal.cloth)), `${classId} cloth`).toBe(true);
       expect(colors.has(css(pal[signature[classId]])), `${classId} ${signature[classId]}`).toBe(true);
-      // The knight and the engineer are fully helmed; the other two show a face.
+      // The wizard and the rogue show a face; the engineer is fully helmed.
       if (classId === 'wizard' || classId === 'rogue') {
         expect(colors.has(css(pal.skin)), `${classId} skin`).toBe(true);
       }
       expect(paints.length, classId).toBeGreaterThan(40);
     }
+
+    // The knight is the bitmap class: one sheet draw, not procedural paints.
+    const knight = paint('knight', 'down', 'idle', 0, NO_LOOK);
+    expect(knight.map((p) => p.color)).toEqual(['bitmap']);
   });
 
-  it('draws a different headgear for each cosmetic hat', () => {
+  it('draws a different headgear for each cosmetic hat on hat-wearing classes', () => {
     for (const classId of CLASSES) {
       const signatures = new Set<string>();
       for (const hat of [0, 1, 2, 3, 4]) {
         const paints = paint(classId, 'down', 'idle', 0, { color: 0, pattern: 0, hat });
         signatures.add(paints.map((p) => p.color).join(','));
       }
-      expect(signatures.size, classId).toBe(5);
+      // The knight's great helm is part of the sheet, so hats are disabled.
+      expect(signatures.size, classId).toBe(classId === 'knight' ? 1 : 5);
     }
   });
 
@@ -212,16 +230,16 @@ describe('player palette and rendering', () => {
 
   it('keeps the texture scale consistent with the world size', () => {
     expect(PLAYER_GRID).toBe(48);
-    // Frames are 1:1 with the authoring grid; only the portrait is 3×.
-    expect(PLAYER_FRAME_TEX).toBe(48);
-    expect(PLAYER_TEX).toBe(144);
+    // Frames are forged at the render density; the portrait is 3× design.
+    expect(PLAYER_FRAME_TEX).toBe(Math.round(48 * RENDER_SCALE));
+    expect(PLAYER_TEX).toBe(Math.round(144 * RENDER_SCALE));
     expect(PLAYER_WORLD_PX).toBe(48);
-    expect(PLAYER_DISPLAY_SCALE).toBeCloseTo(1, 5);
+    // The sprite is displayed back at its 48-unit world height.
+    expect(PLAYER_DISPLAY_SCALE).toBeCloseTo(1 / RENDER_SCALE, 5);
     expect(PLAYER_UI_SCALE * PLAYER_FRAME_TEX).toBeCloseTo(32, 5);
-    // World sprites are drawn 1:1, so every authored pixel lands on a pixel.
-    expect(PLAYER_DISPLAY_SCALE).toBe(1);
-    // Animation frames stay small enough to hold 168 of them per class.
-    expect(168 * PLAYER_FRAME_TEX * PLAYER_FRAME_TEX * 4).toBeLessThan(2 * 1024 * 1024);
+    expect(PLAYER_DISPLAY_SCALE * PLAYER_FRAME_TEX).toBeCloseTo(48, 5);
+    // Denser frames still fit comfortably: ~6 MB for all 168 defaults at 2×.
+    expect(168 * PLAYER_FRAME_TEX * PLAYER_FRAME_TEX * 4).toBeLessThan(8 * 1024 * 1024);
     // Feet sit on the ground line in authoring units.
     expect(GROUND).toBe(44);
   });

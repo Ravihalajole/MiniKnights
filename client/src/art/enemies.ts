@@ -23,7 +23,7 @@ export function generateEnemyTextures(scene: Phaser.Scene): void {
       ellipse(ctx, x - 0.5, 11, 1, 1, C.white, 0.9);
     }
     roundRect(ctx, 13, 18, 6, 2, 1, C.void, 0.55);
-    outline(ctx, 32, 28, C.void);
+    outline(ctx, C.void);
   });
 
   makeTexture(scene, 'enemy_turret', 32, 32, (ctx) => {
@@ -47,7 +47,7 @@ export function generateEnemyTextures(scene: Phaser.Scene): void {
     ellipse(ctx, 16, 14, 2, 2, C.gold);
     ellipse(ctx, 14.5, 12.5, 1.2, 1.2, C.white);
     rect(ctx, 6, 16, 1.5, 8, C.silver, 0.4);
-    outline(ctx, 32, 32, C.void);
+    outline(ctx, C.void);
   });
 
   makeTexture(scene, 'enemy_charger', 36, 30, (ctx) => {
@@ -67,7 +67,7 @@ export function generateEnemyTextures(scene: Phaser.Scene): void {
     roundRect(ctx, 9, 22, 5, 5, 2, darken(C.orange, 0.45));
     roundRect(ctx, 21, 22, 5, 5, 2, darken(C.orange, 0.45));
     polygon(ctx, [[5, 14], [0, 12], [5, 18]], darken(C.orange, 0.4));
-    outline(ctx, 36, 30, C.void);
+    outline(ctx, C.void);
   });
 
   makeTexture(scene, 'enemy_archer', 30, 34, (ctx) => {
@@ -87,7 +87,7 @@ export function generateEnemyTextures(scene: Phaser.Scene): void {
     line(ctx, 24, 5, 28, 16, C.bone, 1);
     line(ctx, 24, 27, 28, 16, C.bone, 1);
     line(ctx, 24, 16, 28, 16, C.silver, 1);
-    outline(ctx, 30, 34, C.void);
+    outline(ctx, C.void);
   });
 
   makeTexture(scene, 'enemy_bomber', 32, 30, (ctx) => {
@@ -113,7 +113,7 @@ export function generateEnemyTextures(scene: Phaser.Scene): void {
     line(ctx, 16, 5, 20, 1, C.steel, 2);
     ellipse(ctx, 21, 1, 2.2, 2.2, C.gold, 0.8);
     ellipse(ctx, 21, 1, 1.2, 1.2, C.white);
-    outline(ctx, 32, 30, C.void);
+    outline(ctx, C.void);
   });
 
   makeTexture(scene, 'enemy_shielder', 34, 34, (ctx) => {
@@ -132,7 +132,7 @@ export function generateEnemyTextures(scene: Phaser.Scene): void {
     polygon(ctx, [[23, 8], [29, 11], [29, 23], [23, 26], [20, 17]], C.silver);
     polygon(ctx, [[24, 13], [27, 17], [24, 21], [21, 17]], C.gold, 0.85);
     line(ctx, 25, 10, 25, 24, C.white, 1, 0.5);
-    outline(ctx, 34, 34, C.void);
+    outline(ctx, C.void);
   });
 
   makeTexture(scene, 'enemy_summoner', 32, 36, (ctx) => {
@@ -152,7 +152,7 @@ export function generateEnemyTextures(scene: Phaser.Scene): void {
     // Sleeves.
     line(ctx, 9, 17, 4, 13, C.arcane, 2, 0.8);
     line(ctx, 23, 17, 28, 13, C.arcane, 2, 0.8);
-    outline(ctx, 32, 36, C.void);
+    outline(ctx, C.void);
   });
 
   makeTexture(scene, 'boss_warden', 96, 96, (ctx) => {
@@ -191,7 +191,7 @@ export function generateEnemyTextures(scene: Phaser.Scene): void {
     roundRect(ctx, 52, 74, 13, 14, 4, C.stone);
     rect(ctx, 31, 74, 13, 2, C.stoneLit, 0.7);
     rect(ctx, 52, 74, 13, 2, C.stoneLit, 0.7);
-    outline(ctx, 96, 96, C.void);
+    outline(ctx, C.void);
   });
 
   makeTexture(scene, 'boss_core', 40, 40, (ctx) => {
@@ -220,7 +220,7 @@ export function generateEnemyTextures(scene: Phaser.Scene): void {
     polygon(ctx, [[16, 3], [20, 9], [16, 13], [12, 9]], C.ice, 0.85);
     polygon(ctx, [[16, 4], [18, 9], [16, 11], [14, 9]], C.white, 0.8);
     ellipse(ctx, 16, 9, 9, 7, C.arcane, 0.12);
-    outline(ctx, 32, 36, C.void);
+    outline(ctx, C.void);
   });
 
   makeTexture(scene, 'rubble', 64, 64, (ctx) => {
@@ -231,6 +231,6 @@ export function generateEnemyTextures(scene: Phaser.Scene): void {
     rect(ctx, 18, 35, 9, 2, C.stoneLit, 0.6);
     rect(ctx, 37, 41, 8, 2, C.stoneLit, 0.5);
     ellipse(ctx, 47, 46, 5, 3, C.void, 0.3);
-    outline(ctx, 64, 64, C.void);
+    outline(ctx, C.void);
   });
 }

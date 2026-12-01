@@ -1,4 +1,4 @@
-import { CAM_DEADZONE_H, CAM_DEADZONE_W, CAM_ZOOM } from '@shared';
+import { CAM_DEADZONE_H, CAM_DEADZONE_W, CAM_ZOOM, RENDER_SCALE } from '@shared';
 import { CameraRig } from '../src/game/CameraRig';
 
 /**
@@ -55,7 +55,8 @@ describe('camera rig', () => {
   it('clamps to the map it was given, not the arena defaults', () => {
     const { cam } = makeRig(3072, 2304);
     expect(cam.bounds).toEqual({ x: 0, y: 0, width: 3072, height: 2304 });
-    expect(cam.zoom).toBe(CAM_ZOOM);
+    // Design zoom multiplied into the denser backing store.
+    expect(cam.zoom).toBe(CAM_ZOOM * RENDER_SCALE);
   });
 
   it('keeps the hero in the centre of the rendered view', () => {

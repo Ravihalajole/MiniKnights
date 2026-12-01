@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { C } from '../art/palette';
+import { ART_INV } from '../art/pixel';
 import { Sfx } from '../audio/sfx';
 import type { Juice } from './Juice';
 import type { Player } from './Player';
@@ -30,11 +31,11 @@ export class Pickups {
 
   spawn(kind: PickupKind, x: number, y: number): void {
     if (this.drops.filter((d) => d.active).length > 24) return;
-    const sprite = this.scene.add.image(x, y, TEXTURE[kind]).setDepth(30).setScale(1.2);
+    const sprite = this.scene.add.image(x, y, TEXTURE[kind]).setDepth(30).setScale(1.2 * ART_INV);
     this.drops.push({ kind, sprite, baseY: y, active: true, bob: Math.random() * 6 });
     this.scene.tweens.add({
       targets: sprite,
-      scale: 1.35,
+      scale: 1.35 * ART_INV,
       duration: 520,
       yoyo: true,
       repeat: -1,

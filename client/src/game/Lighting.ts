@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
-import { TILE_SIZE, Tile, type MapDef } from '@shared';
+import { RENDER_SCALE, TILE_SIZE, Tile, type MapDef } from '@shared';
 import { C } from '../art/palette';
+import { ART_INV } from '../art/pixel';
 import { qualityConfig, type Quality } from '../quality';
 
 interface Light {
@@ -19,8 +20,8 @@ interface Pulse {
 
 /** Per-scene key: two scenes never share one lightmap texture. */
 const KEY_PREFIX = 'mk_lightmap_';
-/** Lightmap pixels per world pixel. 0.25 keeps the canvas at 384x288 for the whole map. */
-const SCALE = 0.25;
+/** Lightmap pixels per world pixel; tracks the render density, still tiny. */
+const SCALE = 0.25 * RENDER_SCALE;
 const DARK = 'rgba(8, 10, 16, 0.72)';
 
 /**
@@ -69,7 +70,7 @@ export class Lighting {
         .setTint(C.ember)
         .setBlendMode(Phaser.BlendModes.ADD)
         .setDepth(810)
-        .setScale(1.5)
+        .setScale(1.5 * ART_INV)
         .setAlpha(0.28);
     }
 
@@ -93,12 +94,12 @@ export class Lighting {
       .setTint(color)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setDepth(812)
-      .setScale((radius / 64) * 0.7)
+      .setScale((radius / 64) * 0.7 * ART_INV)
       .setAlpha(0.55);
     this.image.scene.tweens.add({
       targets: img,
       alpha: 0,
-      scale: (radius / 64) * 1.1,
+      scale: (radius / 64) * 1.1 * ART_INV,
       duration: durationMs,
       onComplete: () => img.destroy(),
     });

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { VIEW_H, VIEW_W } from '@shared';
 import { C } from '../art/palette';
+import { KNIGHT_SHEET_KEY, KNIGHT_SHEET_URL } from '../art/player/bitmap';
 import { generateAllTextures, requiredKeys, type AssetAudit } from '../art/textures';
 import { label, textStyle } from '../ui/theme';
 import { centerUiCamera, uiLeft, uiRight } from '../view';
@@ -10,6 +11,14 @@ export class BootScene extends Phaser.Scene {
 
   constructor() {
     super('Boot');
+  }
+
+  preload(): void {
+    // The knight is the one bitmap class; every other texture is forged in
+    // code. Reload only when a previous Boot did not already cache it.
+    if (!this.textures.exists(KNIGHT_SHEET_KEY)) {
+      this.load.image(KNIGHT_SHEET_KEY, KNIGHT_SHEET_URL);
+    }
   }
 
   create(): void {
@@ -32,7 +41,7 @@ export class BootScene extends Phaser.Scene {
       align: 'center',
       letterSpacing: 6,
     }).setOrigin(0.5);
-    label(this, VIEW_W / 2, 238, 'PROCEDURAL ASSET FORGE', {
+    label(this, VIEW_W / 2, 238, 'BITMAP + PROCEDURAL ASSET FORGE', {
       size: 12,
       color: C.silver,
       align: 'center',

@@ -12,6 +12,17 @@ export const MAP_PX_H = MAP_H * TILE_SIZE;
 export const VIEW_W = 960;
 export const VIEW_H = 540;
 
+/**
+ * Backing-store density for the whole game.
+ *
+ * The canvas is created at `VIEW × RENDER_SCALE` and every procedural texture
+ * is forged at the same multiple, while gameplay and layout keep using the
+ * 960×540 design units. An integer 2× keeps every logical pixel on an exact
+ * 2×2 block of device pixels, so the art stays crisp on high-density phones.
+ * The simulation/netcode never see a difference.
+ */
+export const RENDER_SCALE = 2;
+
 export const TICK_RATE = 30;
 export const SNAPSHOT_RATE = 15;
 export const DT = 1 / TICK_RATE;

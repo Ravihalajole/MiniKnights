@@ -5,6 +5,7 @@ import {
   DT,
   ENT,
   EV,
+  RENDER_SCALE,
   Tile,
   VIEW_H,
   buildArena,
@@ -580,8 +581,8 @@ export class NetGameScene extends Phaser.Scene {
     this.fatal = true;
     const cam = this.cameras.main;
     cam.stopFollow();
-    cam.setZoom(1);
-    cam.setScroll(0, 0);
+    cam.setZoom(RENDER_SCALE);
+    cam.centerOn(gameWidth() / 2, VIEW_H / 2);
     const w = gameWidth();
     this.add.rectangle(w / 2, VIEW_H / 2, w, VIEW_H, C.void, 0.92).setDepth(1000);
     label(this, w / 2, VIEW_H / 2 - 20, message, {

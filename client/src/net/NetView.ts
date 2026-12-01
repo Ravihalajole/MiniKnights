@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
-import { CLASSES, ENT, ENT_FLAG, EV, type ClassId, type Ent, type Ev, type MatchStart } from '@shared';
+import { CLASSES, ENT, ENT_FLAG, EV, RENDER_SCALE, type ClassId, type Ent, type Ev, type MatchStart } from '@shared';
 import { C } from '../art/palette';
+import { ART_INV } from '../art/pixel';
 import { FRAMES, PLAYER_DISPLAY_SCALE, PLAYER_SHADOW_Y, ensurePlayerLook, playerKey, weaponKey } from '../art/sprites';
 import { IDLE_FRAME_TIME, frameTime } from '../art/player/pose';
 import { Sfx } from '../audio/sfx';
@@ -88,7 +89,7 @@ export class NetView {
       const shadow = this.scene.add
         .image(e[2], e[3] + PLAYER_SHADOW_Y, 'shadow')
         .setDepth(14)
-        .setScale(1.3)
+        .setScale(1.3 * ART_INV)
         .setAlpha(0.75)
         .setVisible(this.showShadows);
       const sprite = this.scene.add
@@ -97,7 +98,7 @@ export class NetView {
         .setDepth(15);
       const weapon = this.scene.add
         .image(e[2], e[3], weaponKey('pistol'))
-        .setScale(1.15)
+        .setScale(1.15 * ART_INV)
         .setDepth(16)
         .setOrigin(0.18, 0.5);
       const bar = this.scene.add.graphics().setDepth(700);
@@ -108,6 +109,7 @@ export class NetView {
           color: `#${CLASSES[classId].color.toString(16).padStart(6, '0')}`,
           stroke: '#0b0e14',
           strokeThickness: 3,
+          resolution: RENDER_SCALE,
         })
         .setOrigin(0.5, 0)
         .setDepth(701);
@@ -184,6 +186,7 @@ export class NetView {
     if (!img) {
       img = this.scene.add
         .image(e[2], e[3], 'fx_bullet')
+        .setScale(ART_INV)
         .setBlendMode(Phaser.BlendModes.ADD)
         .setDepth(17);
       this.bullets.set(id, img);

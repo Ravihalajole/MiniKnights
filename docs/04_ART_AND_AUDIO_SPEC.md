@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Version | 1.5 (0.7.5 player redesign) |
+| Version | 1.6 (0.8.0 2× renderer and bitmap knight) |
 | Date | 2026-12-01 |
-| Style | Smooth chibi art (2× supersampled), rounded silhouettes, glossy visors, lit walls |
-| Asset source | Procedural at runtime (Canvas pixel matrices + Web Audio synthesis), plus one painted menu backdrop |
-| Binary assets | One JPEG: `client/public/art/menu-hall.jpg`. No other image, audio or font files |
+| Style | Smooth chibi art, 2× backing store, rounded silhouettes, glossy visors, lit walls |
+| Asset source | Procedural at runtime (Canvas drawing + Web Audio synthesis), plus one painted menu backdrop and one bitmap knight sheet |
+| Binary assets | `client/public/art/knight-sheet.png` (1152×864, 288 px cells) and `client/public/art/menu-hall.jpg`. The knight reference in `art-src/` is a build-time source, never shipped or loaded |
 
 ---
 
@@ -20,10 +20,12 @@
    confetti, not gore.
 3. **One light source story.** Everything is lit by a cool ambient moon + warm local sources
    (torches, lava, muzzle flashes). Glows are additive, shadows are simple ellipses.
-4. **Drawn, not recoloured.** Every player class reads as a different outfit (silhouette,
-   materials, headgear), never as the same body in another colour. World props stay chunky at
-   32 px while characters are authored at 48 px with chibi proportions, so the class gear reads
-   at a glance on a phone.
+4. **One body per class.** The knight is a supplied bitmap; the wizard, rogue and engineer are
+   drawn from a shared rig. Each reads as a different outfit (silhouette, materials, headgear),
+   never as the same body in another colour. The knight recolours its whole armour from the suit
+   colour; the procedural classes tint cloth only. World props stay chunky at 32 px while
+   characters are authored at 48 px with chibi proportions, so the class gear reads at a glance
+   on a phone.
 
 ### 1.2 Resolution & scale
 
@@ -31,14 +33,14 @@
 |---|---|
 | Tile | 32×32 px |
 | Character art grid | 48×48 px, boot sole at y=44, centre x=24, collision radius 11 |
-| Character textures | 48×48 px per animation frame (see 3.4b) |
-| Character on screen | 48 px in the world, drawn 1:1; 32 px in roster/HUD slots |
-| Boss sprite | 96×96 px (3×3 tiles) |
+| Character textures | 96×96 px per animation frame (48×48 authored at `RENDER_SCALE = 2`) |
+| Character on screen | 48 px in the world; 32 px in roster/HUD slots |
+| Boss sprite | 96×96 px logical, stored at 192×192 |
 | Small prop | 32×32; barrel/crate 32×32; pillar 64×64 |
 | Projectile | 6×6 to 16×16 depending on type |
-| Design resolution | 960×540 (16:9), `Scale.FIT`, letterbox bars in theme color |
-| Camera zoom | 1.6 desktop, 1.35–1.6 mobile based on screen height, clamped |
-| World map | 48×36 tiles = 1536×1152 px (PvP); dungeon room 32×24 |
+| Design resolution | 960×540 (16:9) logical, backed by a 1920×1080 canvas at 2×; `Scale.FIT`, letterbox bars in theme color |
+| Camera zoom | 1.6 design zoom × `RENDER_SCALE` (3.2 device) desktop, 1.35–1.6 mobile based on screen height, clamped |
+| World map | 48×36 tiles = 1536×1152 px logical (PvP); dungeon room 32×24 |
 
 Pixel snapping: world sprites round position to the nearest device pixel after camera transform;
 UI rounds to integer logical pixels.
@@ -109,29 +111,26 @@ Never place `Blood` text on `Stone`.
 ### 3.2 Core primitives (`client/src/art/pixel.ts`)
 
 ```ts
-type Pix = { w: number; h: number; data: Uint32Array }; // RGBA packed
+makeTexture(scene, key, w, h, draw, { artScale, superSample, nearest })
 
-px.rect(x,y,w,h,color)
-px.ellipse(cx,cy,rx,ry,color)
-px.line(x0,y0,x1,y1,color,thickness=1)
-px.polygon(points,color)
-px.noise(region, color, density, rng)
-px.dither(region, colorA, colorB, pattern)   // 2×2, 4×4 Bayer
-px.shadeBottom(region, amount)                // darken lower 40%
-px.highlightTop(region, amount)
-px.outline(color, mode='4way'|'8way')
-px.replace(from,to)
-px.mirrorX()
-px.rotate90()
+rect(x,y,w,h,color,alpha)      roundRect(...)     ellipse(...)
+line(x0,y0,x1,y1,color)        polygon(points,color)
+noise(region,color,density)    dither(region,colorA,colorB)
+outline(ctx,color)             shade(...)         radial(...)
 ```
 
-All drawing writes into a `Uint32Array`; `toCanvasTexture()` converts once at boot into a Phaser
-`CanvasTexture`. We never call `getImageData` per frame.
+The pixel-art player primitives in `art/player/pixels.ts` add `dot`, `oval`, `disc`, `poly`,
+`bar`, `limb`, `run` and `rowShape`. All coordinates are rounded before a 1-px `fillRect`.
+
+`makeTexture()` owns the canvas, applies the density and supersampling options, and uploads a
+Phaser `CanvasTexture`. Textures are forged once at boot; `getImageData` is used only inside the
+forge pass (the outline and the knight armour recolour), never per frame.
 
 ### 3.3 Character generation
 
-A 48×48 character is composed from a **rig description** in chibi proportions — two heads tall,
-a wide body and stubby limbs:
+The wizard, rogue and engineer are composed from a **rig description** in chibi proportions — two
+heads tall, a wide body and stubby limbs. The knight is the one bitmap exception, described in
+3.4c:
 
 | Part | Pixels (approx) | Notes |
 |---|---|---|
@@ -141,7 +140,7 @@ a wide body and stubby limbs:
 | Body | oval 20×14 centred (24, 27) | wide egg, class colour on cloth |
 | Head | disc r≈8 centred (24, 13) | ~40% of the height, class headgear over it |
 | Eyes | 2×3 each, 1-px glint | `Bone`, or glowing accent for the Wizard |
-| Class accessory | 8–16×10–18 | Knight crest and visor, Wizard hat/beard, Rogue hood, Engineer visor/pack |
+| Class accessory | 8–16×10–18 | Wizard hat/beard, rogue hood, engineer visor/pack |
 | Weapon | 12×4 in hand | matches equipped weapon silhouette |
 | Outline | 1 px, `Void` | baked around the whole figure; 4-way on props |
 
@@ -163,8 +162,10 @@ Player avatars (see 3.4b for the rig that draws them):
 | downed | 1 | — | — | prone silhouette, revive ring drawn separately |
 | death | 4 | 80 | no | 6-piece pixel burst, not a body animation |
 
-Each class has 3 directions × (4+8+1+1) = 42 frames at 48×48, so all four default classes cost
-168 textures ≈ 1.5 MB. Weapon textures are separate (44×14).
+Each class has 3 directions × (4+8+1+1) = 42 logical frames. At 2× density each stored frame
+is 96×96, so all four default classes cost 168 textures ≈ 6.2 MB. The knight repeats its two
+drawn walk contacts across the eight walk keys. Weapon textures are separate (44×14 logical,
+88×28 stored).
 
 **Enemies:** Slime (2 frames squash), Turret (3 rotation frames), Charger (4 walk), Archer (4
 walk + 2 shoot), Bomber (4 walk, fuse flash), Shielder (4 walk, shield 2 states), Summoner (4
@@ -178,92 +179,126 @@ as real garments and real hats on top of the class body. A look therefore surviv
 a single number and never needs its own entity fields.
 
 - **Textures:** the default look keeps the historical `p_<class>_<dir>_<state>_<frame>` keys.
-  Any other look lazily forges `p_<class>_l<look>_<dir>_<state>_<frame>` (168 frames per class,
-  ~2.7 MB) the first time that look is seen, and reuses it for the session. Generated once per
-  player, never per frame.
-- **Preview:** `paintPlayerPreview()` paints a single 3× (144 px) frame for the profile screen.
+  Any other look lazily forges `p_<class>_l<look>_<dir>_<state>_<frame>` (42 frames per class,
+  ~1.5 MB at 2×) the first time that look is seen, and reuses it for the session. Generated once
+  per player, never per frame. The knight drops the hat bits from its key because it has no hat
+  slot, so changing only the hat does not forge a second identical set.
+- **Preview:** `paintPlayerPreview()` paints a single 6× (288 px) frame for the profile screen.
   The screen removes the previous preview key before replacing it, so browsing colours does not
-  leak textures.
+  leak textures. The knight has one idle drawing, so its preview is forged once instead of four
+  times.
 - **Unlock levels** live in `shared/src/cosmetics.ts` and are enforced by the profile screen and
   by save sanitising: colours at levels 1–10, patterns at 1/2/4/7, headgear at 1/1/3/5/9.
 
-### 3.4b Player rig and animation (0.7.5)
+### 3.4b Player rig and animation (0.7.5, reworked in 0.8.0)
 
-The player characters are no longer a shared bean body tinted per class. A small pixel-art rig
-builds one skeleton per frame, and each class draws its own outfit, head and default headgear on
-top. Every shape lands on whole pixels, so frames are true sprites: hard edges, flat colour and
-no anti-aliasing.
+The wizard, rogue and engineer use a small pixel-art rig: one skeleton per frame, with each class
+drawing its own outfit, head and default headgear on top. The knight is a supplied bitmap (3.4c).
+Procedural frames are drawn directly at 2× density with hard edges, so every authored pixel
+becomes a 2×2 block of texture pixels. The bitmap knight is downsampled from its 288 px cell to
+the 96 px stored frame with smoothing. The world camera still applies its 1.6× design zoom, so
+world sprites are upscaled by the camera as before; the denser store gives them 33% more linear
+detail, while UI and text use the full 2× backing store.
 
 **Numbers**
 
 | Item | Value |
 |---|---|
 | Authoring grid | 48×48 px, centre `x=24`, boot sole on `y=44` |
-| Stored frame | 48×48 px (`PLAYER_FRAME_SCALE = 1`) |
-| Portrait texture | 144×144 px (`PLAYER_ART_SCALE = 3`), drawn only by the profile screen |
-| World display | 48 px (`PLAYER_DISPLAY_SCALE = 1`), one authored pixel per screen pixel |
-| UI display | existing 32-px targets × `PLAYER_UI_SCALE` (0.667) |
+| Stored frame | 96×96 px (`PLAYER_FRAME_SCALE = 2`) |
+| Portrait texture | 288×288 px (`PLAYER_ART_SCALE = 6`), drawn only by the profile screen |
+| World display | 48 logical px (`PLAYER_DISPLAY_SCALE = 0.5`) on a 2× canvas |
+| UI display | existing 32-px targets × `PLAYER_UI_SCALE` (0.333) |
 | Frames per direction | idle 4, walk 8, attack 1, dash 1 = 14 |
 | Textures per class | 3 directions × 14 = 42, × 4 classes = 168 defaults |
-| Memory | ~1.5 MB for all default frames, ~1.5 MB per extra look |
+| Memory | ~6.2 MB for all default frames, ~1.5 MB per extra class look |
 
-Frames are stored 1:1 with the grid and sampled with `NEAREST`; the world draw is also 1:1, so
-every authored pixel lands on a screen pixel and nothing is resampled. The only large use is the
-profile portrait, painted at 3× where it is shown at ~144 px. A 168-frame set costs about 1.5 MB,
-which still leaves room for lazily forged cosmetic looks.
+A 168-frame set at 96×96 RGBA costs about 6.2 MB; one class look (42 frames) is about 1.5 MB.
+The profile portrait is 288×288 (332 KB); the knight forges one portrait instead of four because
+it has a single idle drawing.
 
 **Layout**
 
 - `art/player/pixels.ts` — integer primitives: `rect`, `dot`, `oval`, `disc`, `poly`, `line`,
-  `bar` and `limb`. Every coordinate is rounded before a 1-px `fillRect`, so nothing anti-aliases.
+  `bar` and `limb`. Every coordinate is rounded before a 1-px `fillRect`.
 - `art/player/rig.ts` — the 48-px skeleton (hips, chest, shoulders, head, both arms and both
   legs) plus shared head parts (`skull`, `eyes`, `hair`), `boot` and `hand`. No Phaser import.
 - `art/player/pose.ts` — `Pose` curves and timings. Walk is a full eight-pose cycle with a
   two-contact stride, pelvis lift over the passing leg, shoulder counter-rotation against the
   hips and per-foot lift; idle is a four-frame breath; attack is a braced lunge; dash is a low
   forward drive.
-- `art/player/knight.ts`, `wizard.ts`, `rogue.ts`, `engineer.ts` — outfit, head and default
-  headgear per class. The knight's great helm and crest live in `art/player/knight-helm.ts`.
-  Knight art follows the plumed-knight reference sheet: huge blue dome, five visor bars, red
-  crest, steel pauldrons, belt and tassets, and steel-toed blue sabatons (no shield).
-- `art/player/hats.ts` — `BARE`, `BEANIE`, `CAP`, `CROWN` drawn per direction.
-- `art/player/frame.ts` — composes body → cosmetic pattern → neck → head → headgear.
+- `art/player/wizard.ts`, `rogue.ts`, `engineer.ts` — outfit, head and default headgear per
+  procedural class.
+- `art/player/bitmap.ts` — the knight sheet contract: cell grid, direction/state mapping, the
+  `drawImage` slice and the armour recolour.
+- `art/player/hats.ts` — `BARE`, `BEANIE`, `CAP`, `CROWN` drawn per direction. The knight skips
+  this module.
+- `art/player/frame.ts` — composes the bitmap knight or a class body → cosmetic pattern; the
+  procedural classes then add neck, head and headgear.
 - `art/player/palette.ts` — fixed class materials (metal, leather, trim, boot, hair) and the
   player-tintable cloth, each with base / shadow / light tones.
 
-**Class identity** comes from silhouette and material, and the player colour only tints cloth:
+**Class identity** comes from silhouette and material. The knight recolours its whole armour;
+the procedural classes tint cloth only:
 
 | Class | Silhouette | Head | Default headgear |
 |---|---|---|---|
-| Knight | Blue tunic, leather belt, flared tassets, steel pauldrons and gauntlets | Fully helmed | Domed great helm with a five-barred steel visor and a red crest |
+| Knight | Supplied bitmap: blue great helm, steel pauldrons and gauntlets, belted tunic, flared tassets, steel-toed sabatons | Fully helmed | Domed great helm with a five-barred steel visor and a red crest |
 | Wizard | Floor-length flared robe, gold hem, wide sleeves | Big white beard, glowing eyes | Wide-brimmed pointed hat with a gold star |
 | Rogue | Short cloak, leather harness, leggings | Cat-eared hood and face scarf | Hood with two crossed daggers on the back |
 | Engineer | Orange padded suit, tool belt, shoulder straps | Padded hood and steel visor | Steel goggles plus a field backpack with a lit gauge |
 
 **Cosmetic hats** are drawn as garments in every direction: a knitted beanie with a folded cuff
 and pompom, a baseball cap with a forward brim and button, and a three-point crown with jewels.
-`BARE` removes the class hat and shows hair. **Patterns** are a chest sash, a bandolier with three
-rounds, or an embroidered glowing sigil.
+`BARE` removes the class hat and shows hair. The knight has no hat slot: its great helm is part
+of the bitmap, so Profile hides the hat row and says `GREAT HELM — HATS UNAVAILABLE`.
+**Patterns** are a chest sash, a bandolier with three rounds, or an embroidered glowing sigil,
+drawn on top of every class including the knight.
 
-**Readability:** the whole figure carries a 1 px `Void` contour baked at 48 px, and far limbs are
-darkened in profile so overlapping arms and legs never fuse into one shape. The boot is drawn
-over the ankle joint and lands on the sole, so a lifted foot never leaves a stray leg pixel
-behind, and the side-view knees bend forward on each step.
+**Readability:** the whole figure carries a 1-texel `Void` contour at the stored density, and
+far limbs are darkened in profile so overlapping arms and legs never fuse into one shape. The
+boot is drawn over the ankle joint and lands on the sole, so a lifted foot never leaves a stray
+leg pixel behind, and the side-view knees bend forward on each step.
 
 **Contact sheets:** `docs/screenshots/player-classes.png`, `player-walk.png`, `player-hats.png` and
-`player-scale.png` are rendered offline from the same frame code.
+`player-scale.png` are rendered offline from the same frame code. The hat sheet covers the three
+procedural classes because the knight has no hat slot.
 
-**Tests:** `client/test/player.test.ts` asserts the frame table, that every idle/walk frame has a
-distinct pose, that a foot is planted on every walk frame while the other lifts, that the planted
-ankle sits one row above the sole in all three directions, that profile legs stay separated, that
-each class paints its own signature material (not just a recolour), that all five hat values
-produce different art, that each pattern adds its garment, and that the scale constants stay
-consistent with the 48 px world size.
+**Tests:** `client/test/player.test.ts` asserts the frame table, distinct idle/walk poses, a
+planted foot on every walk frame, the ground line in all directions, profile leg separation,
+per-class signature materials, five distinct hats on the classes that have them, three patterns,
+the knight drawing the sheet exactly once and ignoring hat values, and the scale constants.
+`client/test/knightBitmap.test.ts` pins the 4×3 cell grid, the walk contact mapping and the
+committed 1152×864 sheet size.
 
 **Manual check (needs a device):** walk a full circle with each class — legs must alternate
 cleanly, the feet must not float, and the weapon hand must stay aligned. Browse every colour,
 pattern and hat in Profile: each hat must be recognisable, the beanie/cap/crown must sit on the
 head in all three directions, and switching looks must not stutter.
+
+### 3.4c Bitmap knight (0.8.0)
+
+The knight is the one class drawn from supplied art instead of the rig.
+
+- **Sheet:** `client/public/art/knight-sheet.png` is 1152×864, a 4×3 grid of 288×288 cells.
+  Columns are `idle · walk A · walk B · dash`; rows are `front (down) · side · back (up)`.
+  The figure is centred on `x=144` with the boot soles on `y=264` (the 44-unit ground line at 6×
+  density), and the tallest pose is about 43 logical pixels.
+- **Source and generator:** `art-src/knight-reference.png` is the painted 2000×1493 reference.
+  `tools/knight-sheet.py` crops each pose, hardens the alpha edge, scales the tallest body to
+  43 logical pixels and writes the runtime sheet. Re-run it after changing the reference; the
+  generated PNG is committed so the game never needs Python at build or run time.
+- **Runtime:** `bitmap.ts` maps `(dir, state, frame)` onto a cell and `drawImage`s the 288 px cell
+  into the 48-unit frame. Eight walk frames are carried by the two drawn contacts, held two
+  frames each; the dash drawing doubles as the braced attack pose.
+- **Recolour:** after drawing, every pixel in the saturated blue armour band (hue 185–265°,
+  saturation ≥ 0.42, lightness ≥ 0.11) takes the suit hue and saturation while keeping its
+  original lightness. Steel, the red crest, leather and the dark outline fall outside the band,
+  so only the armour changes and every fold in the supplied shading survives. This is why the
+  knight has no separate hat slot: the suit colour is the armour colour.
+- **Limitation:** the supplied sheet has two walk contacts and one dash pose, so the knight's
+  walk is less fluid than the procedural eight-pose cycle. That is an art-source limit, not a
+  frame-table bug.
 
 ### 3.5 Tile generation & autotiling
 
@@ -281,7 +316,7 @@ head in all three directions, and switching looks must not stutter.
 ### 3.6 Icons & UI art
 
 - Weapon icons 24×24, perk cards 64×64 with a 1 px inner border and rarity glow.
-- Class portraits 48×48 (head + shoulders crop).
+- Class portraits 96×96 stored (48×48 logical).
 - Mini-map drawn with `Graphics`, not textures.
 - UI panels: 9-slice generated 24×24 with 8 px corners, 1 px `Void` outline, 1 px `Steel`
   inner highlight.
@@ -292,22 +327,25 @@ head in all three directions, and switching looks must not stutter.
 
 ```ts
 const REQUIRED = [
-  'player/knight/down/idle/0', ...,
-  'tile/keep/floor/0', ...,
-  'prop/crate/0', 'fx/glow/soft', 'fx/spark/0', 'ui/panel', 'font/5x7'
+  'knight-sheet',
+  'p_knight_down_idle_0', ...,
+  'tile_floor_0', ...,
+  'crate_0', 'fx_glow', 'fx_vignette', 'icon_fire'
 ];
 ```
 
-`BootScene` generates, then asserts every key exists and has non-zero pixels (sample 32 random
-pixels). Missing → error panel listing keys. Dev overlay shows `textures: 412/412`.
+`BootScene` preloads the bitmap sheet, forges every other texture, then asserts that every key
+exists in the texture cache. Missing keys → an error panel listing them and a red boot status.
+The dev overlay shows `textures: n/n · audio: 26/26`.
 
 ### 3.8 Optional build-time export
 
 The generator modules under `client/src/art/player/` have no Phaser import, so a throwaway
 Node script can import them and render contact sheets with a native canvas binding
 (`@napi-rs/canvas`, installed only for the review session) to `/tmp/mk-art-review/`. This is how
-the class, walk-cycle, hat and game-size sheets were checked during the 0.7.5 redesign.
-**These PNGs are never shipped or loaded.**
+the class, walk-cycle, hat and game-size sheets were checked during the 0.8.0 upgrade.
+**These PNGs are never shipped or loaded.** The runtime knight sheet has its own committed
+generator, `tools/knight-sheet.py` (3.4c).
 
 ---
 

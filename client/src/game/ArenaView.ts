@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
-import { MAP_PX_H, MAP_PX_W, TILE_SIZE, Tile, type MapDef } from '@shared';
+import { MAP_PX_H, MAP_PX_W, RENDER_SCALE, TILE_SIZE, Tile, type MapDef } from '@shared';
 import { C } from '../art/palette';
+import { ART_INV } from '../art/pixel';
 import { paintWallShadows } from '../art/tileShade';
 
 interface Torch {
@@ -20,7 +21,13 @@ export class ArenaView {
 
   constructor(scene: Phaser.Scene, map: MapDef) {
     this.map = map;
-    this.rt = scene.add.renderTexture(0, 0, MAP_PX_W, MAP_PX_H).setOrigin(0, 0).setDepth(0);
+    // The map is baked at the denser texture scale and displayed back at the
+    // original world size, so every tile keeps its exact world footprint.
+    this.rt = scene.add
+      .renderTexture(0, 0, MAP_PX_W * RENDER_SCALE, MAP_PX_H * RENDER_SCALE)
+      .setOrigin(0, 0)
+      .setScale(ART_INV)
+      .setDepth(0);
     this.rt.beginDraw();
     for (let y = 0; y < map.height; y++) {
       for (let x = 0; x < map.width; x++) {
@@ -34,6 +41,7 @@ export class ArenaView {
       if (def.kind === 'torch') {
         const img = scene.add
           .image(def.x + 16, def.y + 16, 'torch_0')
+          .setScale(ART_INV)
           .setOrigin(0.5)
           .setDepth(def.y + 20);
         this.torches.push({ img, phase: (def.id * 1.7) % 2 });
@@ -52,11 +60,12 @@ export class ArenaView {
       if (!key) continue;
       const shadow = scene.add
         .image(def.x + def.w / 2, def.y + def.h - 3, 'fx_shadow')
-        .setScale(def.w / 32, def.h / 32)
+        .setScale((def.w / 32) * ART_INV, (def.h / 32) * ART_INV)
         .setAlpha(0.55)
         .setDepth(def.y - 1);
       const img = scene.add
         .image(def.x + def.w / 2, def.y + def.h / 2, key)
+        .setScale(ART_INV)
         .setOrigin(0.5)
         .setDepth(def.y + def.h);
       this.props.set(def.id, [img, shadow]);
@@ -65,7 +74,7 @@ export class ArenaView {
     const glow = scene.add
       .image(MAP_PX_W / 2, MAP_PX_H / 2, 'fx_glow')
       .setTint(C.ember)
-      .setScale(9, 6)
+      .setScale(9 * ART_INV, 6 * ART_INV)
       .setAlpha(0.05)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setDepth(780);
@@ -73,8 +82,8 @@ export class ArenaView {
   }
 
   private batch(t: number, x: number, y: number): void {
-    const px = x * TILE_SIZE;
-    const py = y * TILE_SIZE;
+    const px = x * TILE_SIZE * RENDER_SCALE;
+    const py = y * TILE_SIZE * RENDER_SCALE;
     const variant = (x * 7 + y * 13) % 3;
     if (t === Tile.Wall) this.rt.batchDraw(`tile_wall_${variant}`, px, py);
     else if (t === Tile.Chasm) this.rt.batchDraw('tile_chasm', px, py);
@@ -102,7 +111,11 @@ export class ArenaView {
     this.rt.beginDraw();
     for (let vy = y0; vy <= y1; vy++) {
       for (let vx = x0; vx <= x1; vx++) {
-        this.rt.batchDraw(this.tileKey(tiles[vy * width + vx] ?? Tile.Floor, vx, vy), vx * TILE_SIZE, vy * TILE_SIZE);
+        this.rt.batchDraw(
+          this.tileKey(tiles[vy * width + vx] ?? Tile.Floor, vx, vy),
+          vx * TILE_SIZE * RENDER_SCALE,
+          vy * TILE_SIZE * RENDER_SCALE,
+        );
       }
     }
     paintWallShadows(this.rt, this.map, { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 });

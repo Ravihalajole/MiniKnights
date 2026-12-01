@@ -7,6 +7,7 @@ import {
   CAM_ZOOM,
   MAP_PX_H,
   MAP_PX_W,
+  RENDER_SCALE,
 } from '@shared';
 
 /**
@@ -26,6 +27,8 @@ export class CameraRig {
   private shakeZoom = 0;
   private holdZoom = 0;
   private holdUntil = 0;
+  /** Design zoom multiplied into the denser backing store. */
+  private readonly baseZoom = CAM_ZOOM * RENDER_SCALE;
 
   constructor(
     scene: Phaser.Scene,
@@ -36,7 +39,7 @@ export class CameraRig {
     this.scene = scene;
     this.cam = cam;
     cam.setBounds(0, 0, mapW, mapH);
-    cam.setZoom(CAM_ZOOM);
+    cam.setZoom(this.baseZoom);
     cam.roundPixels = true;
     cam.centerOn(mapW / 2, mapH / 2);
   }
@@ -48,14 +51,14 @@ export class CameraRig {
     this.cam.centerOn(x, y);
   }
 
-  /** Extra zoom-in punch (weapon kick, death). */
+  /** Extra zoom-in punch (weapon kick, death), authored in design zoom units. */
   punch(amount: number): void {
-    this.shakeZoom = Math.min(0.12, this.shakeZoom + amount);
+    this.shakeZoom = Math.min(0.12 * RENDER_SCALE, this.shakeZoom + amount * RENDER_SCALE);
   }
 
   /** Cinematic zoom that overrides the normal camera zoom for `ms`. */
   focusZoom(zoom: number, ms: number): void {
-    this.holdZoom = zoom;
+    this.holdZoom = zoom * RENDER_SCALE;
     this.holdUntil = this.scene.time.now + ms;
   }
 
@@ -99,12 +102,12 @@ export class CameraRig {
       cam.setZoom(cam.zoom + (this.holdZoom - cam.zoom) * zk);
     } else if (this.shakeZoom > 0.0005) {
       this.shakeZoom *= Math.exp(-dt * 9);
-      cam.setZoom(CAM_ZOOM + this.shakeZoom);
-    } else if (Math.abs(cam.zoom - CAM_ZOOM) > 0.001) {
+      cam.setZoom(this.baseZoom + this.shakeZoom);
+    } else if (Math.abs(cam.zoom - this.baseZoom) > 0.001) {
       this.shakeZoom = 0;
       const zk = 1 - Math.exp(-dt * 6);
-      const next = cam.zoom + (CAM_ZOOM - cam.zoom) * zk;
-      cam.setZoom(Math.abs(next - CAM_ZOOM) < 0.002 ? CAM_ZOOM : next);
+      const next = cam.zoom + (this.baseZoom - cam.zoom) * zk;
+      cam.setZoom(Math.abs(next - this.baseZoom) < 0.002 ? this.baseZoom : next);
     }
   }
 }

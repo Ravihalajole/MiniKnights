@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { BOSS, ENT, EV, TILE_SIZE, type DungeonFloor, type Ent, type Ev } from '@shared';
 import { C } from '../art/palette';
+import { ART_INV } from '../art/pixel';
 import type { Juice } from '../game/Juice';
 import type { DungeonView } from '../game/DungeonView';
 import { Sfx } from '../audio/sfx';
@@ -91,7 +92,7 @@ export class CoopView {
   private syncEnemy(id: number, e: Ent, dt: number): void {
     let v = this.enemies.get(id);
     if (!v) {
-      const shadow = this.scene.add.image(e[2], e[3] + 12, 'fx_shadow').setDepth(13).setAlpha(0.7);
+      const shadow = this.scene.add.image(e[2], e[3] + 12, 'fx_shadow').setScale(ART_INV).setDepth(13).setAlpha(0.7);
       const sprite = this.scene.add.sprite(e[2], e[3], ENEMY_KEYS[e[11]] ?? 'enemy_slime').setDepth(15);
       v = { sprite, shadow, type: e[11], anim: 0 };
       this.enemies.set(id, v);
@@ -105,7 +106,7 @@ export class CoopView {
       .setPosition(e[2], e[3] + bob)
       .setDepth(e[3] + 2)
       .setFlipX(e[6] > Math.PI / 2 || e[6] < -Math.PI / 2)
-      .setScale(1, squash)
+      .setScale(ART_INV, ART_INV * squash)
       .setAlpha(spawning ? 0.25 : (e[10] & 16) !== 0 ? 0.7 : 1);
     if (state === 1) v.sprite.setTint(0xff9a7a);
     else if (state === 3) v.sprite.setTint(0x9aa8bc);
@@ -144,7 +145,7 @@ export class CoopView {
     let img = this.pickups.get(id);
     if (!img) {
       const key = e[9] === 1 ? 'pickup_health' : e[9] === 2 ? 'pickup_ammo' : 'pickup_gold';
-      img = this.scene.add.image(e[2], e[3], key).setDepth(12);
+      img = this.scene.add.image(e[2], e[3], key).setScale(ART_INV).setDepth(12);
       this.pickups.set(id, img);
     }
     img.setPosition(e[2], e[3] - 4 + Math.sin(time * 0.005 + id) * 3).setDepth(e[3] + 1);
@@ -152,9 +153,10 @@ export class CoopView {
 
   private syncBoss(e: Ent, time: number): void {
     if (!this.boss) {
-      this.boss = this.scene.add.sprite(e[2], e[3], 'boss_warden').setDepth(e[3] + 3).setScale(1.35);
+      this.boss = this.scene.add.sprite(e[2], e[3], 'boss_warden').setDepth(e[3] + 3).setScale(1.35 * ART_INV);
       this.core = this.scene.add
         .image(e[2], e[3] + 6, 'boss_core')
+        .setScale(ART_INV)
         .setBlendMode(Phaser.BlendModes.ADD)
         .setDepth(e[3] + 4);
       this.shield = this.scene.add.graphics().setDepth(e[3] + 5);
@@ -167,10 +169,10 @@ export class CoopView {
     const alive = e[7] > 0;
     const sinceDeath = this.bossDeathAt > 0 ? time - this.bossDeathAt : 0;
     const alpha = alive ? 1 : this.bossDeathAt > 0 ? Math.max(0.05, 1 - sinceDeath / 2200) : 0.35;
-    const scale = alive ? 1.35 : 1.35 + Math.min(0.4, sinceDeath / 5000);
+    const scale = (alive ? 1.35 : 1.35 + Math.min(0.4, sinceDeath / 5000)) * ART_INV;
     this.boss.setPosition(e[2], e[3]).setAlpha(alpha).setScale(scale).setDepth(e[3] + 3);
     this.boss.setFlipX(e[6] > Math.PI / 2 || e[6] < -Math.PI / 2);
-    this.core?.setPosition(e[2], e[3] + 6).setScale(1 + Math.sin(time * 0.008) * 0.12).setAlpha(alive ? 0.9 : 0.15);
+    this.core?.setPosition(e[2], e[3] + 6).setScale((1 + Math.sin(time * 0.008) * 0.12) * ART_INV).setAlpha(alive ? 0.9 : 0.15);
     this.shield?.clear();
     if (e[10] & 1) {
       this.shield?.lineStyle(3, C.ice, 0.8);
@@ -198,7 +200,10 @@ export class CoopView {
       if (e[9] === 1) {
         this.dungeon.setPropState(propId, 1);
         if (!this.rubble.has(propId) && prop) {
-          const img = this.scene.add.image(prop.x + prop.w / 2, prop.y + prop.h / 2, 'rubble').setDepth(prop.y + prop.h);
+          const img = this.scene.add
+            .image(prop.x + prop.w / 2, prop.y + prop.h / 2, 'rubble')
+            .setScale(ART_INV)
+            .setDepth(prop.y + prop.h);
           this.rubble.set(propId, img);
         }
       }

@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { VIEW_H, VIEW_W } from '@shared';
 import { C } from '../art/palette';
 import { PLAYER_DISPLAY_SCALE, ensurePlayerLook, playerKey } from '../art/sprites';
+import { ART_INV } from '../art/pixel';
 import { Sfx } from '../audio/sfx';
 import { applyTouchSettings } from '../input/TouchControls';
 import {
@@ -113,11 +114,12 @@ export class ControlsEditScene extends Phaser.Scene {
   private paintMockArena(): void {
     this.add
       .tileSprite(VIEW_W / 2, VIEW_H / 2, uiWidth(), VIEW_H, 'tile_floor_0')
+      .setTileScale(ART_INV)
       .setDepth(-3);
     const wallY = 72;
     let i = 0;
     for (let x = uiLeft(); x < uiRight(); x += 32) {
-      this.add.image(x + 16, wallY, `tile_wall_${i++ % 3}`).setDepth(-2);
+      this.add.image(x + 16, wallY, `tile_wall_${i++ % 3}`).setScale(ART_INV).setDepth(-2);
     }
     const look = loadProfile().look;
     ensurePlayerLook(this, 'knight', look);
@@ -128,7 +130,7 @@ export class ControlsEditScene extends Phaser.Scene {
   }
 
   private createHandle(slot: ControlSlot): void {
-    const icon = this.add.image(slot.x, slot.y, ICON[slot.key]).setDepth(12).setTint(C.bone);
+    const icon = this.add.image(slot.x, slot.y, ICON[slot.key]).setScale(ART_INV).setDepth(12).setTint(C.bone);
     const zone = this.add
       .zone(slot.x, slot.y, slot.r * 2 + 24, slot.r * 2 + 24)
       .setInteractive({ draggable: true, useHandCursor: true });

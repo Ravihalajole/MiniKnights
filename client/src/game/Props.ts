@@ -8,6 +8,7 @@ import {
   type PropDef,
 } from '@shared';
 import { C } from '../art/palette';
+import { ART_INV } from '../art/pixel';
 import { circleRectOverlap } from '@shared';
 import type { Juice } from './Juice';
 import type { Lighting } from './Lighting';
@@ -49,6 +50,7 @@ export class PropSystem {
       if (def.kind === 'torch') {
         const img = scene.add
           .image(def.x + 16, def.y + 16, 'torch_0')
+          .setScale(ART_INV)
           .setDepth(def.y + 20)
           .setOrigin(0.5);
         this.entries.push({ def, hp: 1, maxHp: 1, dead: false, sprite: img, respawnAt: 0 });
@@ -60,12 +62,13 @@ export class PropSystem {
       const shadow = scene.add
         .image(def.x + def.w / 2, def.y + def.h - 3, 'fx_shadow')
         .setDepth(def.y - 1)
-        .setScale(def.w / 32, def.h / 32)
+        .setScale((def.w / 32) * ART_INV, (def.h / 32) * ART_INV)
         .setAlpha(0.6);
       const key =
         def.kind === 'crate' ? 'crate_0' : def.kind === 'barrel' ? 'barrel_0' : def.kind === 'pillar' ? 'pillar_0' : 'dummy';
       const img = scene.add
         .image(def.x + def.w / 2, def.y + def.h / 2, key)
+        .setScale(ART_INV)
         .setDepth(def.y + def.h)
         .setOrigin(0.5);
       this.entries.push({
@@ -96,7 +99,7 @@ export class PropSystem {
       } else if (e.def.kind === 'dummy' && e.dead && time >= e.respawnAt) {
         e.dead = false;
         e.hp = e.maxHp;
-        e.sprite.setVisible(true).setAlpha(1).setScale(1);
+        e.sprite.setVisible(true).setAlpha(1).setScale(ART_INV);
         e.shadow?.setVisible(true);
         this.juice.ring(e.sprite.x, e.sprite.y, C.gold, 0.8);
       }

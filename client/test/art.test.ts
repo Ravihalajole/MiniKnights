@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('phaser', () => ({ default: {} }));
 
 import { generateAllTextures, requiredKeys } from '../src/art/textures';
+import { KNIGHT_SHEET_KEY } from '../src/art/player/bitmap';
 import { ensurePlayerLook, paintPlayerPreview, playerKey } from '../src/art/sprites';
 import { DIRS, FRAMES, STATES } from '../src/art/sprites';
 import { encodeLook } from '@shared';
@@ -28,6 +29,7 @@ class FakeContext {
 
   fillRect(): void {}
   clearRect(): void {}
+  drawImage(): void {}
   beginPath(): void {}
   moveTo(): void {}
   lineTo(): void {}
@@ -62,7 +64,10 @@ class FakeTexture {
 }
 
 function fakeScene() {
-  const keys = new Set<string>();
+  // The knight sheet is a loaded image, not a forged canvas texture, so seed
+  // the cache with it and hand back a stand-in source image.
+  const keys = new Set<string>([KNIGHT_SHEET_KEY]);
+  const sheet = {};
   return {
     textures: {
       exists: (key: string) => keys.has(key),
@@ -71,6 +76,7 @@ function fakeScene() {
         keys.add(key);
         return new FakeTexture();
       },
+      get: (key: string) => (key === KNIGHT_SHEET_KEY ? { getSourceImage: () => sheet } : undefined),
     },
     // Exposed for assertions.
     _keys: keys,
@@ -93,13 +99,15 @@ describe('procedural art pass', () => {
     const scene = fakeScene();
     generateAllTextures(scene as never);
     const look = encodeLook({ color: 3, pattern: 2, hat: 4 });
-    expect(scene._keys.has(playerKey('knight', 'down', 'idle', 0, look))).toBe(false);
+    // The knight has no hat slot, so its effective key drops the hat bits.
+    const knightLook = encodeLook({ color: 3, pattern: 2, hat: 0 });
+    expect(scene._keys.has(playerKey('knight', 'down', 'idle', 0, knightLook))).toBe(false);
 
     ensurePlayerLook(scene as never, 'knight', look);
     for (const dir of DIRS) {
       for (const state of STATES) {
         for (let frame = 0; frame < FRAMES[state]; frame++) {
-          expect(scene._keys.has(playerKey('knight', dir, state, frame, look)), `${dir}/${state}/${frame}`).toBe(true);
+          expect(scene._keys.has(playerKey('knight', dir, state, frame, knightLook)), `${dir}/${state}/${frame}`).toBe(true);
         }
       }
     }

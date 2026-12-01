@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { VIEW_H, VIEW_W } from '@shared';
 import { C, css } from '../art/palette';
+import { ART_INV } from '../art/pixel';
 import { SFX_KEYS, Sfx } from '../audio/sfx';
 import { loadSettings, saveSettings } from '../settings';
 import { label, panel, textStyle } from '../ui/theme';
@@ -137,7 +138,7 @@ export class AudioScene extends Phaser.Scene {
     const glow = this.add
       .image(VIEW_W / 2, 40, 'fx_glow')
       .setTint(C.arcane)
-      .setScale(6, 1.2)
+      .setScale(6 * ART_INV, 1.2 * ART_INV)
       .setAlpha(0.1)
       .setBlendMode(Phaser.BlendModes.ADD);
     this.tweens.add({ targets: glow, alpha: 0.18, duration: 1600, yoyo: true, repeat: -1 });

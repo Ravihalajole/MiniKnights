@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
-import { MAX_DAMAGE_NUMBERS, MAX_PARTICLES } from '@shared';
+import { MAX_DAMAGE_NUMBERS, MAX_PARTICLES, RENDER_SCALE } from '@shared';
 import { C } from '../art/palette';
+import { ART_INV } from '../art/pixel';
 import { qualityConfig } from '../quality';
 import { loadSettings } from '../settings';
 
@@ -55,11 +56,11 @@ export class Juice {
     this.casingsOn = quality.casings;
 
     for (let i = 0; i < MAX_PARTICLES; i++) {
-      const img = scene.add.image(0, 0, 'fx_pixel').setVisible(false).setDepth(815);
+      const img = scene.add.image(0, 0, 'fx_pixel').setScale(ART_INV).setVisible(false).setDepth(815);
       this.particles.push({ img, vx: 0, vy: 0, life: 0, maxLife: 1, gravity: 0, drag: 0, spin: 0, active: false });
     }
     for (let i = 0; i < 64; i++) {
-      const img = scene.add.image(0, 0, 'fx_casing').setVisible(false).setDepth(25);
+      const img = scene.add.image(0, 0, 'fx_casing').setScale(ART_INV).setVisible(false).setDepth(25);
       this.casings.push({ img, vx: 0, vy: 0, rot: 0, life: 0, active: false });
     }
     for (let i = 0; i < MAX_DAMAGE_NUMBERS; i++) {
@@ -70,6 +71,7 @@ export class Juice {
           color: '#ffffff',
           stroke: '#0b0e14',
           strokeThickness: 3,
+          resolution: RENDER_SCALE,
         })
         .setOrigin(0.5)
         .setDepth(820)
@@ -127,7 +129,7 @@ export class Juice {
         .setPosition(x, y)
         .setTint(color)
         .setAlpha(1)
-        .setScale(scale)
+        .setScale(scale * ART_INV)
         .setRotation(a)
         .setVisible(true);
     }
@@ -152,7 +154,7 @@ export class Juice {
         .setPosition(x, y)
         .setTint(0x9aa8bc)
         .setAlpha(0.5)
-        .setScale(0.6)
+        .setScale(0.6 * ART_INV)
         .setVisible(true);
     }
   }
@@ -194,12 +196,12 @@ export class Juice {
       .setTint(color)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setDepth(818)
-      .setScale(scale)
+      .setScale(scale * ART_INV)
       .setAlpha(0.95);
     this.scene.tweens.add({
       targets: img,
       alpha: 0,
-      scale: scale * 0.6,
+      scale: scale * 0.6 * ART_INV,
       duration: 70,
       onComplete: () => img.destroy(),
     });
@@ -211,11 +213,11 @@ export class Juice {
       .setTint(color)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setDepth(816)
-      .setScale(scale * 0.4)
+      .setScale(scale * 0.4 * ART_INV)
       .setAlpha(0.9);
     this.scene.tweens.add({
       targets: img,
-      scale: scale * 1.6,
+      scale: scale * 1.6 * ART_INV,
       alpha: 0,
       duration: 280,
       onComplete: () => img.destroy(),
@@ -228,6 +230,7 @@ export class Juice {
       .setFlipX(flipX)
       .setTint(tint)
       .setAlpha(0.5)
+      .setScale(ART_INV)
       .setDepth(18);
     this.scene.tweens.add({ targets: img, alpha: 0, duration: 180, onComplete: () => img.destroy() });
   }

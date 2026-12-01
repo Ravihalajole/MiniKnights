@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { RENDER_SCALE } from '@shared';
 import { C, css } from '../art/palette';
 
 /**
@@ -30,6 +31,9 @@ export function textStyle(opts: TextStyleOpts = {}): Phaser.Types.GameObjects.Te
     fontSize: `${opts.size ?? 14}px`,
     color: css(opts.color ?? C.bone),
     align: opts.align ?? 'left',
+    // Render text at the same density as the backing store so it stays crisp
+    // when the UI camera scales the 960×540 layout up.
+    resolution: RENDER_SCALE,
   };
   if (opts.bold) style.fontStyle = 'bold';
   if (opts.stroke !== undefined) {

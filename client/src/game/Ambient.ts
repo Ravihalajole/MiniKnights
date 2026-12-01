@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { C } from '../art/palette';
+import { ART_INV } from '../art/pixel';
 
 interface Mote {
   img: Phaser.GameObjects.Image;
@@ -28,7 +29,7 @@ export class Ambient {
         .setDepth(780)
         .setTint(ember ? C.ember : C.silver)
         .setBlendMode(ember ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL)
-        .setScale(ember ? 1.4 : 1)
+        .setScale((ember ? 1.4 : 1) * ART_INV)
         .setAlpha(0.5);
       const m: Mote = {
         img,

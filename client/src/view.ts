@@ -1,9 +1,10 @@
-import { VIEW_H, VIEW_W } from '@shared';
+import { RENDER_SCALE, VIEW_H, VIEW_W } from '@shared';
 
 /**
  * The UI is authored at 960x540. Phones are wider (19.5:9–21:9), so the canvas
  * grows horizontally to match the device and gameplay uses the extra width.
- * Menus and HUD keep the 960-wide layout centred by scrolling their camera.
+ * Menus and HUD keep the 960-wide layout centred and scale it to the denser
+ * backing store with their camera zoom.
  */
 
 export const DESIGN_W = VIEW_W;
@@ -47,15 +48,18 @@ export function uiWidth(): number {
   return width;
 }
 
-interface ScrollableCamera {
-  setScroll(x: number, y: number): unknown;
+interface UiCamera {
+  setZoom(zoom: number): unknown;
+  centerOn(x: number, y: number): unknown;
 }
 
 /**
- * Centre a 960-wide UI scene in the wider canvas. Camera scroll (not viewport)
- * keeps pointer.worldX correct across the full screen, including the strips.
+ * Centre a 960-wide UI scene in the wider canvas and scale the authored 960×540
+ * layout up to the denser backing store. Because the zoom matches the canvas
+ * density, the visible world width stays exactly `gameWidth()` logical units,
+ * so every position and size in UI code keeps its original meaning.
  */
-export function centerUiCamera(cam: ScrollableCamera): void {
-  const inset = sideInset();
-  if (inset !== 0) cam.setScroll(-inset, 0);
+export function centerUiCamera(cam: UiCamera): void {
+  cam.setZoom(RENDER_SCALE);
+  cam.centerOn(DESIGN_W / 2, DESIGN_H / 2);
 }

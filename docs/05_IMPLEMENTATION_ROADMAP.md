@@ -1299,6 +1299,58 @@ guardian skin sheet added in 0.7.4 was removed.
 - [ ] On a phone: browse every colour, pattern and hat in Profile and confirm
       each hat sits correctly in all three directions and switching is instant.
 
+## P6-16 Higher-resolution renderer and bitmap knight (0.8.0)
+
+The 1.5× presentation was replaced by an integer 2× backing store, and the
+hand-drawn knight was replaced by the supplied bitmap sheet. Layout and
+gameplay still use the 960×540 design units.
+
+- **Renderer:** `RENDER_SCALE = 2` in `shared/src/constants.ts`. The canvas is
+  created at `VIEW × 2`, UI cameras zoom by 2 and world cameras multiply their
+  design zoom by 2, so every logical position keeps its meaning. Procedural
+  textures are forged at 2× and world sprites display at `ART_INV` (0.5).
+  Render textures for the arena, dungeon rooms and wall shadows are also baked
+  at 2×.
+- **Knight:** `client/public/art/knight-sheet.png` is a 1152×864, 4×3 grid of
+  288×288 cells (`idle · walk A · walk B · dash` × `front · side · back`).
+  `art/player/bitmap.ts` slices a cell into the 48-unit frame, maps eight walk
+  frames onto the two drawn contacts and recolours the saturated blue armour
+  band to the suit colour while preserving steel, the red crest, leather and
+  the outline. Hats are disabled for the knight; the great helm is part of the
+  bitmap. Chest patterns still overlay.
+- **Asset pipeline:** `art-src/knight-reference.png` is the painted source and
+  `tools/knight-sheet.py` regenerates the committed sheet (crop, harden alpha,
+  scale the tallest pose to 43 logical px, register the soles on the 44-unit
+  ground line). Runtime never reads the reference or needs Python.
+- **Removed:** `art/player/knight.ts` and `knight-helm.ts`, the procedural
+  knight fallback, the unused `PLAYER_WORLD_SCALE`, and the old 72 px sheet.
+- **Memory and boot:** 168 default frames are 96×96 RGBA (~6.2 MB); the profile
+  portrait is 288×288 and the knight forges one portrait instead of four. The
+  full-screen `fx_vignette` is forged at 1× with no supersampling, avoiding a
+  ~30 MB temporary canvas at boot.
+- **Crisp UI:** text is rendered at `RENDER_SCALE`, the QR canvas and minimap
+  are forged at the backing density, and the minimap label uses the same
+  resolution. HUD crosshair and audio-wave scales were corrected for the
+  denser texture size.
+- **Docs and sheets:** README, the art spec and the contact sheets were updated
+  for 2× storage, the 288 px portrait and the bitmap knight.
+
+**DoD**
+
+- [x] `npm run verify` (236 tests / 35 files), typecheck clean.
+- [x] `npm run build` (Vite production build) succeeds.
+- [x] `client/test/knightBitmap.test.ts` pins the 4×3 grid, the 288 px cell and
+      the walk contact mapping; `player.test.ts` checks the knight draws the
+      sheet once, ignores hats and that memory stays under 8 MB.
+- [x] `docs/screenshots/player-*.png` regenerated from the real frame code at
+      world 48 / UI 32 / portrait 288; the hat sheet covers the three classes
+      that still have hats.
+- [ ] On a phone: confirm text and edges are crisp at 2×, four players hold
+      60 fps, and the arena/dungeon render textures do not exhaust memory.
+- [ ] On a phone: confirm the knight's walk and dash read at gameplay zoom and
+      that every suit colour recolours the armour without tinting steel or the
+      red crest.
+
 ## Phase 6 Gate
 
 ```bash
@@ -1347,7 +1399,7 @@ cd android && ./gradlew assembleDebug
   follow the plan.
 - The design resolution stays 960x540; instead of letterboxing, the canvas grows to the device
   aspect (capped at 1600x540) and only the world uses the extra width. Menus and HUD are centred
-  with a camera scroll, so the 960-wide layouts did not need redesigning.
+  and scaled with a camera zoom, so the 960-wide layouts did not need redesigning.
 - Recent host addresses use WebView `localStorage`, not `@capacitor/preferences`. Both persist
   across launches and localStorage also works in the browser build, so the Preferences plugin
   was removed to keep the APK lean.

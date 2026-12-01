@@ -53,21 +53,30 @@ export function generateFxTextures(scene: Phaser.Scene): void {
     ellipse(ctx, 4, 4, 3, 3, C.white);
   });
 
-  makeTexture(scene, 'fx_vignette', VIEW_W, VIEW_H, (ctx) => {
-    const g = ctx.createRadialGradient(
-      VIEW_W / 2,
-      VIEW_H / 2,
-      VIEW_H * 0.3,
-      VIEW_W / 2,
-      VIEW_H / 2,
-      VIEW_H * 0.78,
-    );
-    g.addColorStop(0, rgba(C.blood, 0));
-    g.addColorStop(0.62, rgba(C.blood, 0.14));
-    g.addColorStop(1, rgba(C.blood, 0.9));
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-  });
+  makeTexture(
+    scene,
+    'fx_vignette',
+    VIEW_W,
+    VIEW_H,
+    (ctx) => {
+      const g = ctx.createRadialGradient(
+        VIEW_W / 2,
+        VIEW_H / 2,
+        VIEW_H * 0.3,
+        VIEW_W / 2,
+        VIEW_H / 2,
+        VIEW_H * 0.78,
+      );
+      g.addColorStop(0, rgba(C.blood, 0));
+      g.addColorStop(0.62, rgba(C.blood, 0.14));
+      g.addColorStop(1, rgba(C.blood, 0.9));
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    },
+    // A smooth full-screen gradient does not need the 2× supersampling stage;
+    // forging it at 1× avoids a ~30 MB temporary canvas at boot.
+    { artScale: 1, superSample: 1 },
+  );
 
   makeTexture(scene, 'fx_bullet', 10, 4, (ctx) => {
     rect(ctx, 0, 1, 8, 2, C.white);

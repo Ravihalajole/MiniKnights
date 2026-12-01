@@ -6,6 +6,7 @@ import {
   MAP_PX_W,
   PAD_COOLDOWN,
   PLAYER_RADIUS,
+  RENDER_SCALE,
   SPIKE_DAMAGE,
   SPIKE_DOWN_TIME,
   SPIKE_UP_TIME,
@@ -18,6 +19,7 @@ import {
   type MapDef,
 } from '@shared';
 import { C } from '../art/palette';
+import { ART_INV } from '../art/pixel';
 import { paintWallShadows } from '../art/tileShade';
 import { Sfx } from '../audio/sfx';
 import type { Juice } from './Juice';
@@ -59,8 +61,9 @@ export class World {
     this.juice = juice;
     this.lighting = lighting;
     this.rt = scene.add
-      .renderTexture(0, 0, MAP_PX_W, MAP_PX_H)
+      .renderTexture(0, 0, MAP_PX_W * RENDER_SCALE, MAP_PX_H * RENDER_SCALE)
       .setOrigin(0, 0)
+      .setScale(ART_INV)
       .setDepth(0);
     this.props = new PropSystem(scene, map, juice, lighting, hooks);
     this.buildTiles();
@@ -72,8 +75,10 @@ export class World {
     for (let y = 0; y < this.map.height; y++) {
       for (let x = 0; x < this.map.width; x++) {
         const t = this.map.tiles[y * this.map.width + x] ?? Tile.Floor;
-        const px = x * TILE_SIZE;
-        const py = y * TILE_SIZE;
+        const wx = x * TILE_SIZE;
+        const wy = y * TILE_SIZE;
+        const px = wx * RENDER_SCALE;
+        const py = wy * RENDER_SCALE;
         const variant = (x * 7 + y * 13) % 3;
         if (t === Tile.Wall) {
           rt.batchDraw(`tile_wall_${variant}`, px, py);
@@ -84,20 +89,20 @@ export class World {
         } else {
           rt.batchDraw(`tile_floor_${variant}`, px, py);
           if (t === Tile.Lava) {
-            const s = this.scene.add.image(px + 16, py + 16, 'tile_lava_0').setDepth(1);
+            const s = this.scene.add.image(wx + 16, wy + 16, 'tile_lava_0').setScale(ART_INV).setDepth(1);
             this.lava.push(s);
           } else if (t === Tile.Bush) {
-            const s = this.scene.add.image(px + 16, py + 16, 'tile_bush_0').setDepth(2);
+            const s = this.scene.add.image(wx + 16, wy + 16, 'tile_bush_0').setScale(ART_INV).setDepth(2);
             this.bushes.push(s);
           } else if (t === Tile.Spike) {
-            const s = this.scene.add.image(px + 16, py + 16, 'tile_spike_1').setDepth(2);
+            const s = this.scene.add.image(wx + 16, wy + 16, 'tile_spike_1').setScale(ART_INV).setDepth(2);
             this.spikes.push({ sprite: s, offset: ((x * 7 + y * 3) % 20) / 10 });
           } else if (t === Tile.Pad) {
-            this.scene.add.image(px + 16, py + 16, 'tile_pad').setDepth(2);
+            this.scene.add.image(wx + 16, wy + 16, 'tile_pad').setScale(ART_INV).setDepth(2);
           } else if (t === Tile.Teleport) {
-            const s = this.scene.add.image(px + 16, py + 16, 'tile_teleport_0').setDepth(2);
+            const s = this.scene.add.image(wx + 16, wy + 16, 'tile_teleport_0').setScale(ART_INV).setDepth(2);
             this.teleports.push(s);
-            this.teleportPoints.push({ x: px + 16, y: py + 16 });
+            this.teleportPoints.push({ x: wx + 16, y: wy + 16 });
           }
         }
       }

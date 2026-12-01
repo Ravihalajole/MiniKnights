@@ -13,7 +13,7 @@ import { button, label, panel } from '../ui/theme';
 import { centerUiCamera, uiWidth } from '../view';
 
 const RIGHT_X = 360;
-/** Portrait art is 128 px; 1.0125 keeps the old 96 px on-screen size. */
+/** Portrait art is 288 px; this keeps the old ~130 px on-screen size. */
 const PREVIEW_SCALE = (1.35 * 96) / PLAYER_TEX;
 
 /**
@@ -220,7 +220,10 @@ export class ProfileScene extends Phaser.Scene {
   private refreshPreview(): void {
     const old = this.previewKeys;
     const keys: string[] = [];
-    for (let frame = 0; frame < FRAMES.idle; frame++) {
+    // The bitmap knight has one idle drawing, so do not forge four identical
+    // 288 px portraits for it.
+    const frames = this.classId === 'knight' ? 1 : FRAMES.idle;
+    for (let frame = 0; frame < frames; frame++) {
       keys.push(paintPlayerPreview(this, this.classId, this.look, frame));
     }
     this.previewKeys = keys;

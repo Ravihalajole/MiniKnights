@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
-import { CLASSES, decodeLook, sanitizeLook, suitColor, type ClassId, type WeaponDef } from '@shared';
+import { CLASSES, RENDER_SCALE, decodeLook, sanitizeLook, suitColor, type ClassId, type WeaponDef } from '@shared';
 import { C, css } from './palette';
 import { ellipse, makeTexture, outline, rect, softShadow } from './pixel';
 import { drawPlayerFrame } from './player/frame';
+import { KNIGHT_SHEET_KEY } from './player/bitmap';
 import { buildPalette } from './player/palette';
 import { DIRS, FRAMES, STATES, type AnimState, type Dir } from './player/pose';
 import { GROUND } from './player/rig';
@@ -12,27 +13,23 @@ export type { AnimState, Dir } from './player/pose';
 export { DIRS, FRAMES, STATES } from './player/pose';
 
 /**
- * Player art is authored on a 48×48 pixel grid.
- *
- * Frames are stored 1:1 with that grid and drawn 1:1 in the world, so every
- * pixel stays a hard edge. With 168 frames per class a larger sheet would
- * cost texture memory for no visible gain; the profile portrait is the one
- * large use, so it is painted separately at 3× (144 px).
+ * Player art is authored on a 48×48 pixel grid and stored at `RENDER_SCALE`
+ * times that grid, so a phone draws real pixels instead of upscaling a 48 px
+ * sheet. The world still treats the figure as 48 units tall.
  */
 export const PLAYER_GRID = 48;
 /** Storage multiplier for the animation frames. */
-export const PLAYER_FRAME_SCALE = 1;
-/** Storage multiplier for the large profile portrait. */
-export const PLAYER_ART_SCALE = 3;
-export const PLAYER_FRAME_TEX = PLAYER_GRID * PLAYER_FRAME_SCALE;
-export const PLAYER_TEX = PLAYER_GRID * PLAYER_ART_SCALE;
+export const PLAYER_FRAME_SCALE = RENDER_SCALE;
+/** Storage multiplier for the large profile portrait (3× design, then denser). */
+export const PLAYER_ART_SCALE = 3 * RENDER_SCALE;
+export const PLAYER_FRAME_TEX = Math.round(PLAYER_GRID * PLAYER_FRAME_SCALE);
+export const PLAYER_TEX = Math.round(PLAYER_GRID * PLAYER_ART_SCALE);
 export const PLAYER_WORLD_PX = 48;
 export const PLAYER_DISPLAY_SCALE = PLAYER_WORLD_PX / PLAYER_FRAME_TEX;
 /** World-space offset from the sprite centre down to the boot soles. */
-export const PLAYER_SHADOW_Y = Math.round(((GROUND) - PLAYER_GRID / 2) * PLAYER_DISPLAY_SCALE);
+export const PLAYER_SHADOW_Y = GROUND - PLAYER_GRID / 2;
 /** Legacy 32-unit scale: UI code multiplies its old pixel targets by this. */
 export const PLAYER_UI_SCALE = 32 / PLAYER_FRAME_TEX;
-export const PLAYER_WORLD_SCALE = 1.5;
 
 export function playerPalette(classId: ClassId, lookValue = 0): Palette {
   const def = CLASSES[classId];
@@ -56,10 +53,21 @@ function resolveLook(lookValue: number): Look {
   return decodeLook(sanitizeLook(lookValue));
 }
 
+/** Loaded bitmap knight sheet; the knight cannot be drawn without it. */
+function knightSheet(scene: Phaser.Scene): CanvasImageSource {
+  if (!scene.textures.exists(KNIGHT_SHEET_KEY)) {
+    throw new Error(`[MK] knight sheet "${KNIGHT_SHEET_KEY}" is not loaded`);
+  }
+  const source = scene.textures.get(KNIGHT_SHEET_KEY).getSourceImage();
+  if (!source) throw new Error(`[MK] knight sheet "${KNIGHT_SHEET_KEY}" has no image`);
+  return source as CanvasImageSource;
+}
+
 function paintFrame(scene: Phaser.Scene, classId: ClassId, look: Look, dir: Dir, state: AnimState, frame: number): void {
+  const bitmap = classId === 'knight' ? knightSheet(scene) : undefined;
   makeTexture(
     scene,
-    playerKey(classId, dir, state, frame, encodeKeyLook(look)),
+    playerKey(classId, dir, state, frame, encodeKeyLook(classId, look)),
     PLAYER_GRID,
     PLAYER_GRID,
     (ctx) => {
@@ -69,16 +77,23 @@ function paintFrame(scene: Phaser.Scene, classId: ClassId, look: Look, dir: Dir,
         state,
         frame,
         look,
-        palette: playerPalette(classId, encodeKeyLook(look)),
+        palette: playerPalette(classId, encodeKeyLook(classId, look)),
+        bitmap,
       });
-      outline(ctx, PLAYER_FRAME_TEX, PLAYER_FRAME_TEX, C.void);
+      outline(ctx, C.void);
     },
     { artScale: PLAYER_FRAME_SCALE, superSample: 1, nearest: true },
   );
 }
 
-function encodeKeyLook(look: Look): number {
-  return (look.color & 0xf) | ((look.pattern & 0x3) << 4) | ((look.hat & 0x7) << 6);
+/**
+ * Pack a look for a texture key. The knight has no hat slot (the great helm is
+ * part of the bitmap and the suit colour recolours the whole armour), so the
+ * hat bits are dropped to avoid forging identical textures per hat.
+ */
+function encodeKeyLook(classId: ClassId, look: Look): number {
+  const hat = classId === 'knight' ? 0 : look.hat;
+  return (look.color & 0xf) | ((look.pattern & 0x3) << 4) | ((hat & 0x7) << 6);
 }
 
 function generateLookTextures(scene: Phaser.Scene, classId: ClassId, look: Look): void {
@@ -98,7 +113,7 @@ function generateLookTextures(scene: Phaser.Scene, classId: ClassId, look: Look)
  */
 export function ensurePlayerLook(scene: Phaser.Scene, classId: ClassId, lookValue: number): void {
   const look = resolveLook(lookValue);
-  if (scene.textures.exists(playerKey(classId, 'down', 'idle', 0, encodeKeyLook(look)))) return;
+  if (scene.textures.exists(playerKey(classId, 'down', 'idle', 0, encodeKeyLook(classId, look)))) return;
   generateLookTextures(scene, classId, look);
 }
 
@@ -110,7 +125,8 @@ export function paintPlayerPreview(
   frame: number,
 ): string {
   const look = resolveLook(lookValue);
-  const key = `pv_${classId}_${encodeKeyLook(look)}_${frame}`;
+  const key = `pv_${classId}_${encodeKeyLook(classId, look)}_${frame}`;
+  const bitmap = classId === 'knight' ? knightSheet(scene) : undefined;
   makeTexture(
     scene,
     key,
@@ -123,9 +139,10 @@ export function paintPlayerPreview(
         state: 'idle',
         frame,
         look,
-        palette: playerPalette(classId, encodeKeyLook(look)),
+        palette: playerPalette(classId, encodeKeyLook(classId, look)),
+        bitmap,
       });
-      outline(ctx, PLAYER_TEX, PLAYER_TEX, C.void);
+      outline(ctx, C.void);
     },
     { artScale: PLAYER_ART_SCALE, superSample: 1, nearest: true },
   );
@@ -196,7 +213,7 @@ export function generateWeaponTextures(scene: Phaser.Scene, weapons: WeaponDef[]
         rect(ctx, x0 + style.stock + style.len - 2, midY - 3, 7, 1, C.silver);
         rect(ctx, x0 + style.stock + style.len - 2, midY + 2, 7, 1, C.silver);
       }
-      outline(ctx, 44, 14, C.void);
+      outline(ctx, C.void);
     });
   }
 }

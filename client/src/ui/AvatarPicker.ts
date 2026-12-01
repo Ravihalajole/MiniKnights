@@ -74,8 +74,13 @@ export class AvatarPicker {
   private rebuild(): void {
     this.destroy();
     const look = decodeLook(this.look);
+    // The bitmap knight's great helm is part of the artwork; hats would sit
+    // inside it, so the slot is closed and the suit colour recolours the
+    // whole armour instead.
+    const hatless = this.classId === 'knight';
+    const headgear = hatless ? 'GREAT HELM' : AVATAR_HATS[look.hat]!.name;
     this.opts.onSummary(
-      `SUIT COLOUR  ·  ${AVATAR_COLORS[look.color]!.name}   ·   PATTERN ${AVATAR_PATTERNS[look.pattern]!.name}   ·   ${AVATAR_HATS[look.hat]!.name}`,
+      `SUIT COLOUR  ·  ${AVATAR_COLORS[look.color]!.name}   ·   PATTERN ${AVATAR_PATTERNS[look.pattern]!.name}   ·   ${headgear}`,
     );
 
     AVATAR_COLORS.forEach((def) => {
@@ -125,6 +130,16 @@ export class AvatarPicker {
       (id) => isPatternUnlocked(id, this.level),
       look.pattern,
     );
+    if (hatless) {
+      this.add(
+        label(this.scene, this.x, HAT_Y + 8, 'GREAT HELM — HATS UNAVAILABLE', {
+          size: 9,
+          color: C.steel,
+          letterSpacing: 1,
+        }),
+      );
+      return;
+    }
     this.drawOptionRow(
       AVATAR_HATS.map((h) => ({ id: h.id, name: h.name, level: h.level })),
       HAT_W,
