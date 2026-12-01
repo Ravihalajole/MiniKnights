@@ -5,8 +5,12 @@ import {
   KNIGHT_CELL_PX,
   KNIGHT_COLS,
   KNIGHT_ROWS,
+  KNIGHT_SIDE_CELL_PX,
+  KNIGHT_SIDE_FRAMES,
   knightFrame,
   knightRow,
+  knightSideWalkFrame,
+  knightUsesSideWalk,
 } from '../src/art/player/bitmap';
 import { FRAMES, type AnimState, type Dir } from '../src/art/player/pose';
 
@@ -59,5 +63,31 @@ describe('bitmap knight sheet', () => {
     expect(KNIGHT_CELL_PX).toBe(288);
     expect(width).toBe(KNIGHT_CELL_PX * KNIGHT_COLS);
     expect(height).toBe(KNIGHT_CELL_PX * KNIGHT_ROWS);
+  });
+
+  it('uses the baked eight-frame strip for side walk only', () => {
+    expect(knightUsesSideWalk('side', 'walk')).toBe(true);
+    expect(knightUsesSideWalk('down', 'walk')).toBe(false);
+    expect(knightUsesSideWalk('up', 'walk')).toBe(false);
+    expect(knightUsesSideWalk('side', 'idle')).toBe(false);
+    expect(knightUsesSideWalk('side', 'dash')).toBe(false);
+
+    // Every animation frame maps onto a distinct rig cell, and the wrap is
+    // safe for a frame index that overshoots the strip.
+    const cells = Array.from({ length: FRAMES.walk }, (_, i) => knightSideWalkFrame(i));
+    expect(cells).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(knightSideWalkFrame(FRAMES.walk)).toBe(0);
+  });
+
+  it('ships an eight-frame side walk strip', () => {
+    const path = fileURLToPath(new URL('../public/art/knight-side.png', import.meta.url));
+    const png = readFileSync(path);
+    expect(png.subarray(1, 4).toString('ascii')).toBe('PNG');
+    const width = png.readUInt32BE(16);
+    const height = png.readUInt32BE(20);
+    expect(KNIGHT_SIDE_CELL_PX).toBe(144);
+    expect(KNIGHT_SIDE_FRAMES).toBe(8);
+    expect(width).toBe(KNIGHT_SIDE_CELL_PX * KNIGHT_SIDE_FRAMES);
+    expect(height).toBe(KNIGHT_SIDE_CELL_PX);
   });
 });

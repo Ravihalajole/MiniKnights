@@ -3,7 +3,7 @@ import { CLASSES, RENDER_SCALE, decodeLook, sanitizeLook, suitColor, type ClassI
 import { C, css } from './palette';
 import { ellipse, makeTexture, outline, rect, softShadow } from './pixel';
 import { drawPlayerFrame } from './player/frame';
-import { KNIGHT_SHEET_KEY } from './player/bitmap';
+import { KNIGHT_SHEET_KEY, KNIGHT_SIDE_KEY } from './player/bitmap';
 import { buildPalette } from './player/palette';
 import { DIRS, FRAMES, STATES, type AnimState, type Dir } from './player/pose';
 import { GROUND } from './player/rig';
@@ -63,8 +63,20 @@ function knightSheet(scene: Phaser.Scene): CanvasImageSource {
   return source as CanvasImageSource;
 }
 
+/**
+ * The baked side walk strip is optional at paint time: if it is not cached the
+ * knight falls back to the two side contacts on the main sheet. Boot still
+ * preloads it and `requiredKeys` audits it, so a shipped build always has it.
+ */
+function knightSideSheet(scene: Phaser.Scene): CanvasImageSource | undefined {
+  if (!scene.textures.exists(KNIGHT_SIDE_KEY)) return undefined;
+  const source = scene.textures.get(KNIGHT_SIDE_KEY).getSourceImage();
+  return (source as CanvasImageSource | undefined) ?? undefined;
+}
+
 function paintFrame(scene: Phaser.Scene, classId: ClassId, look: Look, dir: Dir, state: AnimState, frame: number): void {
   const bitmap = classId === 'knight' ? knightSheet(scene) : undefined;
+  const sideBitmap = classId === 'knight' ? knightSideSheet(scene) : undefined;
   makeTexture(
     scene,
     playerKey(classId, dir, state, frame, encodeKeyLook(classId, look)),
@@ -79,6 +91,7 @@ function paintFrame(scene: Phaser.Scene, classId: ClassId, look: Look, dir: Dir,
         look,
         palette: playerPalette(classId, encodeKeyLook(classId, look)),
         bitmap,
+        sideBitmap,
       });
       outline(ctx, C.void);
     },
@@ -127,6 +140,7 @@ export function paintPlayerPreview(
   const look = resolveLook(lookValue);
   const key = `pv_${classId}_${encodeKeyLook(classId, look)}_${frame}`;
   const bitmap = classId === 'knight' ? knightSheet(scene) : undefined;
+  const sideBitmap = classId === 'knight' ? knightSideSheet(scene) : undefined;
   makeTexture(
     scene,
     key,
@@ -141,6 +155,7 @@ export function paintPlayerPreview(
         look,
         palette: playerPalette(classId, encodeKeyLook(classId, look)),
         bitmap,
+        sideBitmap,
       });
       outline(ctx, C.void);
     },

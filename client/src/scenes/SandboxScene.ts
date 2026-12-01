@@ -248,7 +248,22 @@ export class SandboxScene extends Phaser.Scene {
   }
 
   private onDash(x: number, y: number, angle: number): void {
-    this.juice.afterimage(`p_${this.classId}_side_walk_1`, x, y, Math.cos(angle) < 0, 0x7fe3ff);
+    // The dash cell no longer carries baked speed lines, so the burst is sold
+    // with a short ghost trail stepped back along the dash direction.
+    const flip = Math.cos(angle) < 0;
+    const texture = `p_${this.classId}_side_dash_0`;
+    for (let i = 0; i < 3; i++) {
+      const back = 6 + i * 7;
+      this.time.delayedCall(i * 35, () =>
+        this.juice.afterimage(
+          texture,
+          x - Math.cos(angle) * back,
+          y - Math.sin(angle) * back,
+          flip,
+          0x7fe3ff,
+        ),
+      );
+    }
     this.juice.dust(x, y, 6);
     Sfx.play('dash', { pan: 0, pitch: 0.95 + Math.random() * 0.1 });
   }

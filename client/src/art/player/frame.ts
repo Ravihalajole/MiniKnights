@@ -61,6 +61,8 @@ export interface FrameRequest {
    * procedural classes.
    */
   bitmap?: CanvasImageSource;
+  /** Baked eight-frame side walk strip, when it has been loaded. */
+  sideBitmap?: CanvasImageSource;
 }
 
 /** Paints one frame in the 48×48 authoring space. */
@@ -69,7 +71,16 @@ export function drawPlayerFrame(ctx: CanvasRenderingContext2D, req: FrameRequest
   const pal = req.palette;
   if (req.classId === 'knight') {
     if (!req.bitmap) throw new Error('[MK] knight bitmap sheet is not loaded');
-    drawKnightBitmap(ctx, req.bitmap, 48, req.dir, req.state, req.frame, pal.cloth);
+    drawKnightBitmap(
+      ctx,
+      req.bitmap,
+      req.sideBitmap,
+      48,
+      req.dir,
+      req.state,
+      req.frame,
+      pal.cloth,
+    );
     // The helm is part of the bitmap, so only a chest pattern goes on top.
     // Hats are not offered for the knight: the suit colour recolours the
     // whole armour instead.

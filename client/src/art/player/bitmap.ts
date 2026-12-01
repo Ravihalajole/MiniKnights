@@ -12,6 +12,11 @@
  * sheet is generated once by `tools/knight-sheet.py` from the painted
  * reference in `art-src/knight-reference.png`; runtime code only slices it, so
  * the artwork is never redrawn.
+ *
+ * The supplied side walk only has two drawn contacts, which read as a shuffle.
+ * The same tool cuts the side walk-A legs out of the sheet, swings them around
+ * the hip and writes an eight-frame strip to `knight-side.png`. Side walk uses
+ * that strip; every other pose still comes from the four-column sheet.
  */
 import type { AnimState, Dir } from './pose';
 
@@ -20,6 +25,11 @@ export const KNIGHT_SHEET_URL = 'art/knight-sheet.png';
 export const KNIGHT_CELL_PX = 288;
 export const KNIGHT_COLS = 4;
 export const KNIGHT_ROWS = 3;
+
+export const KNIGHT_SIDE_KEY = 'knight-side';
+export const KNIGHT_SIDE_URL = 'art/knight-side.png';
+export const KNIGHT_SIDE_CELL_PX = 144;
+export const KNIGHT_SIDE_FRAMES = 8;
 
 export interface KnightCell {
   col: number;
@@ -48,20 +58,52 @@ export function knightFrame(dir: Dir, state: AnimState, frame: number): KnightCe
   return { col: knightCell(state, frame).col, row: knightRow(dir) };
 }
 
+/** Side walk is the one animation taken from the baked eight-frame rig. */
+export function knightUsesSideWalk(dir: Dir, state: AnimState): boolean {
+  return dir === 'side' && state === 'walk';
+}
+
+/** Wrap a walk frame onto the eight rig cells. */
+export function knightSideWalkFrame(frame: number): number {
+  return ((frame % KNIGHT_SIDE_FRAMES) + KNIGHT_SIDE_FRAMES) % KNIGHT_SIDE_FRAMES;
+}
+
 /**
  * Draw one 48-unit knight frame from a cell of the sheet. The caller has
  * already scaled the context to the render density, so the destination is the
  * logical 48 px figure and the source cell is downsampled to match.
+ *
+ * `sideSheet` is the baked side walk strip. When it is present the side walk
+ * frames come from it; otherwise the two-contact side walk on the main sheet
+ * is used, so a missing strip degrades instead of throwing.
  */
 export function drawKnightBitmap(
   ctx: CanvasRenderingContext2D,
   sheet: CanvasImageSource,
+  sideSheet: CanvasImageSource | undefined,
   grid: number,
   dir: Dir,
   state: AnimState,
   frame: number,
   cloth: number,
 ): void {
+  if (sideSheet && knightUsesSideWalk(dir, state)) {
+    const cell = knightSideWalkFrame(frame);
+    ctx.drawImage(
+      sideSheet,
+      cell * KNIGHT_SIDE_CELL_PX,
+      0,
+      KNIGHT_SIDE_CELL_PX,
+      KNIGHT_SIDE_CELL_PX,
+      0,
+      0,
+      grid,
+      grid,
+    );
+    remapCloth(ctx, cloth);
+    return;
+  }
+
   const { col, row } = knightFrame(dir, state, frame);
   ctx.drawImage(
     sheet,
