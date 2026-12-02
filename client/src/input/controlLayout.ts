@@ -1,6 +1,6 @@
 import { VIEW_H, VIEW_W } from '@shared';
 
-export type ControlKey = 'fire' | 'dash' | 'swap' | 'use';
+export type ControlKey = 'dash' | 'swap' | 'use';
 
 export interface ControlSlot {
   key: ControlKey;
@@ -18,7 +18,6 @@ export type ControlOffsets = Partial<Record<ControlKey, ControlOffset>>;
 
 /** Base layout, anchored to the bottom-right of the 960-wide design screen. */
 const BASE: (Omit<ControlSlot, 'x' | 'y'> & { dx: number; dy: number })[] = [
-  { key: 'fire', dx: -84, dy: -88, r: 46 },
   { key: 'dash', dx: -190, dy: -82, r: 36 },
   { key: 'swap', dx: -88, dy: -196, r: 30 },
   { key: 'use', dx: -186, dy: -178, r: 30 },

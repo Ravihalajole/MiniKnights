@@ -17,11 +17,12 @@ instead, which is handy for bigger screens and debugging.
   letterboxing.
 - **Host on this phone**: the Node server runs inside the app, guests connect to
   `ws://<host-ip>:8080`.
-- Touch controls: left thumb moves (right in left-handed mode). Drag the empty
-  side to look and aim without firing; tap or hold the crosshair button for
-  auto-aim; drag it to aim and shoot. `CONTROLS [C]` on the menu (or pause)
-  adjusts button size, opacity, thumb side, the look pad and vibration.
-  `POSITION BUTTONS` opens a drag editor for each button, with `RESET`.
+- Touch controls: left thumb moves (right in left-handed mode). Touch the empty
+  right side to drop a floating aim ring; drag inside it to aim, and push past
+  the ring to fire automatically. Pull back inside to stop firing without
+  losing the aim. `CONTROLS` on the menu (or pause) adjusts button size,
+  opacity, thumb side and vibration. `POSITION BUTTONS` opens a drag editor for
+  each button, with `RESET`.
 - Smooth chibi crewmate art: rounded bodies, glossy visors, lit concrete walls
   with contact shadows and rounded UI. Textures are supersampled and shown with
   anti-aliasing rather than as pixel art. Launcher icon and splash screens come

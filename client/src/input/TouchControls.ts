@@ -6,13 +6,11 @@ import { loadSettings } from '../settings';
 import { uiRight } from '../view';
 import { buildControlLayout, stickRadius, type ControlOffsets } from './controlLayout';
 import {
-  aimDrag,
+  AIM_DEADZONE,
+  AUTO_FIRE_RANGE,
   aimPadDrag,
   aimPadPress,
   aimPadRelease,
-  aimPress,
-  aimRelease,
-  aimTick,
   createTouchAim,
   resetTouchAim,
 } from './touchAim';
@@ -26,11 +24,9 @@ export const touchState = {
   reloadPressed: false,
   interactPressed: false,
   interact: false,
-  active: false,
 };
 
 export function consumeTouchEdges(): void {
-  touchState.firePressed = false;
   touchState.dashPressed = false;
   touchState.swapPressed = false;
   touchState.reloadPressed = false;
@@ -50,39 +46,35 @@ interface Button {
 }
 
 const BASE_ICON: Record<string, TouchIconKey> = {
-  fire: 'icon_fire',
   dash: 'icon_dash',
   swap: 'icon_swap',
   use: 'icon_grab',
 };
 
 const BASE_COLOR: Record<string, number> = {
-  fire: C.ember,
   dash: C.ice,
   swap: C.gold,
   use: C.silver,
 };
 
 const BASE_LABEL: Record<string, string> = {
-  fire: 'Fire',
   dash: 'Dash',
   swap: 'Swap weapon',
   use: 'Action',
 };
 
-/** Floating thumbstick + icon action buttons, drawn in the HUD scene. */
+/** Floating thumbstick + aim/fire pad + icon action buttons. */
 export class TouchControls {
   private scene: Phaser.Scene;
   private g: Phaser.GameObjects.Graphics;
   private icons: Phaser.GameObjects.Image[] = [];
   private buttons: Button[] = [];
   private moveId = -1;
-  private fireId = -1;
   private aimPadId = -1;
   private useId = -1;
   private origin = new Phaser.Math.Vector2();
-  private fireStart = new Phaser.Math.Vector2();
   private aimPadStart = new Phaser.Math.Vector2();
+  private aimPadKnob = new Phaser.Math.Vector2();
   private knob = new Phaser.Math.Vector2();
   private radius = 58;
   private dashRatio = 0;
@@ -91,7 +83,6 @@ export class TouchControls {
   private scale = 1;
   private opacity = 0.9;
   private leftHanded = false;
-  private aimPadOn = true;
   private offsets: ControlOffsets = {};
 
   constructor(scene: Phaser.Scene) {
@@ -123,7 +114,6 @@ export class TouchControls {
     this.scale = s.controlScale;
     this.opacity = s.controlOpacity;
     this.leftHanded = s.leftHanded;
-    this.aimPadOn = s.aimPad;
     this.offsets = s.controlOffsets;
     this.radius = stickRadius(this.scale);
   }
@@ -194,17 +184,11 @@ export class TouchControls {
 
   private onDown(pointer: Phaser.Input.Pointer): void {
     if (!this.visible) return;
-    touchState.active = true;
     const p = this.toWorld(pointer);
     const btn = this.hit(p.x, p.y);
     if (btn) {
       if (!btn.enabled) return;
-      if (btn.key === 'fire') {
-        if (this.fireId !== -1) return;
-        this.fireId = pointer.id;
-        this.fireStart.set(p.x, p.y);
-        aimPress(touchState, this.scene.time.now);
-      } else if (btn.key === 'dash') {
+      if (btn.key === 'dash') {
         touchState.dashPressed = true;
       } else if (btn.key === 'swap') {
         touchState.swapPressed = true;
@@ -227,10 +211,11 @@ export class TouchControls {
       this.origin.set(p.x, p.y);
       this.knob.set(0, 0);
       this.draw();
-    } else if (this.aimPadOn && aimZone && this.aimPadId === -1) {
-      // Empty side: aim / look pad. It never fires.
+    } else if (aimZone && this.aimPadId === -1) {
+      // Empty side: floating aim pad. Push the thumb out of the ring to fire.
       this.aimPadId = pointer.id;
       this.aimPadStart.set(p.x, p.y);
+      this.aimPadKnob.set(0, 0);
       aimPadPress(touchState);
       this.draw();
     }
@@ -257,24 +242,13 @@ export class TouchControls {
       }
       this.draw();
     }
-    if (pointer.id === this.fireId) {
-      const p = this.toWorld(pointer);
-      const changed = aimDrag(
-        touchState,
-        p.x - this.fireStart.x,
-        p.y - this.fireStart.y,
-        this.scene.time.now,
-      );
-      if (changed) this.draw();
-    }
     if (pointer.id === this.aimPadId) {
       const p = this.toWorld(pointer);
-      const changed = aimPadDrag(
-        touchState,
-        p.x - this.aimPadStart.x,
-        p.y - this.aimPadStart.y,
-      );
-      if (changed) this.draw();
+      const dx = p.x - this.aimPadStart.x;
+      const dy = p.y - this.aimPadStart.y;
+      this.aimPadKnob.set(dx, dy);
+      aimPadDrag(touchState, dx, dy, AUTO_FIRE_RANGE * this.scale);
+      this.draw();
     }
   }
 
@@ -284,11 +258,6 @@ export class TouchControls {
       touchState.moveX = 0;
       touchState.moveY = 0;
       this.knob.set(0, 0);
-      this.draw();
-    }
-    if (pointer.id === this.fireId) {
-      this.fireId = -1;
-      aimRelease(touchState);
       this.draw();
     }
     if (pointer.id === this.aimPadId) {
@@ -330,26 +299,34 @@ export class TouchControls {
 
     if (this.aimPadId !== -1) {
       const s = this.aimPadStart;
-      const ring = 48 * this.scale;
-      g.fillStyle(C.ink, 0.22);
+      const ring = AUTO_FIRE_RANGE * this.scale;
+      const firing = touchState.firing;
+      // Keep the thumb dot near the pad even when the finger is far outside.
+      let kx = this.aimPadKnob.x;
+      let ky = this.aimPadKnob.y;
+      const kd = Math.hypot(kx, ky);
+      const maxKd = ring * 1.7;
+      if (kd > maxKd) {
+        kx = (kx / kd) * maxKd;
+        ky = (ky / kd) * maxKd;
+      }
+      g.fillStyle(C.ink, firing ? 0.3 : 0.18);
       g.fillCircle(s.x, s.y, ring);
-      g.lineStyle(2, C.silver, 0.26);
+      g.lineStyle(firing ? 3 : 2, firing ? C.ember : C.silver, firing ? 0.9 : 0.3);
       g.strokeCircle(s.x, s.y, ring);
+      g.lineStyle(1, C.steel, 0.35);
+      g.strokeCircle(s.x, s.y, AIM_DEADZONE * this.scale);
       if (touchState.aimPadActive) {
-        const len = 24 + touchState.aimLook * 52;
-        const tx = s.x + Math.cos(touchState.aimAngle) * len;
-        const ty = s.y + Math.sin(touchState.aimAngle) * len;
-        g.lineStyle(3, C.ember, 0.55);
-        g.lineBetween(s.x, s.y, tx, ty);
-        g.fillStyle(C.bone, 0.7);
-        g.fillCircle(tx, ty, 7);
+        g.lineStyle(firing ? 3 : 2, firing ? C.ember : C.bone, firing ? 0.75 : 0.45);
+        g.lineBetween(s.x, s.y, s.x + kx, s.y + ky);
+        g.fillStyle(firing ? C.ember : C.bone, 0.85);
+        g.fillCircle(s.x + kx, s.y + ky, 12 * this.scale);
       }
     }
 
     for (const b of this.buttons) {
       if (!b.visible) continue;
       const pressed =
-        (b.key === 'fire' && this.fireId !== -1) ||
         (b.key === 'dash' && touchState.dashPressed) ||
         (b.key === 'swap' && touchState.swapPressed) ||
         (b.key === 'use' && this.useId !== -1);
@@ -370,15 +347,6 @@ export class TouchControls {
           .setAlpha((b.enabled ? (pressed ? 1 : 0.9) : 0.4) * this.opacity);
       }
 
-      if (b.key === 'fire' && this.fireId !== -1 && touchState.aimDragging) {
-        g.lineStyle(2, C.ember, 0.65);
-        g.lineBetween(
-          b.x + Math.cos(touchState.aimAngle) * 12,
-          b.y + Math.sin(touchState.aimAngle) * 12,
-          b.x + Math.cos(touchState.aimAngle) * (b.r + 16),
-          b.y + Math.sin(touchState.aimAngle) * (b.r + 16),
-        );
-      }
       if (b.key === 'dash') {
         const frac = Math.max(0, Math.min(1, 1 - this.dashRatio));
         if (frac < 0.999) {
@@ -440,11 +408,6 @@ export class TouchControls {
     unregisterTouchControls(this);
     resetTouchAim(touchState);
   }
-}
-
-/** Advance the latched aim / hold-to-fire timers once per input frame. */
-export function tickTouchAim(now: number): void {
-  aimTick(touchState, now);
 }
 
 const activeControls = new Set<TouchControls>();

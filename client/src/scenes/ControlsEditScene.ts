@@ -17,14 +17,12 @@ import { button, label, panel } from '../ui/theme';
 import { centerUiCamera, uiLeft, uiRight, uiWidth } from '../view';
 
 const ICON: Record<ControlKey, string> = {
-  fire: 'icon_fire',
   dash: 'icon_dash',
   swap: 'icon_swap',
   use: 'icon_grab',
 };
 
 const COLOR: Record<ControlKey, number> = {
-  fire: C.ember,
   dash: C.ice,
   swap: C.gold,
   use: C.silver,
@@ -69,7 +67,7 @@ export class ControlsEditScene extends Phaser.Scene {
       align: 'center',
       letterSpacing: 2,
     }).setOrigin(0.5);
-    label(this, VIEW_W / 2, 37, 'THE LOOK PAD KEEPS THE EMPTY SIDE FREE', {
+    label(this, VIEW_W / 2, 37, 'DRAG THE EMPTY SIDE TO AIM · PUSH OUT TO FIRE', {
       size: 8,
       color: C.steel,
       align: 'center',

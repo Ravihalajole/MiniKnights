@@ -23,7 +23,6 @@ import { Projectiles } from '../game/Projectiles';
 import { World } from '../game/World';
 import { InputRouter } from '../input/InputRouter';
 import { qualityConfig } from '../quality';
-import { loadSettings } from '../settings';
 import { loadProfile } from '../profile';
 import type { PlayerHooks } from '../game/Player';
 
@@ -104,7 +103,7 @@ export class SandboxScene extends Phaser.Scene {
     });
     this.pickups = new Pickups(this);
     this.rig = new CameraRig(this, cam, map.width * map.tileSize, map.height * map.tileSize);
-    this.controls = new InputRouter(this);
+    this.controls = new InputRouter();
 
     const spawn = map.spawns[0] ?? { x: 112, y: 112 };
     const hooks: PlayerHooks = {
@@ -135,7 +134,6 @@ export class SandboxScene extends Phaser.Scene {
       spawn.y,
       hooks,
       this.juice,
-      loadSettings().autoFire,
       this.look,
       this.skill,
     );

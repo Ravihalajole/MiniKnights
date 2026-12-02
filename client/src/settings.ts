@@ -4,7 +4,6 @@ export interface Settings {
   muted: boolean;
   volume: number;
   damageNumbers: boolean;
-  autoFire: boolean;
   lowPerf: boolean;
   /** Touch HUD scale, 0.75–1.3. */
   controlScale: number;
@@ -12,8 +11,6 @@ export interface Settings {
   controlOpacity: number;
   /** Mirror the joystick and buttons for left-handed play. */
   leftHanded: boolean;
-  /** Empty-side drag aims and pushes the camera without firing. */
-  aimPad: boolean;
   /** Short vibration pulses on fire, dash and damage. */
   haptics: boolean;
   /** Per-button nudge from its default slot, in design pixels. */
@@ -21,18 +18,16 @@ export interface Settings {
 }
 
 const KEY = 'mk.settings.v1';
-const CONTROL_KEYS: ControlKey[] = ['fire', 'dash', 'swap', 'use'];
+const CONTROL_KEYS: ControlKey[] = ['dash', 'swap', 'use'];
 
 const DEFAULTS: Settings = {
   muted: false,
   volume: 0.8,
   damageNumbers: true,
-  autoFire: false,
   lowPerf: false,
   controlScale: 1,
   controlOpacity: 0.9,
   leftHanded: false,
-  aimPad: true,
   haptics: true,
   controlOffsets: {},
 };
@@ -51,7 +46,6 @@ export function sanitizeSettings(input: Partial<Settings>): Settings {
   merged.controlOpacity = clamp(merged.controlOpacity, 0.35, 1);
   merged.volume = clamp(merged.volume, 0, 1);
   merged.leftHanded = Boolean(merged.leftHanded);
-  merged.aimPad = Boolean(merged.aimPad);
   merged.haptics = Boolean(merged.haptics);
   merged.controlOffsets = sanitizeOffsets(merged.controlOffsets);
   return merged;

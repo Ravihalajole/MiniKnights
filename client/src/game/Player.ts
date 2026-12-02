@@ -42,8 +42,6 @@ export class Player {
   private respawnTimer = 0;
   private hooks: PlayerHooks;
   private juice: Juice;
-  private autoFire: boolean;
-  private justPressed = false;
 
   constructor(
     scene: Phaser.Scene,
@@ -51,7 +49,6 @@ export class Player {
     y: number,
     hooks: PlayerHooks,
     juice: Juice,
-    autoFire: boolean,
     look = 0,
     skill = 0,
   ) {
@@ -61,7 +58,6 @@ export class Player {
     this.body = makeBody(x, y);
     this.hooks = hooks;
     this.juice = juice;
-    this.autoFire = autoFire;
     this.maxHp = skillStats(skill).maxHp;
     this.hp = this.maxHp;
     this.loadout = new Loadout({ onSwap: hooks.onSwap, onReload: hooks.onReload });
@@ -118,7 +114,6 @@ export class Player {
 
     this.loadout.tick(dt, input, scene);
     this.recoil = Math.max(0, this.recoil - dt * 8);
-    this.justPressed = input.firePressed;
 
     const def = this.def;
     const speed = skillStats(this.skill).speed * (input.firing ? (def.moveMul ?? 1) : 1) * this.envSlow;
@@ -136,7 +131,7 @@ export class Player {
     }
 
     this.aimAngle = input.aimAngle;
-    if (input.firing || input.firePressed) this.tryFire(scene);
+    if (input.firing) this.tryFire();
     if (this.loadout.burstLeft > 0) {
       this.loadout.burstTimer -= dt;
       if (this.loadout.burstTimer <= 0) {
@@ -149,13 +144,11 @@ export class Player {
     this.view.update(dt, this);
   }
 
-  private tryFire(scene: Phaser.Scene): void {
+  private tryFire(): void {
     const L = this.loadout;
     if (L.reloadTimer > 0 || L.swapTimer > 0) return;
     if (L.cooldown > 0 || L.burstLeft > 0) return;
     const def = L.def;
-    const held = this.autoFire || def.auto;
-    if (!held && !this.justPressed) return;
     if (L.slot.ammo <= 0) {
       L.startReload();
       return;
@@ -170,7 +163,6 @@ export class Player {
       L.burstTimer = def.burstDelay ?? 0.06;
     }
     if (L.slot.ammo <= 0) L.startReload();
-    void scene;
   }
 
   private fireOnce(): void {

@@ -224,25 +224,18 @@ export class SettingsScene extends Phaser.Scene {
       { label: 'LEFT', value: true },
     ], s.leftHanded, (value) => this.set({ leftHanded: value }));
 
-    this.row(x + 24, y + 198, 'LOOK PAD');
+    this.row(x + 24, y + 198, 'VIBRATION');
     this.options(x + 250, y + 198, [
-      { label: 'ON', value: true },
-      { label: 'OFF', value: false },
-    ], s.aimPad, (value) => this.set({ aimPad: value }));
-
-    this.row(x + 24, y + 246, 'AUTO FIRE');
-    this.options(x + 250, y + 246, [
-      { label: 'ON', value: true },
-      { label: 'OFF', value: false },
-    ], s.autoFire, (value) => this.set({ autoFire: value }));
-
-    this.row(x + 24, y + 294, 'VIBRATION');
-    this.options(x + 250, y + 294, [
       { label: 'ON', value: true },
       { label: 'OFF', value: false },
     ], s.haptics, (value) => this.set({ haptics: value }));
 
-    button(this, x + 24, y + 338, 220, 40, 'POSITION BUTTONS', () => this.openPositions(), C.ice);
+    button(this, x + 24, y + 246, 220, 40, 'POSITION BUTTONS', () => this.openPositions(), C.ice);
+
+    label(this, x + 24, y + 304, 'TOUCH THE EMPTY SIDE TO AIM · PUSH PAST THE RING TO FIRE.', {
+      size: 9,
+      color: C.steel,
+    }).setWordWrapWidth(w(x) - 48);
   }
 
   private drawAbout(x: number, y: number): void {

@@ -113,8 +113,6 @@ export class NetGameScene extends Phaser.Scene {
   /** Edge buttons are repeated for a few frames so a dropped input cannot swallow them. */
   private dashUntil = 0;
   private reloadUntil = 0;
-  /** A tap may land on a frame with no fixed step; hold it until one is sent. */
-  private tapFire = false;
   /** Boss-death slow motion: presentation clock slows, then catches up. */
   private slowUntil = 0;
   private visualClock = 0;
@@ -141,7 +139,6 @@ export class NetGameScene extends Phaser.Scene {
     this.predError = 0;
     this.acc = 0;
     this.seq = 0;
-    this.tapFire = false;
     this.net = session.net;
     this.match = this.net.match;
     this.bestFloor = this.match?.floor ?? 1;
@@ -185,7 +182,7 @@ export class NetGameScene extends Phaser.Scene {
       this.map.height * this.map.tileSize,
     );
     this.rig.snapTo(spawn.x, spawn.y);
-    this.controls = new InputRouter(this);
+    this.controls = new InputRouter();
     this.netView = new NetView(this, this.match, this.quality.shadows);
     this.ambient = new Ambient(this, cam, this.quality.ambientParticles);
     if (this.coop) {
@@ -413,7 +410,6 @@ export class NetGameScene extends Phaser.Scene {
 
     let btn = 0;
     if (frame.firing) btn |= BTN.FIRE;
-    if (frame.firePressed) this.tapFire = true;
     if (frame.dashPressed) this.dashUntil = this.time.now + 120;
     if (this.coop) {
       if (frame.interact) btn |= BTN.INTERACT;
@@ -434,12 +430,7 @@ export class NetGameScene extends Phaser.Scene {
       this.acc -= DT;
       steps++;
       this.seq++;
-      let stepBtn = btn;
-      if (this.tapFire) {
-        stepBtn |= BTN.FIRE;
-        this.tapFire = false;
-      }
-      this.predictor.apply({ seq: this.seq, mx: frame.moveX, my: frame.moveY, btn: stepBtn });
+      this.predictor.apply({ seq: this.seq, mx: frame.moveX, my: frame.moveY, btn });
       this.net.send({
         t: 'input',
         seq: this.seq,
@@ -447,7 +438,7 @@ export class NetGameScene extends Phaser.Scene {
         my: frame.moveY,
         ax,
         ay,
-        btn: stepBtn,
+        btn,
         dt: 1,
       });
     }

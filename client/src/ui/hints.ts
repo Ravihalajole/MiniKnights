@@ -1,14 +1,13 @@
 import { loadSettings } from '../settings';
 
-/** One-line touch hint that follows the player's handedness and aim-pad choice. */
+/** One-line touch hint that follows the player's handedness. */
 export function touchHint(extra?: string): string {
   const s = loadSettings();
   const move = s.leftHanded ? 'RIGHT: MOVE' : 'LEFT: MOVE';
-  const look = s.leftHanded ? 'LEFT DRAG: LOOK / AIM' : 'RIGHT DRAG: LOOK / AIM';
-  const parts = [move];
-  if (s.aimPad) parts.push(look);
-  parts.push('TAP FIRE: AUTO-AIM');
-  if (!s.aimPad) parts.push('DRAG FIRE: AIM + SHOOT');
+  const aim = s.leftHanded
+    ? 'LEFT: AIM · DRAG OUT: FIRE'
+    : 'RIGHT: AIM · DRAG OUT: FIRE';
+  const parts = [move, aim];
   if (extra) parts.push(extra);
   return parts.join('  ·  ');
 }
