@@ -34,6 +34,8 @@ export interface PlayerEnt {
   ackSeq: number;
   lastInputAt: number;
   input: InputCmd | null;
+  /** Inputs received but not stepped yet; one is consumed per tick. */
+  inputQueue?: InputCmd[];
 
   // Co-op only.
   downed: boolean;

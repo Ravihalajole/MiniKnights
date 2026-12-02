@@ -14,6 +14,7 @@ import {
   makeEnt,
   makeMapCollision,
   powerWeaponIndex,
+  skillStats,
   stepBody,
   type ChoiceItem,
   type Ent,
@@ -25,7 +26,7 @@ import {
 } from '@shared';
 import { Rng } from '@shared';
 import type { GameMatch } from '../gamematch';
-import type { InputCmd } from '../input';
+import { enqueueInput, takeInput, type InputCmd } from '../input';
 import type { PlayerEnt } from '../state';
 import { explode, resetBulletIds, stepBullets, stepFirePatches, tryFire } from './combat';
 import { makeCrate, stepCrate, touchCrate, touchDrops } from './crates';
@@ -134,9 +135,8 @@ export class ArenaMatch implements GameMatch, ArenaHost {
   }
 
   queueInput(p: PlayerEnt, cmd: InputCmd): void {
-    p.input = cmd;
+    enqueueInput(p, cmd);
     p.lastInputAt = this.time;
-    p.ackSeq = cmd.seq;
   }
 
   fighterById(id: number): Fighter | undefined {
@@ -173,6 +173,10 @@ export class ArenaMatch implements GameMatch, ArenaHost {
     this.time += dt;
     this.tick++;
     this.slowmo = Math.max(0, this.slowmo - dt);
+    // Drain one input per fighter every tick, including intro/draft/result.
+    // The client keeps sending so the ack stays current; movement is simply
+    // not applied outside a fight phase.
+    for (const f of this.fighters) takeInput(f.p);
     if (this.phase === 'intro') {
       this.timer -= dt;
       for (const f of this.fighters) f.shield = Math.max(0, f.shield - dt);
@@ -744,6 +748,7 @@ export class ArenaMatch implements GameMatch, ArenaHost {
         active: 0,
         dashCd: 0,
         dashMax: 1.4,
+        speedMul: 1,
         alive: false,
         respawnInMs: 0,
         kills: 0,
@@ -758,6 +763,8 @@ export class ArenaMatch implements GameMatch, ArenaHost {
       reloading: f.reload > 0,
       reloadMs: Math.round(f.reload * 1000),
     };
+    const baseSpeed = skillStats(f.p.skill).speed;
+    const effectiveSpeed = speedOf(f) * f.slowMul * (this.time < f.slowUntil ? 0.5 : 1);
     return {
       id: f.p.id,
       hp: Math.round(f.p.hp),
@@ -766,6 +773,7 @@ export class ArenaMatch implements GameMatch, ArenaHost {
       active: 0,
       dashCd: Math.round(f.p.body.dashCd * 100) / 100,
       dashMax: 1.4,
+      speedMul: baseSpeed > 0 ? effectiveSpeed / baseSpeed : 1,
       alive: f.alive && !f.out,
       respawnInMs: 0,
       kills: f.kills,

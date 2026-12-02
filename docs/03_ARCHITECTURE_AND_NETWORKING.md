@@ -500,6 +500,11 @@ onSnapshot(snap):
   else: predicted = replay; log WARN_PREDICTION_SNAP
 ```
 
+- Perks, blessings and hazard slows change the authoritative speed. `YouState.speedMul` carries
+  the effective factor so the client predicts at the same pace instead of rubber-banding.
+- Residual corrections are drawn as a decaying visual offset (`renderX`/`renderY`), so a few
+  pixels of reconciliation error glide out over ~50 ms instead of snapping. Corrections larger
+  than 40 px (respawn, round reset) still read as a snap.
 - Dash, reload and swap are **not** predicted for authority; they are predicted visually and
   confirmed by `YouState`. If rejected (cooldown), the view snaps back with a brief flash.
 - Firing is predicted cosmetically (muzzle flash, recoil, sound) but bullets are spawned by the
@@ -518,8 +523,9 @@ rot = lerpAngle(A.rot, B.rot, alpha)
 
 - Buffer 3 snapshots (target). If buffer starves: hold last position and extrapolate ≤100 ms
   using velocity, then freeze (never extrapolate through walls visually).
-- `serverTimeEstimate = latestSnapshotTime + (now - latestSnapshotRecvTime)` with clock offset
-  smoothed by ping samples (median of 8).
+- `serverTimeEstimate` comes from the ping offset (median of 8). The render clock only moves
+  forward: a re-estimated offset may slow or speed the clock, but never drags it backwards,
+  which used to replay snapshots in reverse and look like flicker.
 - Teleporting entities (revive, teleporter, respawn) set `flags` bit 64 → snap instead of lerp.
 
 ### 5.4 Lag compensation
@@ -531,11 +537,16 @@ rot = lerpAngle(A.rot, B.rot, alpha)
 
 ### 5.5 Input buffering & loss
 
-- Client sends current + last 2 inputs in one message when `seq % 2 === 0`, or when a packet was
-  not acked for 100 ms.
-- Server processes the highest new seq; if a gap > 3 ticks, it processes the latest input for
-  `dt = gap` (clamped 3) so movement speed stays honest.
-- If no input for 500 ms, player decelerates to idle; 10 s → disconnect.
+- Client sends one input per fixed 30 Hz step. A frame hitch can emit two or three inputs at
+  once, so the server buffers them per player (`inputQueue`) instead of overwriting the last.
+- Server consumes exactly one input per simulation tick and acknowledges that seq. Acking on
+  receipt would let the client drop an input the server had not stepped yet, which read as the
+  local knight snapping backwards on every burst.
+- The queue is capped at 8. On overflow the oldest commands are discarded and acknowledged, so
+  the client stops replaying them; the next snapshot corrects the missing step.
+- Inputs are still drained during intro, draft, result and downed states, so acks stay current
+  and the queue cannot accumulate stale movement.
+- If no input arrives for 500 ms, the player decelerates to idle; 10 s → disconnect.
 
 ### 5.6 Reconciliation of non-movement state
 

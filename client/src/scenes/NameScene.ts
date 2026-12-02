@@ -28,46 +28,52 @@ export class NameScene extends Phaser.Scene {
     this.nextData = data.nextData;
 
     this.add.rectangle(VIEW_W / 2, VIEW_H / 2, uiWidth(), VIEW_H, C.void, 1).setInteractive();
-    panel(this, 220, 130, 520, 280, C.ink, 0.98);
 
-    label(this, VIEW_W / 2, 158, 'WELCOME TO MINIKNIGHTS', {
+    // Keep the whole form in the top half of the screen: the on-screen
+    // keyboard opens over the lower half in landscape, and the old centred
+    // panel put the field right on the keyboard edge.
+    panel(this, 220, 40, 520, 216, C.ink, 0.98);
+
+    label(this, VIEW_W / 2, 64, 'WELCOME TO MINIKNIGHTS', {
       size: 22,
       color: C.gold,
       bold: true,
       align: 'center',
       letterSpacing: 4,
     }).setOrigin(0.5);
-    label(this, VIEW_W / 2, 190, 'WHAT SHOULD WE CALL YOU?', {
+    label(this, VIEW_W / 2, 92, 'WHAT SHOULD WE CALL YOU?', {
       size: 11,
       color: C.bone,
       align: 'center',
       letterSpacing: 2,
     }).setOrigin(0.5);
 
-    this.field = new HtmlField(this, 260, 222, 440, 54, {
+    this.field = new HtmlField(this, 260, 108, 440, 50, {
       // 24 UTF-16 units leaves room for 12 emoji; save trims to 12 code points.
       maxLength: 24,
       placeholder: 'Your name',
       align: 'center',
       fontSize: 24,
+      enterKeyHint: 'done',
+      onSubmit: () => this.save(),
     });
     this.field.value = loadProfile().name;
 
-    label(this, VIEW_W / 2, 290, 'LETTERS, NUMBERS AND SYMBOLS ARE ALL WELCOME.', {
+    label(this, VIEW_W / 2, 172, 'LETTERS, NUMBERS AND SYMBOLS ARE ALL WELCOME.', {
       size: 8,
       color: C.steel,
       align: 'center',
       letterSpacing: 1,
     }).setOrigin(0.5);
 
-    this.error = label(this, VIEW_W / 2, 314, '', {
+    this.error = label(this, VIEW_W / 2, 190, '', {
       size: 9,
       color: C.ember,
       bold: true,
       align: 'center',
     }).setOrigin(0.5);
 
-    button(this, 260, 344, 440, 44, 'SAVE NAME', () => this.save(), C.gold);
+    button(this, 260, 202, 440, 40, 'SAVE NAME', () => this.save(), C.gold);
     this.time.delayedCall(120, () => this.field.focus());
     Sfx.play('ui_click');
   }

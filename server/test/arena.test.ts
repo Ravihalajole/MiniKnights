@@ -216,7 +216,7 @@ describe('ArenaMatch — crates, dash and hazards', () => {
     b.p.body.x = 42;
     b.p.body.y = 300;
     const hp = b.p.hp;
-    a.p.input = { seq: 1, mx: -1, my: 0, ax: -1, ay: 0, btn: 2, dt: 1 };
+    match.queueInput(a.p, { seq: 1, mx: -1, my: 0, ax: -1, ay: 0, btn: 2, dt: 1 });
     a.p.lastInputAt = match.time;
     match.step(DT);
     expect(match.events.some((e) => e[0] === EV.Shove)).toBe(true);
@@ -234,7 +234,7 @@ describe('ArenaMatch — crates, dash and hazards', () => {
     b.p.body.x = c.x + 32;
     b.p.body.y = c.y;
     const hp = b.p.hp;
-    a.p.input = { seq: 1, mx: -1, my: 0, ax: -1, ay: 0, btn: 2, dt: 1 };
+    match.queueInput(a.p, { seq: 1, mx: -1, my: 0, ax: -1, ay: 0, btn: 2, dt: 1 });
     a.p.lastInputAt = match.time;
     match.step(DT);
     expect(match.events.some((e) => e[0] === EV.Shove)).toBe(true);
@@ -267,7 +267,7 @@ describe('ArenaMatch — crates, dash and hazards', () => {
     b.p.body.x = 22.5 * TILE_SIZE;
     b.p.body.y = 30.5 * TILE_SIZE;
     b.p.hp = 5;
-    a.p.input = { seq: 1, mx: -1, my: 0, ax: -1, ay: 0, btn: 2, dt: 1 };
+    match.queueInput(a.p, { seq: 1, mx: -1, my: 0, ax: -1, ay: 0, btn: 2, dt: 1 });
     a.p.lastInputAt = match.time;
     match.step(DT);
     expect(b.p.body.x).toBeLessThan(22.5 * TILE_SIZE);
@@ -371,7 +371,7 @@ describe('ArenaMatch — bush stealth', () => {
 
   it('reveals a fighter that shoots, then hides again', () => {
     const { match, ps, target } = inBush();
-    target.input = { seq: 1, mx: 0, my: 0, ax: 1, ay: 0, btn: BTN.FIRE, dt: 1 };
+    match.queueInput(target, { seq: 1, mx: 0, my: 0, ax: 1, ay: 0, btn: BTN.FIRE, dt: 1 });
     target.lastInputAt = match.time;
     match.step(DT);
 

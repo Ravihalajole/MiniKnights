@@ -1,4 +1,4 @@
-import type { Ent } from '@shared';
+import { INTERP_DELAY_MS, type Ent } from '@shared';
 
 export interface SnapshotLike {
   tick: number;
@@ -11,7 +11,6 @@ interface Sample {
   byId: Map<number, Ent>;
 }
 
-const INTERP_DELAY_MS = 100;
 const MAX_EXTRAPOLATE_MS = 90;
 const HISTORY_MS = 1500;
 

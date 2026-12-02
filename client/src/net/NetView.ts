@@ -17,6 +17,10 @@ interface Remote {
   tag: Phaser.GameObjects.Text;
   anim: number;
   aim: number;
+  /** Last authoritative walk state; the server decides walk vs idle. */
+  moving: boolean;
+  /** Hysteresis so an aim near the direction cut cannot strobe sprite rows. */
+  dir: 'up' | 'down' | 'side';
 }
 
 /** Draws remote players, bullets and event bursts from authoritative snapshots. */
@@ -113,7 +117,20 @@ export class NetView {
         })
         .setOrigin(0.5, 0)
         .setDepth(701);
-      r = { look, sprite, weapon, shadow, bar, tag, anim: 0, aim: 0 };
+      const sin0 = Math.sin(e[6]);
+      const dir0 = Math.abs(sin0) > 0.62 ? (sin0 < 0 ? 'up' : 'down') : 'side';
+      r = {
+        look,
+        sprite,
+        weapon,
+        shadow,
+        bar,
+        tag,
+        anim: 0,
+        aim: 0,
+        moving: e[9] === 1,
+        dir: dir0,
+      };
       this.remotes.set(id, r);
     }
 
@@ -126,10 +143,26 @@ export class NetView {
     r.anim += dt;
     const aim = e[6];
     r.aim = aim;
+
+    // e[9] is authoritative (0 idle, 1 walk, 2 dash). Follow it instead of
+    // re-deriving walk from interpolated velocity: that velocity jitters
+    // around the threshold and swapped texture rows every few frames, which
+    // is what made remote knights look like they were flickering.
+    if (state === 0) r.moving = false;
+    else if (state === 1) r.moving = true;
     const sin = Math.sin(aim);
-    const dir = Math.abs(sin) > 0.62 ? (sin < 0 ? 'up' : 'down') : 'side';
+    if (r.dir === 'up') {
+      if (sin > -0.5) r.dir = sin > 0.5 ? 'down' : 'side';
+    } else if (r.dir === 'down') {
+      if (sin < 0.5) r.dir = sin < -0.5 ? 'up' : 'side';
+    } else if (sin < -0.62) {
+      r.dir = 'up';
+    } else if (sin > 0.62) {
+      r.dir = 'down';
+    }
+    const dir = r.dir;
     const flipX = dir === 'side' && Math.cos(aim) < 0;
-    const animState = !alive || downed ? 'idle' : state === 2 ? 'dash' : speed > 12 ? 'walk' : 'idle';
+    const animState = !alive || downed ? 'idle' : state === 2 ? 'dash' : r.moving ? 'walk' : 'idle';
     const step = frameTime('walk', speed);
     const frame =
       animState === 'walk'

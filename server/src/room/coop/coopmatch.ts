@@ -28,12 +28,12 @@ import {
 } from '@shared';
 import { Rng } from '@shared';
 import type { GameMatch } from '../gamematch';
-import type { InputCmd } from '../input';
+import { enqueueInput, takeInput, type InputCmd } from '../input';
 import type { PlayerEnt } from '../state';
 import { spawnBoss, stepBoss } from './boss';
 import { spawnBullet, stepBullets } from './bullets';
 import { damageEnemy as hurtEnemy, makeEnemy, stepEnemies } from './enemy';
-import { addPickup, applyBlessing, damageMultiplier, dropLoot, stepPickups } from './loot';
+import { addPickup, applyBlessing, damageMultiplier, dropLoot, moveMultiplier, stepPickups } from './loot';
 import { stepPlayer, type PlayerHost } from './player';
 import type { Boss, Bullet, ChestState, ChoiceState, CoopWorld, Enemy, Pickup, RoomRun } from './types';
 import { activateRoom, pendingInRoom, stepWaves, type WaveHost } from './waves';
@@ -172,9 +172,8 @@ export class CoopMatch implements GameMatch, PlayerHost, WaveHost {
   }
 
   queueInput(p: PlayerEnt, cmd: InputCmd): void {
-    p.input = cmd;
+    enqueueInput(p, cmd);
     p.lastInputAt = this.time;
-    p.ackSeq = cmd.seq;
   }
 
   choose(p: PlayerEnt, index: number): void {
@@ -681,6 +680,7 @@ export class CoopMatch implements GameMatch, PlayerHost, WaveHost {
       active: p.activeSlot,
       dashCd: Math.round(p.body.dashCd * 100) / 100,
       dashMax: 1.4,
+      speedMul: moveMultiplier(p),
       alive: p.alive,
       respawnInMs: p.downed ? Math.max(0, Math.round((p.bleedAt - this.time) * 1000)) : 0,
       kills: p.kills,

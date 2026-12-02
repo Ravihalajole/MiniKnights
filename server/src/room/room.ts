@@ -116,6 +116,7 @@ export class Room {
       ackSeq: 0,
       lastInputAt: 0,
       input: null,
+      inputQueue: [],
       downed: false,
       out: false,
       bleedAt: 0,

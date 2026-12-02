@@ -37,11 +37,11 @@ function arena(perk?: string): { match: ArenaMatch; a: PlayerEnt; b: PlayerEnt }
 }
 
 function shoot(match: ArenaMatch, a: PlayerEnt, ticks = 12): void {
-  a.input = { seq: 1, mx: 0, my: 0, ax: 1, ay: 0, btn: BTN.FIRE, dt: 1 };
+  match.queueInput(a, { seq: 1, mx: 0, my: 0, ax: 1, ay: 0, btn: BTN.FIRE, dt: 1 });
   a.lastInputAt = match.time;
   for (let i = 0; i < ticks; i++) {
     match.step(DT);
-    a.input = { seq: 1, mx: 0, my: 0, ax: 1, ay: 0, btn: BTN.FIRE, dt: 1 };
+    match.queueInput(a, { seq: 1, mx: 0, my: 0, ax: 1, ay: 0, btn: BTN.FIRE, dt: 1 });
     a.lastInputAt = match.time;
   }
 }
@@ -55,7 +55,7 @@ describe('all 16 PvP perks have an observable effect', () => {
 
   it('fire_dash: dashing leaves burning patches', () => {
     const { match, a } = arena('fire_dash');
-    a.input = { seq: 1, mx: 1, my: 0, ax: 1, ay: 0, btn: BTN.DASH, dt: 1 };
+    match.queueInput(a, { seq: 1, mx: 1, my: 0, ax: 1, ay: 0, btn: BTN.DASH, dt: 1 });
     a.lastInputAt = match.time;
     match.step(DT);
     expect(match.firePatches.length).toBeGreaterThan(0);
@@ -107,6 +107,8 @@ describe('all 16 PvP perks have an observable effect', () => {
     const f = match.fighters[0]!;
     expect(speedOf(f)).toBeGreaterThan(skillStats(0).speed);
     expect(dashCdMul(f)).toBeLessThan(1);
+    // The client predicts with this factor, so it must follow the perk.
+    expect(match.youFor(f.p).speedMul).toBeGreaterThan(1);
   });
 
   it('ricochet: a missed bullet curves into an enemy', () => {
@@ -116,7 +118,7 @@ describe('all 16 PvP perks have an observable effect', () => {
     b.body.x = 200;
     b.body.y = 120;
     a.aim = -Math.PI / 2;
-    a.input = { seq: 1, mx: 0, my: 0, ax: 0, ay: -1, btn: BTN.FIRE | BTN.AIM_ACTIVE, dt: 1 };
+    match.queueInput(a, { seq: 1, mx: 0, my: 0, ax: 0, ay: -1, btn: BTN.FIRE | BTN.AIM_ACTIVE, dt: 1 });
     a.lastInputAt = match.time;
     for (let i = 0; i < 14; i++) match.step(DT);
     expect(b.hp).toBeLessThan(b.maxHp);
@@ -145,7 +147,7 @@ describe('all 16 PvP perks have an observable effect', () => {
     a.body.y = 300;
     b.body.x = 330;
     b.body.y = 300;
-    a.input = { seq: 1, mx: 1, my: 0, ax: 1, ay: 0, btn: BTN.DASH, dt: 1 };
+    match.queueInput(a, { seq: 1, mx: 1, my: 0, ax: 1, ay: 0, btn: BTN.DASH, dt: 1 });
     a.lastInputAt = match.time;
     match.step(DT);
     expect(match.fighterById(b.id)!.slowUntil).toBeGreaterThan(match.time);
@@ -163,13 +165,14 @@ describe('all 16 PvP perks have an observable effect', () => {
     const f = match.fighters[0]!;
     expect(f.maxHp).toBe(skillStats(0).maxHp + 35);
     expect(speedOf(f)).toBeLessThan(skillStats(0).speed);
+    expect(match.youFor(f.p).speedMul).toBeLessThan(1);
   });
 
   it('phase_shift: dash crosses a wall tile', () => {
     const { match, a } = arena('phase_shift');
     a.body.x = 15.5 * 32;
     a.body.y = 4.5 * 32;
-    a.input = { seq: 1, mx: -1, my: 0, ax: -1, ay: 0, btn: BTN.DASH, dt: 1 };
+    match.queueInput(a, { seq: 1, mx: -1, my: 0, ax: -1, ay: 0, btn: BTN.DASH, dt: 1 });
     a.lastInputAt = match.time;
     for (let i = 0; i < 8; i++) match.step(DT);
     expect(a.body.x).toBeLessThan(15 * 32);

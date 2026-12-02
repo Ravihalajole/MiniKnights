@@ -1,4 +1,5 @@
 import { BTN, EV, WEAPONS, skillStats, stepBody } from '@shared';
+import { takeInput } from '../input';
 import type { PlayerEnt } from '../state';
 import { moveMultiplier, reloadMultiplier } from './loot';
 import type { CoopWorld } from './types';
@@ -12,6 +13,9 @@ export interface PlayerHost extends CoopWorld {
 
 /** One authoritative player tick: input, movement, weapons, downed bleed-out. */
 export function stepPlayer(w: PlayerHost, p: PlayerEnt, dt: number): void {
+  // Consume even while downed/out so the queue cannot accumulate stale
+  // commands and the client keeps getting acks.
+  takeInput(p);
   p.fireCd = Math.max(0, p.fireCd - dt);
   for (let i = 0; i < 2; i++) {
     if (p.reloadSlots[i]! <= 0) continue;

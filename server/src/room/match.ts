@@ -23,7 +23,7 @@ import {
 } from '@shared';
 import { Rng } from '@shared';
 import type { GameMatch } from './gamematch';
-import type { InputCmd } from './input';
+import { enqueueInput, takeInput, type InputCmd } from './input';
 import type { PlayerEnt } from './state';
 
 const PISTOL = WEAPONS['pistol']!;
@@ -162,9 +162,8 @@ export class Match implements GameMatch {
   }
 
   queueInput(p: PlayerEnt, cmd: InputCmd): void {
-    p.input = cmd;
+    enqueueInput(p, cmd);
     p.lastInputAt = this.time;
-    p.ackSeq = cmd.seq;
   }
 
   private pickSpawn(p: PlayerEnt, offset: number): Vec2 {
@@ -199,6 +198,7 @@ export class Match implements GameMatch {
     this.tick++;
 
     for (const p of this.players) {
+      takeInput(p);
       p.fireCd = Math.max(0, p.fireCd - dt);
       if (p.reloadTimer > 0) {
         p.reloadTimer = Math.max(0, p.reloadTimer - dt);
@@ -418,6 +418,7 @@ export class Match implements GameMatch {
       active: 0,
       dashCd: Math.round(p.body.dashCd * 100) / 100,
       dashMax: 1.4,
+      speedMul: 1,
       alive: p.alive,
       respawnInMs: p.alive ? 0 : Math.max(0, Math.round((p.respawnAt - this.time) * 1000)),
       kills: p.kills,

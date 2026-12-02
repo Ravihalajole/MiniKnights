@@ -41,6 +41,7 @@ import { Interpolator } from '../net/Interpolator';
 import { CoopView } from '../net/CoopView';
 import { NetView } from '../net/NetView';
 import { Predictor } from '../net/Predictor';
+import { advanceRenderClock } from '../net/renderClock';
 import { session } from '../net/Session';
 import { keepAwake, watchNative } from '../native';
 import { qualityConfig, type QualityConfig } from '../quality';
@@ -257,6 +258,9 @@ export class NetGameScene extends Phaser.Scene {
       if (local) {
         this.serverAim = local[6];
         this.predError = Math.hypot(this.predictor.body.x - local[2], this.predictor.body.y - local[3]);
+        // Apply the server's speed factor before replaying, so perks, blessings
+        // and hazard slows predict at the same pace as the authoritative body.
+        this.predictor.setSpeedMul(msg.you.speedMul);
         this.predictor.reconcile(
           local[2],
           local[3],
@@ -412,8 +416,11 @@ export class NetGameScene extends Phaser.Scene {
     if (!slow) {
       const lag = serverNowTarget - this.visualClock;
       if (lag > 40) clockScale = 1 + Math.min(0.9, lag / 500);
+      else if (lag < -40) clockScale = Math.max(0.85, 1 + lag / 400);
     }
-    this.visualClock = Math.min(serverNowTarget, this.visualClock + delta * clockScale);
+    // A re-estimated ping offset must never drag the render clock backwards:
+    // that replayed the last snapshots in reverse and read as a flicker.
+    this.visualClock = advanceRenderClock(this.visualClock, serverNowTarget, delta, clockScale);
     const ents = this.interpolator.sample(this.visualClock);
 
     let targetAim = this.aim;
@@ -463,18 +470,29 @@ export class NetGameScene extends Phaser.Scene {
     const ax = Math.cos(this.aim);
     const ay = Math.sin(this.aim);
 
+    // Round intro, draft, result and the kill slow-motion all freeze the
+    // authoritative body. Predicting through them made the local knight walk
+    // away from the server and snap back when the fight resumed.
+    const locked = this.inputLocked();
+    const moveX = locked ? 0 : frame.moveX;
+    const moveY = locked ? 0 : frame.moveY;
+    if (locked) {
+      btn = 0;
+      this.predictor.clearPending();
+    }
+
     this.acc += dt;
     let steps = 0;
     while (this.acc >= DT && steps < 4) {
       this.acc -= DT;
       steps++;
       this.seq++;
-      this.predictor.apply({ seq: this.seq, mx: frame.moveX, my: frame.moveY, btn });
+      if (!locked) this.predictor.apply({ seq: this.seq, mx: moveX, my: moveY, btn });
       this.net.send({
         t: 'input',
         seq: this.seq,
-        mx: frame.moveX,
-        my: frame.moveY,
+        mx: moveX,
+        my: moveY,
         ax,
         ay,
         btn,
@@ -482,11 +500,14 @@ export class NetGameScene extends Phaser.Scene {
       });
     }
     if (steps === 4) this.acc = 0;
+    this.predictor.decayVisual(dt);
 
     const local = (ents.get(this.playerId) ?? this.fallbackEnt()).slice() as Ent;
     const b = this.predictor.body;
-    local[2] = b.x;
-    local[3] = b.y;
+    const rx = this.predictor.renderX;
+    const ry = this.predictor.renderY;
+    local[2] = rx;
+    local[3] = ry;
     local[4] = b.vx;
     local[5] = b.vy;
     local[6] = this.aim;
@@ -520,22 +541,31 @@ export class NetGameScene extends Phaser.Scene {
         ? (this.spectatePos ?? this.matePos)
         : null;
       if (follow) this.rig.update(dt, follow.x, follow.y, 0, 0, this.aim, 0);
-      else this.rig.update(dt, b.x, b.y, b.vx, b.vy, this.aim, frame.aimLook);
+      else this.rig.update(dt, rx, ry, b.vx, b.vy, this.aim, frame.aimLook);
       this.interactHint = this.hintAt(b.x, b.y);
       this.coopView?.sync(ents, dt, time);
       this.coopView?.update(time);
       this.dungeon?.update(time, this.run?.roomId ?? 0);
     } else {
-      this.rig.update(dt, b.x, b.y, b.vx, b.vy, this.aim, frame.aimLook);
+      this.rig.update(dt, rx, ry, b.vx, b.vy, this.aim, frame.aimLook);
       this.arena.update(time);
       this.arenaEntities?.sync(ents, dt);
     }
-    this.lighting.update(time, b.x, b.y, this.cameras.main);
+    this.lighting.update(time, rx, ry, this.cameras.main);
     this.ambient.update(dt, time);
     this.juice.update(dt);
 
     if (this.feed.length > 0) this.feed = this.feed.filter((f) => f.until > this.time.now);
     if (this.statusUntil > 0 && this.time.now >= this.statusUntil) this.setStatus('', C.gold, 1);
+  }
+
+  /** True while the authoritative body cannot move, so prediction must hold still. */
+  private inputLocked(): boolean {
+    if (this.coop) return this.run?.result != null;
+    const pvp = this.pvp;
+    if (!pvp) return false;
+    if (pvp.phase !== 'fight' && pvp.phase !== 'sudden') return true;
+    return pvp.slowmoMs > 0;
   }
 
   skillOf(id: number): number {
@@ -583,8 +613,8 @@ export class NetGameScene extends Phaser.Scene {
     return [
       this.playerId,
       ENT.Player,
-      b.x,
-      b.y,
+      this.predictor.renderX,
+      this.predictor.renderY,
       b.vx,
       b.vy,
       this.aim,

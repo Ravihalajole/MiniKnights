@@ -7,7 +7,7 @@ import { isValidLook, SKINS } from './character';
 import { sanitizeSkill } from './skills';
 import { WEAPONS } from './weapons';
 
-export const PROTOCOL_VERSION = 5;
+export const PROTOCOL_VERSION = 6;
 export const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const CODE_LENGTH = 4;
 export const MAX_NAME_LENGTH = 12;
@@ -150,6 +150,12 @@ export interface YouState {
   active: 0 | 1;
   dashCd: number;
   dashMax: number;
+  /**
+   * Effective movement speed divided by the skill's base speed. Perks,
+   * blessings and hazards change the server's speed, so prediction must apply
+   * the same factor or the local body snaps back on every snapshot.
+   */
+  speedMul?: number;
   alive: boolean;
   respawnInMs: number;
   kills: number;

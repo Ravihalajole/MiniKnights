@@ -10,6 +10,10 @@ export interface FieldOpts {
   align?: 'left' | 'center';
   /** Design-space font size; defaults to roughly half the field height. */
   fontSize?: number;
+  /** Mobile keyboard action key, e.g. `done` or `go`. */
+  enterKeyHint?: 'done' | 'go' | 'next' | 'search' | 'send';
+  /** Called when the keyboard action key is pressed; the field blurs first. */
+  onSubmit?: () => void;
 }
 
 /**
@@ -24,6 +28,7 @@ export class HtmlField {
   private w: number;
   private h: number;
   private fontSize: number;
+  private onSubmit: (() => void) | undefined;
   private onResize = (): void => this.place();
 
   constructor(scene: Phaser.Scene, x: number, y: number, w: number, h: number, opts: FieldOpts = {}) {
@@ -33,10 +38,12 @@ export class HtmlField {
     this.w = w;
     this.h = h;
     this.fontSize = opts.fontSize ?? h * 0.52;
+    this.onSubmit = opts.onSubmit;
     const el = document.createElement('input');
     el.type = 'text';
     el.autocomplete = 'off';
     el.autocapitalize = opts.upper ? 'characters' : 'off';
+    el.enterKeyHint = opts.enterKeyHint ?? 'done';
     el.spellcheck = false;
     el.maxLength = opts.maxLength ?? 24;
     el.placeholder = opts.placeholder ?? '';
@@ -64,12 +71,20 @@ export class HtmlField {
     }
     el.addEventListener('keydown', (event) => {
       event.stopPropagation();
-      if (event.key === 'Enter' || event.key === 'Escape') el.blur();
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        el.blur();
+        this.onSubmit?.();
+      } else if (event.key === 'Escape') {
+        el.blur();
+      }
     });
     document.body.appendChild(el);
     this.el = el;
     this.place();
     window.addEventListener('resize', this.onResize);
+    window.visualViewport?.addEventListener('resize', this.onResize);
+    window.visualViewport?.addEventListener('scroll', this.onResize);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.destroy());
   }
 
@@ -79,10 +94,22 @@ export class HtmlField {
     // Fields live in a centred UI scene: world x = screen x - side inset.
     const sx = rect.width / gameWidth();
     const sy = rect.height / VIEW_H;
+    const width = this.w * sx;
+    const height = this.h * sy;
+    let top = rect.top + this.y * sy;
+
+    // Android does not always resize the layout viewport for the IME. When the
+    // visual viewport does shrink, lift the field so the keyboard cannot cover
+    // it, whatever the scene layout happens to be.
+    const vv = window.visualViewport;
+    if (vv && top + height > vv.offsetTop + vv.height - 8) {
+      top = Math.max(8, vv.offsetTop + vv.height - height - 8);
+    }
+
     this.el.style.left = `${rect.left + (this.x + sideInset()) * sx}px`;
-    this.el.style.top = `${rect.top + this.y * sy}px`;
-    this.el.style.width = `${this.w * sx}px`;
-    this.el.style.height = `${this.h * sy}px`;
+    this.el.style.top = `${top}px`;
+    this.el.style.width = `${width}px`;
+    this.el.style.height = `${height}px`;
     this.el.style.fontSize = `${Math.max(12, this.fontSize * sy)}px`;
   }
 
@@ -100,6 +127,8 @@ export class HtmlField {
 
   destroy(): void {
     window.removeEventListener('resize', this.onResize);
+    window.visualViewport?.removeEventListener('resize', this.onResize);
+    window.visualViewport?.removeEventListener('scroll', this.onResize);
     this.el.remove();
   }
 }
