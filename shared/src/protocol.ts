@@ -8,7 +8,7 @@ import { sanitizeSkill } from './skills';
 import { WEAPONS } from './weapons';
 import { MAX_PLAYERS_PVP } from './constants';
 
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 export const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const CODE_LENGTH = 4;
 export const MAX_NAME_LENGTH = 12;

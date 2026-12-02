@@ -23,10 +23,15 @@ import {
 } from './shapes';
 import type { Skeleton } from './skeleton';
 import { asDetailedSkin, getSkinRenderer } from './skinDetails';
+import { asDetailedFace, getFaceRenderer } from './faceDetails';
 import './skinDetailsBatch1';
 import './skinDetailsBatch2';
 import './skinDetailsBatch3';
 import './skinDetailsBatch4';
+import './faceDetailsBatch1';
+import './faceDetailsBatch2';
+import './faceDetailsBatch3';
+import './faceDetailsBatch4';
 
 export type LayerFn = (
   ctx: CanvasRenderingContext2D,
@@ -513,6 +518,14 @@ export const layerFace: LayerFn = (ctx, skeleton, palette, look, dir) => {
     return;
   }
   const face = getFace(look.face);
+  const detailed = asDetailedFace(face);
+  if (detailed !== null) {
+    const renderer = getFaceRenderer(detailed.patternId);
+    if (renderer !== undefined) {
+      renderer(ctx, skeleton, detailed, palette, dir);
+      return;
+    }
+  }
   if (face.kind === 'blank') {
     return;
   }

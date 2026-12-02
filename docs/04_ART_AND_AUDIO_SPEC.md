@@ -170,24 +170,28 @@ float), Boss (idle 4, slam 3, sweep 4, summon 3, hurt 1, death 6) at 96×96.
 
 ### 3.4a Layered looks and cosmetics (rewritten in 0.9.0)
 
-A **look** is one packed integer: six bits for skin, four bits for each other slot
-(30 bits total):
+A **look** is one packed integer: six bits each for skin and face, four bits for the other
+slots (32 bits total):
 
 | Bits | Slot | Entries | Unlock levels |
 |---|---|---|---|
 | 0–5 | Skin | 39 (6 flat tones + 33 detailed patterns) | 1–16 |
 | 6–9 | Outfit | 6 (Mannequin, Scout Tunic, Arena Jacket, Mystic Robe, Vanguard Vest, Nomad Poncho) | 1, 1, 3, 6, 9, 14 |
 | 10–13 | Headwear | 6 (None, Field Cap, Knit Beanie, Arena Helm, Champion Crown, Twin Horns) | 1, 2, 4, 7, 13, 15 |
-| 14–17 | Face | 6 (Blank, Classic, Cheerful, Fierce, Cyber Visor, Cheeky Wink) | 1, 1, 3, 6, 10, 12 |
-| 18–21 | Back | 5 (Utility Pack, Arena Cape, Aero Wings, Ranger Quiver, Clan Banner) | 1, 3, 5, 11, 14 |
-| 22–25 | Held | 7 (Empty Hands, Arena Blade, Aether Staff, Quick Dagger, Heavy Wrench, Spark Pistol, Soul Lantern) | 1, 1, 2, 4, 6, 8, 12 |
-| 26–29 | Trail | 5 (None, Arena Dust, Volt Sparks, Blossom Petals, Phase Echo) | 1, 2, 6, 9, 14 |
+| 14–19 | Face | 39 (6 built-in + 33 detailed patterns) | 1–14 |
+| 20–23 | Back | 5 (Utility Pack, Arena Cape, Aero Wings, Ranger Quiver, Clan Banner) | 1, 3, 5, 11, 14 |
+| 24–27 | Held | 7 (Empty Hands, Arena Blade, Aether Staff, Quick Dagger, Heavy Wrench, Spark Pistol, Soul Lantern) | 1, 1, 2, 4, 6, 8, 12 |
+| 28–31 | Trail | 5 (None, Arena Dust, Volt Sparks, Blossom Petals, Phase Echo) | 1, 2, 6, 9, 14 |
 
 The six flat skins are **Porcelain, Bronze, Jade, Ember, Shadow and Gold**. The 33 detailed
 skins are full-pattern suits such as Strawberry Milk, Frog Onesie, Calico Cat, Bumblebee,
 Axolotl, Bubble Wrap, Banana, VHS Glitch, Liquid Chrome, Cyberpunk Wireframe and Meme Collage.
 Each detailed skin ships a torso pattern, a head pattern and optional unclipped overlays for
 hoods, ears, antennae, tails and cuffs.
+
+The 33 detailed faces range from a `:3` cat smile and sparkly star eyes to meme faces, a pixel
+censor bar, deal-with-it shades, laser eyes and a hyper-realistic photo face. Detailed faces
+replace the six built-in expressions and use the same head anchor in all three directions.
 
 `shared/src/character.ts` owns the catalog, packing, unlock checks and the shared base stats
 (120 HP, 155 px/s). `shared/src/skills.ts` owns the four stat-modifying skills.
@@ -233,6 +237,8 @@ never replaces the body.
 - `client/src/art/base/character.ts` — composes the layers for one frame and renders previews.
 - `client/src/art/base/skinDetails.ts` — registry for optional detailed-skin pattern renderers.
 - `client/src/art/base/skinDetailsBatch1–4.ts` — the 33 pattern renderers.
+- `client/src/art/base/faceDetails.ts` — registry and shared face helpers.
+- `client/src/art/base/faceDetailsBatch1–4.ts` — the 33 face renderers.
 - `shared/src/character.ts` — the catalog and the packed look; no DOM code, safe for the server.
 
 **Layer identity** comes from silhouette and material, and layers stack freely:
@@ -254,8 +260,9 @@ leg pixel behind, and the side-view knees bend forward on each step.
 
 **Contact sheets:** `art-src/base-character-sheet.png` and
 `art-src/base-character-turnaround.png` cover the base rig. `art-src/skin-catalog-sheet.png`
-renders all 39 skins (down and side), and `art-src/skin-states-sheet.png` checks four detailed
-skins across every direction and state. Re-render them with `tools/preview-skins.ts` and
+renders all 39 skins (down and side), `art-src/face-catalog-sheet.png` renders all 39 faces, and
+`art-src/skin-states-sheet.png` checks four detailed skins across every direction and state.
+Re-render them with `tools/preview-skins.ts`, `tools/preview-faces.ts` and
 `tools/preview-skin-states.ts` (optional `@napi-rs/canvas`).
 
 **Tests:** `client/test/player.test.ts` draws every frame in every direction, every cosmetic in
@@ -487,6 +494,7 @@ Derived without new recipes: `mimic` = `ui_error` + `explosion` pitched down; `b
 - [ ] The base body shows idle/walk/attack/dash in all three directions without visual seams.
 - [ ] Every cosmetic slot stacks correctly on the base body.
 - [ ] All 39 skins render in all three directions with their pattern layers intact.
+- [ ] All 39 faces render in all three directions, and none hides the headwear.
 - [ ] Every weapon has a distinct muzzle flash color and sound.
 - [ ] Lighting: torches flicker, projectiles glow, explosions light the room, lava glows.
 - [ ] Damage numbers, casings and dust are visible but do not obscure combat; the camera stays fixed.

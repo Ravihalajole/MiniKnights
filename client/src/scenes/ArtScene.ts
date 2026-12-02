@@ -13,11 +13,11 @@ const PAGES = ['CHARACTERS', 'WEAPONS', 'TILES & PROPS', 'EFFECTS'];
 /** Four ready-made looks that show the layered slots off. */
 const SAMPLE_LOOKS = [
   encodeLook({}),
-  encodeLook({ skin: 1, outfit: 1, headwear: 1, face: 1, back: 1, held: 1, trail: 1 }),
-  encodeLook({ skin: 2, outfit: 3, headwear: 3, face: 4, back: 3, held: 2, trail: 2 }),
-  encodeLook({ skin: 3, outfit: 5, headwear: 4, face: 3, back: 2, held: 4, trail: 3 }),
+  encodeLook({ skin: 6, face: 6, outfit: 1, headwear: 1, back: 1, held: 1, trail: 1 }),
+  encodeLook({ skin: 7, face: 10, outfit: 0, headwear: 0, back: 3, held: 2, trail: 2 }),
+  encodeLook({ skin: 37, face: 35, outfit: 5, headwear: 0, back: 2, held: 4, trail: 3 }),
 ];
-const SAMPLE_NAMES = ['DEFAULT', 'SCOUT', 'ASTRAL', 'VANGUARD'];
+const SAMPLE_NAMES = ['DEFAULT', 'STRAWBERRY', 'FROG', 'MEME'];
 
 export class ArtScene extends Phaser.Scene {
   private page = 0;

@@ -3,6 +3,7 @@ import {
   BASE_MAX_HP,
   BASE_SPEED,
   DEFAULT_LOOK,
+  FACES,
   LOOK_SLOTS,
   MAX_LOOK,
   SKILLS,
@@ -101,6 +102,12 @@ describe('layered looks', () => {
     expect(SKINS).toHaveLength(39);
     expect(SKINS.filter((skin) => skin.patternId !== undefined)).toHaveLength(33);
     for (const skin of SKINS) expect(skin.name).toBeTruthy();
+  });
+
+  it('ships the six built-in faces plus 33 detailed faces', () => {
+    expect(FACES).toHaveLength(39);
+    expect(FACES.filter((face) => face.patternId !== undefined)).toHaveLength(33);
+    for (const face of FACES) expect(face.name).toBeTruthy();
   });
 
   it('gives every slot a named definition', () => {

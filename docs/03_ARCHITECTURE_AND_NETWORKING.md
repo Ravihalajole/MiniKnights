@@ -334,7 +334,7 @@ code so the menu can rejoin in one tap.
 ### 4.1 Envelope & versioning
 
 Every message is a JSON object with `t` (type) and, for client→server, optional `n` (nonce).
-Protocol version `v = 3` is exchanged in `hello`; mismatches are rejected with `ERR_VERSION`.
+Protocol version `v = 4` is exchanged in `hello`; mismatches are rejected with `ERR_VERSION`.
 One shared base body is used by every player; identity is the packed cosmetic
 `look` (seven 4-bit slots) plus a `skill` loadout index.
 Server ignores unknown fields. All numbers must be finite and within documented ranges.
@@ -345,7 +345,7 @@ Server ignores unknown fields. All numbers must be finite and within documented 
 type Mode = 'coop' | 'pvp';
 
 type C2S =
-  | { t: 'hello';   v: 3; name: string; look?: number; skill?: number; token?: string }
+  | { t: 'hello';   v: 4; name: string; look?: number; skill?: number; token?: string }
   | { t: 'create';  mode: Mode; maxPlayers: number; mapId?: string }
   | { t: 'join';    code: string }
   | { t: 'profile'; name?: string; look?: number; skill?: number }  // lobby edits
@@ -375,7 +375,7 @@ type C2S =
 
 ```ts
 type S2C =
-  | { t: 'welcome'; v: 3; playerId: number; token: string; tickRate: 30; snapRate: 15; serverTime: number; name: string }
+  | { t: 'welcome'; v: 4; playerId: number; token: string; tickRate: 30; snapRate: 15; serverTime: number; name: string }
   | { t: 'room';    room: RoomView; youId: number }
   | { t: 'start';   match: MatchStart }
   | { t: 'snap';    tick: number; ack: number; time: number; you: YouState; ents: Ent[]; ev: Ev[];
@@ -456,7 +456,7 @@ Events are sent once and are safe to drop. The client must never derive HP from 
 
 - `name`: trim, 1–12 visible chars, strip control chars, collapse spaces, fallback `Knight-42`.
 - `code`: exactly 4 chars from `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (no I/O/0/1).
-- `look`: must re-encode exactly to the same 30-bit value (every slot in range).
+- `look`: must re-encode exactly to the same 32-bit value (every slot in range).
 - `skill`: sanitised to a valid `SKILLS` index (falls back to 0).
 - `mapId`, `perkId`, `weaponId`: must exist in shared registries.
 - `mx,my,ax,ay`: finite, clamped to [−1,1]; zero-length aim allowed.
