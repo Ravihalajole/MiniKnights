@@ -38,6 +38,12 @@ export class NetHudScene extends Phaser.Scene {
   }
 
   create(): void {
+    // Scenes are reused: the previous match's text objects are destroyed on
+    // shutdown, so never keep their references or update() draws into a frame
+    // whose canvas has already gone back to the pool.
+    this.feedTexts = [];
+    this.lastFeed = '';
+    this.lastHp = -1;
     this.gameScene = this.scene.get('NetGame') as NetGameScene;
     if (!this.gameScene?.you) {
       console.error('[MK] net HUD started before the match scene');
@@ -64,9 +70,9 @@ export class NetHudScene extends Phaser.Scene {
     this.roomText = label(this, 32, 108, '', { size: 10, color: C.gold, letterSpacing: 1 });
     this.scoreText = label(this, 206, 108, '', { size: 10, color: C.bone, align: 'right' }).setOrigin(1, 0);
 
-    panel(this, VIEW_W - 168, 16, 150, 30, C.ink, 0.7);
+    panel(this, 18, 136, 200, 24, C.ink, 0.7);
     this.pingBars = this.add.graphics().setDepth(2);
-    this.pingText = label(this, VIEW_W - 34, 24, '', { size: 10, color: C.leaf, align: 'right' }).setOrigin(1, 0);
+    this.pingText = label(this, 206, 143, '', { size: 9, color: C.leaf, align: 'right' }).setOrigin(1, 0);
 
     this.ammoX = 420;
     panel(this, this.ammoX, 448, 180, 66, C.ink, 0.8);
@@ -130,7 +136,7 @@ export class NetHudScene extends Phaser.Scene {
       .setAlpha(0.7);
 
     const leave = this.add
-      .text(VIEW_W - 152, 52, 'LEAVE MATCH', textStyle({ size: 10, color: C.silver }))
+      .text(228, 104, 'LEAVE MATCH', textStyle({ size: 10, color: C.silver }))
       .setDepth(950)
       .setInteractive({ useHandCursor: true });
     leave.on('pointerdown', () => this.gameScene.exitToMenu());
@@ -211,7 +217,7 @@ export class NetHudScene extends Phaser.Scene {
     for (let i = 0; i < 3; i++) {
       const h = 3 + i * 4;
       this.pingBars.fillStyle(i < bars ? pingColor : C.steel, i < bars ? 0.95 : 0.25);
-      this.pingBars.fillRect(VIEW_W - 152 + i * 7, 38 - h, 5, h);
+      this.pingBars.fillRect(32 + i * 7, 154 - h, 5, h);
     }
 
     this.deathText.setVisible(!you.alive);

@@ -35,6 +35,7 @@ export class HudScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.slotTexts = [];
     this.sandbox = this.scene.get('Sandbox') as SandboxScene;
     if (!this.sandbox?.player) {
       console.error('[MK] HUD started before sandbox player existed');

@@ -32,6 +32,7 @@ export function makeFighter(p: PlayerEnt): Fighter {
     slowMul: 1,
     lavaTick: 0,
     spikeCd: 0,
+    chasmCd: 0,
     padCd: 0,
     teleportHold: 0,
   };
@@ -97,6 +98,7 @@ export function resetBody(f: Fighter, spawn: { x: number; y: number }): void {
   f.slowMul = 1;
   f.lavaTick = 0;
   f.spikeCd = 0;
+  f.chasmCd = 0;
   f.padCd = 0;
   f.teleportHold = 0;
 }

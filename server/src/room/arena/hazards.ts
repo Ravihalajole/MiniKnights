@@ -1,4 +1,6 @@
 import {
+  CHASM_DAMAGE,
+  CHASM_RECOVER_TIME,
   EV,
   PAD_LAUNCH_SPEED,
   SPIKE_DAMAGE,
@@ -16,6 +18,29 @@ export interface Crumble {
   x: number;
   y: number;
   at: number;
+}
+
+/**
+ * Closest tile a fighter can be pushed back onto after falling into a chasm.
+ * Walls stay walls, and the pit itself is never "safe".
+ */
+export function chasmRecoveryTile(map: MapDef, tx: number, ty: number): { x: number; y: number } | null {
+  let best: { x: number; y: number; d: number } | null = null;
+  for (let r = 1; r <= 4 && !best; r++) {
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const x = tx + dx;
+        const y = ty + dy;
+        if (x < 0 || y < 0 || x >= map.width || y >= map.height) continue;
+        const t = map.tiles[y * map.width + x] ?? Tile.Wall;
+        if (t === Tile.Wall || t === Tile.Chasm) continue;
+        const d = dx * dx + dy * dy;
+        if (!best || d < best.d) best = { x, y, d };
+      }
+    }
+  }
+  return best ? { x: best.x, y: best.y } : null;
 }
 
 /** Tiles one step in from the wall; ring 0 is the outer playable ring. */
@@ -64,6 +89,7 @@ export function stepFighterHazards(host: ArenaHost, f: Fighter, dt: number): voi
 
   f.slowMul = 1;
   f.spikeCd = Math.max(0, f.spikeCd - dt);
+  f.chasmCd = Math.max(0, f.chasmCd - dt);
   f.padCd = Math.max(0, f.padCd - dt);
   f.lavaTick -= dt;
 
@@ -74,7 +100,22 @@ export function stepFighterHazards(host: ArenaHost, f: Fighter, dt: number): voi
       host.damage(f, 6, credit(host, f), f.p.body.x, f.p.body.y, true);
     }
   } else if (tile === Tile.Chasm) {
-    host.damage(f, 999, credit(host, f), f.p.body.x, f.p.body.y, true);
+    // A pit hurts and spits you back onto solid ground instead of eliminating
+    // you outright, so a mistimed jump is a setback rather than a round loss.
+    if (f.chasmCd <= 0) {
+      f.chasmCd = CHASM_RECOVER_TIME;
+      host.damage(f, CHASM_DAMAGE, credit(host, f), f.p.body.x, f.p.body.y, true);
+      if (!f.alive) return;
+    }
+    const safe = chasmRecoveryTile(map, tx, ty);
+    if (safe) {
+      f.p.body.x = safe.x * TILE_SIZE + TILE_SIZE / 2;
+      f.p.body.y = safe.y * TILE_SIZE + TILE_SIZE / 2;
+      f.p.body.vx = 0;
+      f.p.body.vy = 0;
+    }
+    f.slowUntil = Math.max(f.slowUntil, host.time + 0.45);
+    f.slowMul = 0.65;
     return;
   } else if (tile === Tile.Spike) {
     const phase = host.time % (SPIKE_UP_TIME + SPIKE_DOWN_TIME);

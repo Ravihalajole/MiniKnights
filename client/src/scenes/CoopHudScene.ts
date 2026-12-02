@@ -46,6 +46,11 @@ export class CoopHudScene extends Phaser.Scene {
   }
 
   create(): void {
+    // A stopped scene keeps its field values; drop the destroyed rows before
+    // building the next run's party list.
+    this.partyText = [];
+    this.icons = [];
+    this.overlay = null;
     this.gameScene = this.scene.get('NetGame') as NetGameScene;
     centerUiCamera(this.cameras.main);
     this.bossSeen = false;
@@ -62,9 +67,11 @@ export class CoopHudScene extends Phaser.Scene {
     this.hpBar = this.add.graphics();
     panel(this, 18, 100, 200, 30, C.ink, 0.7);
     label(this, 32, 108, this.gameScene.roomLabel, { size: 10, color: C.gold, letterSpacing: 1 });
-    panel(this, VIEW_W - 198, 448, 180, 66, C.ink, 0.8);
-    this.weaponText = label(this, VIEW_W - 186, 456, 'PISTOL', { size: 10, color: C.steel, letterSpacing: 1 });
-    this.ammoText = label(this, VIEW_W - 30, 452, '', { size: 24, color: C.bone, align: 'right', bold: true }).setOrigin(1, 0);
+    // The dash button now occupies the old bottom-right corner, so keep the
+    // ammo panel just left of it instead of underneath the thumb.
+    panel(this, VIEW_W - 360, 448, 180, 66, C.ink, 0.8);
+    this.weaponText = label(this, VIEW_W - 348, 456, 'PISTOL', { size: 10, color: C.steel, letterSpacing: 1 });
+    this.ammoText = label(this, VIEW_W - 192, 452, '', { size: 24, color: C.bone, align: 'right', bold: true }).setOrigin(1, 0);
 
     panel(this, PARTY_X, PARTY_Y, 330, 4 * ROW + 10, C.ink, 0.82);
     this.party = this.add.graphics().setDepth(2);
@@ -111,14 +118,14 @@ export class CoopHudScene extends Phaser.Scene {
       .setDepth(895)
       .setAlpha(0);
 
-    const leave = label(this, VIEW_W - 152, 52, 'LEAVE RUN', { size: 10, color: C.silver })
+    const leave = label(this, VIEW_W - 260, 52, 'LEAVE RUN', { size: 10, color: C.silver })
       .setDepth(950)
       .setInteractive({ useHandCursor: true });
     leave.on('pointerdown', () => this.gameScene.exitToMenu());
     leave.on('pointerover', () => leave.setColor(css(C.gold)));
     leave.on('pointerout', () => leave.setColor(css(C.silver)));
 
-    this.touch = new TouchControls(this);
+    this.touch = new TouchControls(this, 'corner');
     this.touch.setIcon('use', 'icon_grab', 'Interact');
     label(this, VIEW_W / 2, VIEW_H - 12, touchHint('GRAB: INTERACT'), {
       size: 9, color: C.silver, align: 'center',

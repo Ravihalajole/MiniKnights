@@ -4,7 +4,12 @@ import { C } from '../art/palette';
 import type { TouchIconKey } from '../art/icons';
 import { loadSettings } from '../settings';
 import { uiRight } from '../view';
-import { buildControlLayout, stickRadius, type ControlOffsets } from './controlLayout';
+import {
+  buildControlLayout,
+  stickRadius,
+  type ActionBand,
+  type ControlOffsets,
+} from './controlLayout';
 import {
   AIM_DEADZONE,
   AUTO_FIRE_RANGE,
@@ -85,9 +90,11 @@ export class TouchControls {
   private leftHanded = false;
   private fireRadius = AUTO_FIRE_RANGE;
   private offsets: ControlOffsets = {};
+  private band: ActionBand;
 
-  constructor(scene: Phaser.Scene) {
+  constructor(scene: Phaser.Scene, band: ActionBand = 'radar') {
     this.scene = scene;
+    this.band = band;
     resetTouchAim(touchState);
     this.visible =
       navigator.maxTouchPoints > 0 ||
@@ -122,7 +129,13 @@ export class TouchControls {
 
   /** Create buttons from the saved size/handedness layout. */
   private buildButtons(): void {
-    const layout = buildControlLayout(uiRight(), this.scale, this.leftHanded, this.offsets);
+    const layout = buildControlLayout(
+      uiRight(),
+      this.scale,
+      this.leftHanded,
+      this.offsets,
+      this.band,
+    );
     this.buttons = layout.map((slot) => ({
       key: slot.key,
       x: slot.x,
@@ -149,7 +162,13 @@ export class TouchControls {
   applySettings(): void {
     this.readSettings();
     this.g.setAlpha(this.opacity);
-    const layout = buildControlLayout(uiRight(), this.scale, this.leftHanded, this.offsets);
+    const layout = buildControlLayout(
+      uiRight(),
+      this.scale,
+      this.leftHanded,
+      this.offsets,
+      this.band,
+    );
     for (const b of this.buttons) {
       const slot = layout.find((x) => x.key === b.key);
       if (!slot) continue;
@@ -203,7 +222,9 @@ export class TouchControls {
       return;
     }
     if (p.x < 300 && p.y < 130) return;
-    if (p.x > VIEW_W - 170 && p.x < VIEW_W - 10 && p.y < 150) return;
+    // The radar and the action buttons under it own the top-right corner; a
+    // touch there must not start a floating aim pad behind them.
+    if (p.x > uiRight() - 170 && p.y < 210) return;
     const left = p.x < VIEW_W * 0.45;
     const right = p.x >= VIEW_W * 0.5;
     const moveZone = this.leftHanded ? right : left;

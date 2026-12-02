@@ -35,12 +35,14 @@ import { CameraRig } from '../game/CameraRig';
 import { DungeonView } from '../game/DungeonView';
 import { Juice } from '../game/Juice';
 import { Lighting } from '../game/Lighting';
+import type { RadarBlip } from '../game/PvpRadar';
 import { InputRouter } from '../input/InputRouter';
 import { ArenaEntities } from '../net/ArenaEntities';
 import { Interpolator } from '../net/Interpolator';
 import { CoopView } from '../net/CoopView';
 import { NetView } from '../net/NetView';
 import { Predictor } from '../net/Predictor';
+import { incomingAngle } from '../net/damageDirection';
 import { advanceRenderClock } from '../net/renderClock';
 import { session } from '../net/Session';
 import { keepAwake, watchNative } from '../native';
@@ -78,6 +80,9 @@ export class NetGameScene extends Phaser.Scene {
   interpolator = new Interpolator();
   netView!: NetView;
   feed: KillFeedItem[] = [];
+  /** Red arcs around the local knight pointing back at recent shooters. */
+  private hitMarks: { angle: number; until: number }[] = [];
+  private hitMarkG!: Phaser.GameObjects.Graphics;
   snapCount = 0;
   entityCount = 0;
   predError = 0;
@@ -95,6 +100,8 @@ export class NetGameScene extends Phaser.Scene {
   interactHint = '';
   coop = false;
   private map: MapDef = buildArena('foundry');
+  /** Latest interpolated entities, shared with the HUD radar. */
+  private sampled = new Map<number, Ent>();
   private dungeon: DungeonView | null = null;
   private coopView: CoopView | null = null;
   private arenaEntities: ArenaEntities | null = null;
@@ -136,6 +143,9 @@ export class NetGameScene extends Phaser.Scene {
   create(): void {
     this.cameras.main.setBackgroundColor(C.void);
     this.exiting = false;
+    // A pause overlay belongs to the previous match; a fresh scene must not
+    // start underneath a stale dimmer.
+    this.scene.stop('Pause');
     this.outcomeRecorded = false;
     this.matchStartedAt = Date.now();
     this.bestFloor = 1;
@@ -147,6 +157,11 @@ export class NetGameScene extends Phaser.Scene {
     this.seq = 0;
     this.net = session.net;
     this.match = this.net.match;
+    // The scene instance survives a restart: never sample the previous match's
+    // snapshots or keep its one-shot input edges.
+    this.interpolator = new Interpolator();
+    this.dashUntil = 0;
+    this.reloadUntil = 0;
     this.bestFloor = this.match?.floor ?? 1;
     this.playerId = this.net.playerId;
     this.you = this.net.lastSnap?.you ?? { ...EMPTY_YOU, id: this.playerId };
@@ -190,6 +205,8 @@ export class NetGameScene extends Phaser.Scene {
     this.rig.snapTo(spawn.x, spawn.y);
     this.controls = new InputRouter();
     this.netView = new NetView(this, this.match, this.quality.shadows);
+    this.hitMarks = [];
+    this.hitMarkG = this.add.graphics().setDepth(905);
     this.ambient = new Ambient(this, cam, this.quality.ambientParticles);
     if (this.coop) {
       const floor = this.map as DungeonFloor;
@@ -300,6 +317,23 @@ export class NetGameScene extends Phaser.Scene {
     this.arenaEntities?.events(evs, this.playerId, this.juice);
     this.coopView?.events(evs, this.playerId, this.juice);
     for (const e of evs) {
+      if (e[0] === EV.Hit && e[4] === this.playerId && e[3] > 0) {
+        const srcId = e[5];
+        let sx = e[1];
+        let sy = e[2];
+        if (srcId > 0 && srcId !== this.playerId) {
+          const src = this.sampled.get(srcId) ?? this.interpolator.sample(this.visualClock).get(srcId);
+          if (src && src[1] === ENT.Player) {
+            sx = src[2];
+            sy = src[3];
+          }
+        }
+        const angle = incomingAngle(sx, sy, this.predictor.renderX, this.predictor.renderY);
+        if (angle !== null) {
+          this.hitMarks.push({ angle, until: this.time.now + 900 });
+          if (this.hitMarks.length > 6) this.hitMarks.shift();
+        }
+      }
       if (e[0] === EV.BossDeath && this.coop) {
         this.slowUntil = this.time.now + 1200;
         this.rig.focusZoom(1.35, 1500);
@@ -422,6 +456,7 @@ export class NetGameScene extends Phaser.Scene {
     // that replayed the last snapshots in reverse and read as a flicker.
     this.visualClock = advanceRenderClock(this.visualClock, serverNowTarget, delta, clockScale);
     const ents = this.interpolator.sample(this.visualClock);
+    this.sampled = ents;
 
     let targetAim = this.aim;
     if (frame.aimActive) {
@@ -524,6 +559,7 @@ export class NetGameScene extends Phaser.Scene {
       }
     }
     this.netView.sync(ents, this.playerId, dt, revivePct);
+    this.drawHitMarks(rx, ry);
     if (this.coop) {
       this.matePos = null;
       this.spectatePos = null;
@@ -593,6 +629,61 @@ export class NetGameScene extends Phaser.Scene {
   /** The generated floor, for HUD minimap markers. */
   dungeonFloor(): DungeonFloor | null {
     return this.coop ? (this.map as DungeonFloor) : null;
+  }
+
+  /** Arena map for the PvP radar. */
+  currentMap(): MapDef {
+    return this.map;
+  }
+
+  /** Where the local knight is drawn right now. */
+  localPose(): { x: number; y: number; aim: number } {
+    return { x: this.predictor.renderX, y: this.predictor.renderY, aim: this.aim };
+  }
+
+  /** Visible players for the radar; bush-hidden knights stay off it. */
+  radarBlips(): RadarBlip[] {
+    const out: RadarBlip[] = [];
+    for (const [id, e] of this.sampled) {
+      if (id === this.playerId || e[1] !== ENT.Player) continue;
+      if (e[10] & ENT_FLAG.Hidden) continue;
+      out.push({ x: e[2], y: e[3], aim: e[6], alive: e[7] > 0 && e[9] !== 3 });
+    }
+    return out;
+  }
+
+  /** Paint the shot-direction ring around the local knight. */
+  private drawHitMarks(x: number, y: number): void {
+    const g = this.hitMarkG;
+    if (!g) return;
+    const now = this.time.now;
+    this.hitMarks = this.hitMarks.filter((m) => m.until > now);
+    g.clear();
+    for (const m of this.hitMarks) {
+      const fade = Phaser.Math.Clamp((m.until - now) / 550, 0, 1);
+      const a = m.angle;
+      g.lineStyle(6, C.blood, 0.55 * fade);
+      g.beginPath();
+      g.arc(x, y, 46, a - 0.42, a + 0.42, false);
+      g.strokePath();
+      g.lineStyle(2, C.ember, 0.8 * fade);
+      g.beginPath();
+      g.arc(x, y, 46, a - 0.42, a + 0.42, false);
+      g.strokePath();
+      const px = x + Math.cos(a) * 34;
+      const py = y + Math.sin(a) * 34;
+      const nx = Math.cos(a + Math.PI / 2);
+      const ny = Math.sin(a + Math.PI / 2);
+      g.fillStyle(C.ember, 0.9 * fade);
+      g.fillTriangle(
+        px + Math.cos(a) * 8,
+        py + Math.sin(a) * 8,
+        px + nx * 6,
+        py + ny * 6,
+        px - nx * 6,
+        py - ny * 6,
+      );
+    }
   }
 
   private hintAt(x: number, y: number): string {
@@ -696,6 +787,7 @@ export class NetGameScene extends Phaser.Scene {
     if (this.exiting) return;
     this.exiting = true;
     Sfx.play('ui_click');
+    this.scene.stop('Pause');
     this.scene.stop('NetHud');
     this.scene.stop('PvpHud');
     this.scene.stop('CoopHud');
@@ -707,6 +799,7 @@ export class NetGameScene extends Phaser.Scene {
     this.exiting = true;
     session.leave();
     Sfx.play('ui_click');
+    this.scene.stop('Pause');
     this.scene.stop('NetHud');
     this.scene.stop('PvpHud');
     this.scene.stop('CoopHud');

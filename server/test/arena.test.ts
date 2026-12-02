@@ -3,6 +3,7 @@ import {
   ARENA_CENTER,
   BTN,
   BUSH_REVEAL_TIME,
+  CHASM_DAMAGE,
   DT,
   ENT_FLAG,
   EV,
@@ -241,6 +242,22 @@ describe('ArenaMatch — crates, dash and hazards', () => {
     expect(b.p.hp).toBe(hp);
     expect(b.shoveBy).toBe(a.p.id);
     expect(Math.abs(b.p.body.vx)).toBeGreaterThan(200);
+  });
+
+  it('hurts a chasm fall and climbs back out instead of instant-killing', () => {
+    const ps = [player(1, 0, 'A'), player(2, 1, 'B')];
+    const match = new ArenaMatch(buildArena('ruins'), ps, 11, 0, 'ruins');
+    match.skipIntro();
+    const f = match.fighters[0]!;
+    f.p.body.x = 19 * TILE_SIZE + 16;
+    f.p.body.y = 14 * TILE_SIZE + 16;
+    const hp = f.p.hp;
+    match.step(DT);
+    expect(f.alive).toBe(true);
+    expect(f.p.hp).toBe(hp - CHASM_DAMAGE);
+    const tx = Math.floor(f.p.body.x / TILE_SIZE);
+    const ty = Math.floor(f.p.body.y / TILE_SIZE);
+    expect(match.map.tiles[ty * match.map.width + tx]).not.toBe(Tile.Chasm);
   });
 
   it('credits a lava kill to the last attacker', () => {

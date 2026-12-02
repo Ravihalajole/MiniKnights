@@ -51,6 +51,9 @@ export const LAVA_SLOW = 0.7;
 export const SPIKE_DAMAGE = 20;
 export const SPIKE_UP_TIME = 1.2;
 export const SPIKE_DOWN_TIME = 1.8;
+/** Falling into a chasm hurts and spits you back out; it is never instant death. */
+export const CHASM_DAMAGE = 16;
+export const CHASM_RECOVER_TIME = 0.9;
 export const BUSH_REVEAL_TIME = 0.5;
 export const PAD_LAUNCH_SPEED = 520;
 export const PAD_COOLDOWN = 0.4;

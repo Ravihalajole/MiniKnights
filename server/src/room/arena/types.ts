@@ -31,6 +31,7 @@ export interface Fighter {
   slowMul: number;
   lavaTick: number;
   spikeCd: number;
+  chasmCd: number;
   padCd: number;
   teleportHold: number;
 }

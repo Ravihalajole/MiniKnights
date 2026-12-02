@@ -9,10 +9,11 @@ import {
   type PvpState,
 } from '@shared';
 import { C, css } from '../art/palette';
+import { PvpRadar, RADAR_MARGIN, RADAR_W } from '../game/PvpRadar';
 import { session } from '../net/Session';
 import { button, label, panel } from '../ui/theme';
 import { NetHudScene } from './NetHudScene';
-import { uiWidth } from '../view';
+import { uiRight, uiWidth } from '../view';
 
 /**
  * PvP overlay: round scoreboard, round/sudden-death banners, the perk draft
@@ -33,17 +34,20 @@ export class PvpHudScene extends NetHudScene {
   private draftBar!: Phaser.GameObjects.Graphics;
   private resultBox: Phaser.GameObjects.Container | null = null;
   private resultFor: number | null = null;
+  private radar!: PvpRadar;
 
   constructor() {
     super('PvpHud');
   }
 
   override create(): void {
+    this.scoreTexts = [];
+    this.resultBox = null;
+    this.perkIcons = null;
+    this.draftBox = null;
     super.create();
     this.perkKey = '';
-    this.perkIcons = null;
     this.draftKey = '';
-    this.draftBox = null;
     this.resultFor = null;
     panel(this, 304, 12, 500, 58, C.ink, 0.78);
     for (let i = 0; i < 6; i++) {
@@ -99,6 +103,13 @@ export class PvpHudScene extends NetHudScene {
       .setDepth(940)
       .setVisible(false);
     this.draftBar = this.add.graphics().setDepth(955);
+    this.radar = new PvpRadar(
+      this,
+      this.gameScene.currentMap(),
+      uiRight() - RADAR_W - RADAR_MARGIN,
+      12,
+    );
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.radar.destroy());
   }
 
   override update(time: number): void {
@@ -106,6 +117,17 @@ export class PvpHudScene extends NetHudScene {
     const g = this.gameScene;
     this.updateResult();
     const pvp = g?.pvp;
+    if (g) {
+      const pose = g.localPose();
+      this.radar.update(
+        time,
+        pose.x,
+        pose.y,
+        pose.aim,
+        g.radarBlips(),
+        pvp ? { x: pvp.crate.x, y: pvp.crate.y, ready: pvp.crate.state === 'ready' } : null,
+      );
+    }
     if (!pvp) return;
     this.updateScores(pvp);
     this.updateBanners(pvp);
