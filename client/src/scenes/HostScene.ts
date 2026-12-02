@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
-import { MAX_PLAYERS_PVP, VIEW_H, VIEW_W, type ClassId, type Mode } from '@shared';
+import { MAX_PLAYERS_PVP, VIEW_H, VIEW_W, decodeLook, type Mode } from '@shared';
 import { C, css } from '../art/palette';
 import { Sfx } from '../audio/sfx';
-import { loadSettings, saveSettings } from '../settings';
+import { loadProfile } from '../profile';
 import {
   applyHostAddress,
   defaultName,
@@ -13,7 +13,6 @@ import {
 } from '../net/NetClient';
 import { guestHint, isLoopbackAddress, phoneHostAddress } from '../net/phonehost';
 import { phoneHostSupported, startPhoneHost } from '../native';
-import { ClassPicker } from '../net/ClassPicker';
 import { HtmlField } from '../net/HtmlField';
 import { session } from '../net/Session';
 import { button, label, panel } from '../ui/theme';
@@ -23,7 +22,8 @@ const LEFT = 262;
 const WIDTH = 436;
 
 export class HostScene extends Phaser.Scene {
-  private classId: ClassId = 'knight';
+  private skill = 0;
+  private look = 0;
   private maxPlayers = 6;
   private mode: Mode = 'coop';
   private nameField!: HtmlField;
@@ -32,7 +32,6 @@ export class HostScene extends Phaser.Scene {
   private serverBtn: { text: Phaser.GameObjects.Text; setActive: (on: boolean) => void } | null = null;
   private needsServer = false;
   private phoneHosting = false;
-  private picker!: ClassPicker;
   private countText!: Phaser.GameObjects.Text;
   private error!: Phaser.GameObjects.Text;
   private slotBtns: { n: number; setActive: (on: boolean) => void }[] = [];
@@ -47,7 +46,8 @@ export class HostScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(C.void);
     centerUiCamera(this.cameras.main);
     this.busy = false;
-    this.classId = loadSettings().classId;
+    this.skill = loadProfile().skill;
+    this.look = loadProfile().look;
     this.maxPlayers = 6;
     this.needsServer = needsServerAddress();
 
@@ -98,8 +98,7 @@ export class HostScene extends Phaser.Scene {
     const serverRow = this.needsServer ? 62 : 0;
     const yServer = 118;
     const yName = yServer + serverRow;
-    const yClass = yName + 56;
-    const yMode = yClass + 56;
+    const yMode = yName + 56;
     const ySlots = yMode + 54;
     const yCreate = ySlots + 54;
     const yBack = yCreate + 48;
@@ -129,13 +128,7 @@ export class HostScene extends Phaser.Scene {
       maxLength: 12,
       placeholder: 'Your name',
     });
-    this.nameField.value = loadPlayerName() || defaultName(this.classId);
-
-    label(this, LEFT, yClass, 'CLASS', { size: 10, color: C.steel, letterSpacing: 2 });
-    this.picker = new ClassPicker(this, LEFT, yClass + 18, WIDTH, 32, this.classId, (id) => {
-      this.classId = id;
-      Sfx.play('ui_click');
-    });
+    this.nameField.value = loadPlayerName() || defaultName(decodeLook(this.look).skin);
 
     label(this, LEFT, yMode, 'MODE', { size: 10, color: C.steel, letterSpacing: 2 });
     const coopBtn = button(this, LEFT, yMode + 18, 212, 30, 'CO-OP DUNGEON', () => this.setMode('coop'), C.leaf);
@@ -262,10 +255,9 @@ export class HostScene extends Phaser.Scene {
       applyHostAddress('');
     }
     savePlayerName(name);
-    saveSettings({ classId: this.classId });
     this.setBusy(true, 'Opening the room…');
     try {
-      await session.host(name, this.classId, this.maxPlayers, this.mode);
+      await session.host(name, this.skill, this.maxPlayers, this.mode);
       Sfx.play('ui_confirm');
       this.cameras.main.fadeOut(160, 11, 14, 20);
       this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('Lobby'));

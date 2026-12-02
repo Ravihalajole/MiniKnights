@@ -61,7 +61,8 @@ MiniKnights/
 │   │   ├── protocol.ts         # message constructors + runtime guards
 │   │   ├── math.ts             # vec helpers, clamp, rng (mulberry32), angles
 │   │   ├── collision.ts        # circle-tile, segment-tile, circle-circle, spatial hash
-│   │   ├── classes.ts          # 4 classes
+│   │   ├── character.ts        # one base body + 7-slot look catalog
+│   │   ├── skills.ts           # 4 skill loadouts + base stat modifiers
 │   │   ├── weapons.ts          # 14 weapons
 │   │   ├── perks.ts            # 16 perks
 │   │   ├── enemies.ts          # enemy archetypes
@@ -226,7 +227,7 @@ IDLE ──────────► LOBBY ───────────�
 PLAYING ──(all humans gone)──► DISPOSING ──► (registry delete)
 ```
 
-- `LOBBY`: players join/leave, class select, ready, mode and map vote.
+- `LOBBY`: players join/leave, skill select, look display, ready, mode and map vote.
 - `PLAYING`: fixed loop runs; late joiners are rejected (v1) with `MATCH_IN_PROGRESS`.
 - Pause: only host; server stops advancing sim but keeps heartbeats; 3-2-1 resume.
 - A room has: code, mode, hostId, players map, match state, tick counter, seed, RNG.
@@ -333,21 +334,22 @@ code so the menu can rejoin in one tap.
 ### 4.1 Envelope & versioning
 
 Every message is a JSON object with `t` (type) and, for client→server, optional `n` (nonce).
-Protocol version `v = 1` is exchanged in `hello`; mismatches are rejected with `ERR_VERSION`.
+Protocol version `v = 2` is exchanged in `hello`; mismatches are rejected with `ERR_VERSION`.
+One shared base body is used by every player; identity is the packed cosmetic
+`look` (seven 4-bit slots) plus a `skill` loadout index.
 Server ignores unknown fields. All numbers must be finite and within documented ranges.
 
 ### 4.2 Client → Server messages
 
 ```ts
-type ClassId = 'knight' | 'wizard' | 'rogue' | 'engineer';
 type Mode = 'coop' | 'pvp';
 
 type C2S =
-  | { t: 'hello';  v: 1; name: string; classId: ClassId; token?: string }
-  | { t: 'create'; mode: Mode; maxPlayers: number; mapId?: string }
-  | { t: 'join';   code: string }
-  | { t: 'class';  classId: ClassId }
-  | { t: 'ready';  ready: boolean }
+  | { t: 'hello';   v: 2; name: string; look?: number; skill?: number; token?: string }
+  | { t: 'create';  mode: Mode; maxPlayers: number; mapId?: string }
+  | { t: 'join';    code: string }
+  | { t: 'profile'; name?: string; look?: number; skill?: number }  // lobby edits
+  | { t: 'ready';   ready: boolean }
   | { t: 'start' }
   | { t: 'input';  seq: number; mx: number; my: number; ax: number; ay: number; btn: number; dt: number }
   | { t: 'swap';   slot: 0 | 1 }
@@ -373,7 +375,7 @@ type C2S =
 
 ```ts
 type S2C =
-  | { t: 'welcome'; v: 1; playerId: number; token: string; tickRate: 30; snapRate: 15; serverTime: number; name: string }
+  | { t: 'welcome'; v: 2; playerId: number; token: string; tickRate: 30; snapRate: 15; serverTime: number; name: string }
   | { t: 'room';    room: RoomView; youId: number }
   | { t: 'start';   match: MatchStart }
   | { t: 'snap';    tick: number; ack: number; time: number; you: YouState; ents: Ent[]; ev: Ev[];
@@ -394,12 +396,12 @@ interface RoomView {
   votes?: { playerId: number; arenaId: string }[]; // PvP: every ballot
 }
 interface LobbyPlayer {
-  id: number; name: string; classId: ClassId; ready: boolean;
+  id: number; name: string; look: number; skill: number; ready: boolean;
   connected: boolean; ping: number; slot: number; host: boolean;
 }
 interface MatchStart {
   mode: Mode; mapId: string; seed: number; startTick: number;
-  players: { id: number; name: string; classId: ClassId; spawn: {x:number;y:number} }[];
+  players: { id: number; name: string; look: number; skill: number; spawn: {x:number;y:number} }[];
   round: number; durationMs: number; floor?: number; arenaId?: 'foundry'|'ruins';
 }
 interface YouState {
@@ -454,7 +456,9 @@ Events are sent once and are safe to drop. The client must never derive HP from 
 
 - `name`: trim, 1–12 visible chars, strip control chars, collapse spaces, fallback `Knight-42`.
 - `code`: exactly 4 chars from `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (no I/O/0/1).
-- `classId`, `mapId`, `perkId`, `weaponId`: must exist in shared registries.
+- `look`: must re-encode exactly to the same 28-bit value (every slot in range).
+- `skill`: sanitised to a valid `SKILLS` index (falls back to 0).
+- `mapId`, `perkId`, `weaponId`: must exist in shared registries.
 - `mx,my,ax,ay`: finite, clamped to [−1,1]; zero-length aim allowed.
 - `seq`: must be > last processed seq (else ignored, not an error).
 - `btn`: unknown bits masked off.

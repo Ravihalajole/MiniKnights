@@ -62,20 +62,6 @@ export interface MapDef {
   seed?: number;
 }
 
-export type ClassId = 'knight' | 'wizard' | 'rogue' | 'engineer';
-
-export interface ClassDef {
-  id: ClassId;
-  name: string;
-  role: string;
-  color: number;
-  accent: number;
-  speed: number;
-  maxHp: number;
-  passive: string;
-  skill: string;
-}
-
 export type Rarity = 'common' | 'rare' | 'epic';
 
 export type ProjectileKind =

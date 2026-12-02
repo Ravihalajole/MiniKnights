@@ -3,16 +3,17 @@
 A LAN multiplayer 2D action game for Android and the browser. One authoritative
 Node process runs the match — inside the Android app when a phone hosts, or on a
 computer when one is available. Phones join over Wi-Fi or a hotspot with a
-four-letter room code. The knight is a supplied bitmap sheet, while the other
-classes, FX and UI are generated procedurally at boot; all audio is synthesized
-with Web Audio, and the home screen uses one painted backdrop
+four-letter room code. Every player controls the same smooth chibi base body;
+its outfit, headwear, face, back gear, held item and trail are layered on top
+procedurally at boot. FX and UI are generated the same way; all audio is
+synthesized with Web Audio, and the home screen uses one painted backdrop
 (`client/public/art/menu-hall.jpg`).
 
 - **PvP arena** — first to 5 rounds, perk draft between rounds, crates, hazards,
   sudden death, dash knockback and a slow-motion final kill.
 - **Co-op dungeon** — seeded floors, elites, bosses, revives and shrines.
-- **Four classes** — knight, wizard, rogue, engineer, each with two weapons.
-- **Player profile** — callsign, suit colours, patterns, headgear, XP levels, unlocks and a
+- **One body, many looks** — seven cosmetic slots, 41 cosmetics and four skill loadouts.
+- **Player profile** — callsign, skill loadout, layered look, XP levels, unlocks and a
   lifetime stats card. Your look is shown to everyone in the lobby and in matches.
 
 ## Quick start
@@ -48,11 +49,11 @@ docs/      GDD, SRS, architecture, art/audio spec, roadmap
 
 ## Testing
 
-`npm run verify` runs TypeScript in strict mode and the Vitest suite (236 tests,
-35 files): protocol fuzzing, dungeon/arena map validation, collision, weapons,
+`npm run verify` runs TypeScript in strict mode and the Vitest suite (228 tests,
+34 files): protocol fuzzing, dungeon/arena map validation, collision, weapons,
 perk matrix, co-op and PvP match flow, room lifecycle, host migration,
-reconnect, avatar look packing and unlocks, profile persistence/XP, bitmap
-knight sheet mapping, quality tiers and snapshot budgets.
+reconnect, layered look packing and unlocks, skill stat lines, base-character
+drawing, profile persistence/XP, quality tiers and snapshot budgets.
 
 Soak tests drive real WebSocket clients against a real server and report tick
 time, bandwidth, drops and memory.
@@ -79,7 +80,7 @@ instead with `npm start`.
 
 Phases 1–5 are code-complete: movement, combat, procedural art/audio, co-op
 dungeon, PvP arena, and the networking stack. Phase 6 (Android packaging,
-performance, robustness, profile and cosmetics) is in progress at `0.8.0`; this
-release doubles the backing-store density and replaces the hand-drawn knight
-with the supplied bitmap sheet. The physical multi-device gates need real
-phones.
+performance, robustness, profile and cosmetics) is in progress at `0.9.0`; this
+release replaces the four-class system with one shared base body and 28-bit
+layered looks, plus a four-skill loadout. The physical multi-device gates need
+real phones.

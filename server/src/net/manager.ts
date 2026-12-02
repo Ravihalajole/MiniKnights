@@ -7,7 +7,6 @@ import {
   isCode,
   parseClientMessage,
   type C2S,
-  type ClassId,
   type DiscoveryRoom,
 } from '@shared';
 import { config } from '../config';
@@ -17,7 +16,7 @@ import { Room } from '../room/room';
 import type { PlayerEnt } from '../room/state';
 
 interface Session {
-  hello: { name: string; classId: ClassId; look?: number } | null;
+  hello: { name: string; look: number; skill: number } | null;
   room: Room | null;
   player: PlayerEnt | null;
   token: string | null;
@@ -108,7 +107,7 @@ export class Manager {
         const room = this.rooms.get(record.code);
         const player = room?.rebind(msg.token, conn);
         if (room && player) {
-          session.hello = { name: player.name, classId: player.classId, look: player.look };
+          session.hello = { name: player.name, look: player.look, skill: player.skill };
           session.room = room;
           session.player = player;
           session.token = msg.token;
@@ -131,7 +130,7 @@ export class Manager {
     }
 
     const token = newToken();
-    session.hello = { name: msg.name, classId: msg.classId, look: msg.look ?? 0 };
+    session.hello = { name: msg.name, look: msg.look ?? 0, skill: msg.skill ?? 0 };
     session.token = token;
     conn.send({
       t: 'welcome',
@@ -143,7 +142,7 @@ export class Manager {
       serverTime: Date.now(),
       name: msg.name,
     });
-    logger.info('hello', { conn: conn.id, name: msg.name, class: msg.classId });
+    logger.info('hello', { conn: conn.id, name: msg.name, skill: msg.skill ?? 0 });
   }
 
   private onCreate(conn: Connection, session: Session, msg: Extract<C2S, { t: 'create' }>): void {
@@ -165,8 +164,8 @@ export class Manager {
     const room = new Room(code, msg.mode, msg.maxPlayers, {
       conn,
       name: hello.name,
-      classId: hello.classId,
-      look: hello.look ?? 0,
+      look: hello.look,
+      skill: hello.skill,
       token,
     }, {
       onEmpty: (r) => {
@@ -212,7 +211,7 @@ export class Manager {
       conn.sendError('NO_ROOM', errorText('NO_ROOM'));
       return;
     }
-    const result = room.addPlayer(conn, hello.name, hello.classId, token, hello.look ?? 0);
+    const result = room.addPlayer(conn, hello.name, token, hello.look, hello.skill);
     if (!result.player) {
       conn.sendError(result.error ?? 'ROOM_FULL', errorText(result.error ?? 'ROOM_FULL'));
       return;

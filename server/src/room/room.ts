@@ -1,6 +1,5 @@
 import {
   ARENA_IDS,
-  CLASSES,
   DT,
   MAX_PLAYERS_PVP,
   RECONNECT_WINDOW_MS,
@@ -9,10 +8,10 @@ import {
   errorText,
   isArenaId,
   makeBody,
+  skillStats,
   validateDungeon,
   validateMap,
   type C2S,
-  type ClassId,
   type DiscoveryRoom,
   type LobbyPlayer,
   type MatchStart,
@@ -72,7 +71,7 @@ export class Room {
     code: string,
     mode: Mode,
     maxPlayers: number,
-    host: { conn: Connection; name: string; classId: ClassId; look: number; token: string },
+    host: { conn: Connection; name: string; look: number; skill: number; token: string },
     hooks: RoomHooks,
   ) {
     this.code = code;
@@ -84,7 +83,7 @@ export class Room {
       const check = validateMap(this.map);
       if (!check.ok) logger.error('map-invalid', { room: code, errors: check.errors.join(' | ') });
     }
-    const player = this.createPlayer(host.conn, host.name, host.classId, host.look);
+    const player = this.createPlayer(host.conn, host.name, host.look, host.skill);
     if (player) {
       player.token = host.token;
       this.players.set(player.id, player);
@@ -92,17 +91,17 @@ export class Room {
     }
   }
 
-  private createPlayer(conn: Connection, name: string, classId: ClassId, look = 0): PlayerEnt | null {
+  private createPlayer(conn: Connection, name: string, look: number, skill: number): PlayerEnt | null {
     let id = 1;
     while (this.players.has(id) && id <= this.maxPlayers) id++;
     if (id > this.maxPlayers) return null;
-    const def = CLASSES[classId];
+    const stats = skillStats(skill);
     return {
       id,
       token: '',
       name,
-      classId,
       look,
+      skill,
       ready: false,
       connected: true,
       ping: 0,
@@ -110,8 +109,8 @@ export class Room {
       conn,
       body: makeBody(0, 0),
       aim: 0,
-      hp: def.maxHp,
-      maxHp: def.maxHp,
+      hp: stats.maxHp,
+      maxHp: stats.maxHp,
       alive: true,
       respawnAt: 0,
       respawns: 0,
@@ -143,10 +142,10 @@ export class Room {
     };
   }
 
-  addPlayer(conn: Connection, name: string, classId: ClassId, token: string, look = 0): { player?: PlayerEnt; error?: string } {
+  addPlayer(conn: Connection, name: string, token: string, look: number, skill: number): { player?: PlayerEnt; error?: string } {
     if (this.state !== 'lobby') return { error: 'IN_PROGRESS' };
     if (this.players.size >= this.maxPlayers) return { error: 'ROOM_FULL' };
-    const player = this.createPlayer(conn, name, classId, look);
+    const player = this.createPlayer(conn, name, look, skill);
     if (!player) return { error: 'ROOM_FULL' };
     player.token = token;
     this.players.set(player.id, player);
@@ -182,23 +181,16 @@ export class Room {
 
   handle(p: PlayerEnt, msg: C2S): void {
     switch (msg.t) {
-      case 'class': {
-        if (this.state !== 'lobby') return this.err(p, 'IN_PROGRESS');
-        p.classId = msg.classId;
-        p.maxHp = CLASSES[msg.classId].maxHp;
-        p.hp = p.maxHp;
-        this.broadcastRoom();
-        return;
-      }
       case 'profile': {
         if (this.state !== 'lobby') return this.err(p, 'IN_PROGRESS');
         if (msg.name !== undefined) p.name = msg.name;
-        if (msg.classId !== undefined) {
-          p.classId = msg.classId;
-          p.maxHp = CLASSES[msg.classId].maxHp;
-          p.hp = p.maxHp;
-        }
         if (msg.look !== undefined) p.look = msg.look;
+        if (msg.skill !== undefined) {
+          p.skill = msg.skill;
+          const stats = skillStats(p.skill);
+          p.maxHp = stats.maxHp;
+          p.hp = Math.min(p.hp, p.maxHp);
+        }
         this.broadcastRoom();
         return;
       }
@@ -434,8 +426,8 @@ export class Room {
       .map((p) => ({
         id: p.id,
         name: p.name,
-        classId: p.classId,
         look: p.look,
+        skill: p.skill,
         ready: p.ready,
         connected: p.connected,
         ping: p.ping,
@@ -493,7 +485,7 @@ export class Room {
     this.loopHandle = null;
     for (const q of this.players.values()) {
       q.ready = false;
-      q.hp = CLASSES[q.classId].maxHp;
+      q.hp = skillStats(q.skill).maxHp;
       q.maxHp = q.hp;
       q.alive = true;
       q.downed = false;

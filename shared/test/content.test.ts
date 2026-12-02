@@ -10,12 +10,10 @@ import {
   Rng,
   WEAPON_LIST,
   PERK_LIST,
-  CLASS_LIST,
 } from '@shared';
 
 describe('shared content', () => {
-  it('ships 4 classes, 14 weapons and 16 perks', () => {
-    expect(CLASS_LIST).toHaveLength(4);
+  it('ships 14 weapons and 16 perks', () => {
     expect(WEAPON_LIST).toHaveLength(14);
     expect(PERK_LIST).toHaveLength(16);
   });

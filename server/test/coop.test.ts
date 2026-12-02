@@ -1,26 +1,26 @@
 import {
   BOSS,
   BTN,
-  CLASSES,
   DT,
   EV,
   TILE_SIZE,
   Tile,
   buildDungeon,
   makeBody,
-  type ClassId,
+  skillStats,
 } from '@shared';
 import { CoopMatch } from '../src/room/coop/coopmatch';
 import { breakPillar, damageBoss } from '../src/room/coop/boss';
 import { damageEnemy } from '../src/room/coop/enemy';
 import type { PlayerEnt } from '../src/room/state';
 
-function player(id: number, classId: ClassId, name: string): PlayerEnt {
+function player(id: number, skill: number, name: string): PlayerEnt {
   return {
     id,
     token: `t${id}`,
     name,
-    classId,
+    look: 0,
+    skill,
     ready: true,
     connected: true,
     ping: 0,
@@ -28,8 +28,8 @@ function player(id: number, classId: ClassId, name: string): PlayerEnt {
     conn: null,
     body: makeBody(0, 0),
     aim: 0,
-    hp: CLASSES[classId].maxHp,
-    maxHp: CLASSES[classId].maxHp,
+    hp: skillStats(skill).maxHp,
+    maxHp: skillStats(skill).maxHp,
     alive: true,
     respawnAt: 0,
     respawns: 0,
@@ -61,7 +61,7 @@ function player(id: number, classId: ClassId, name: string): PlayerEnt {
   };
 }
 
-function makeRun(seed = 4242, ids: ClassId[] = ['knight', 'wizard']) {
+function makeRun(seed = 4242, ids: number[] = [0, 1]) {
   const floor = buildDungeon(seed, 1);
   const players = ids.map((c, i) => player(i + 1, c, `P${i + 1}`));
   const match = new CoopMatch(floor, players, seed, 0);

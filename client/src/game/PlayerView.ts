@@ -1,9 +1,7 @@
 import Phaser from 'phaser';
-import type { ClassId } from '@shared';
 import { FRAMES, PLAYER_DISPLAY_SCALE, PLAYER_SHADOW_Y, ensurePlayerLook, playerKey, weaponKey, type AnimState, type Dir } from '../art/sprites';
 import { ART_INV } from '../art/pixel';
-import { knightWalkTime } from '../art/player/bitmap';
-import { IDLE_FRAME_TIME, frameTime } from '../art/player/pose';
+import { IDLE_FRAME_TIME, frameTime } from '../art/anim';
 import type { Player } from './Player';
 
 /** Owns the player's sprite, shadow and weapon overlay, and animates them. */
@@ -16,16 +14,16 @@ export class PlayerView {
   private lastState: AnimState = 'idle';
   private readonly look: number;
 
-  constructor(scene: Phaser.Scene, classId: ClassId, x: number, y: number, look = 0) {
+  constructor(scene: Phaser.Scene, x: number, y: number, look = 0) {
     this.look = look;
-    ensurePlayerLook(scene, classId, look);
+    ensurePlayerLook(scene, look);
     this.shadow = scene.add
       .image(x, y + PLAYER_SHADOW_Y, 'shadow')
       .setDepth(14)
       .setScale(1.3 * ART_INV)
       .setAlpha(0.75);
     this.sprite = scene.add
-      .sprite(x, y, playerKey(classId, 'down', 'idle', 0, look))
+      .sprite(x, y, playerKey('down', 'idle', 0, look))
       .setScale(PLAYER_DISPLAY_SCALE)
       .setDepth(15);
     this.weaponSprite = scene.add
@@ -54,8 +52,7 @@ export class PlayerView {
     const sin = Math.sin(p.aimAngle);
     const dir: Dir = Math.abs(sin) > 0.62 ? (sin < 0 ? 'up' : 'down') : 'side';
     const flipX = dir === 'side' && Math.cos(p.aimAngle) < 0;
-    const baseStep = frameTime('walk', speed);
-    const step = p.classId === 'knight' ? knightWalkTime(dir, baseStep) : baseStep;
+    const step = frameTime('walk', speed);
     const frame =
       state === 'walk'
         ? Math.floor(this.walkTimer / step) % FRAMES.walk
@@ -64,7 +61,7 @@ export class PlayerView {
           : 0;
 
     this.sprite
-      .setTexture(playerKey(p.classId, dir, state, frame, this.look))
+      .setTexture(playerKey(dir, state, frame, this.look))
       .setFlipX(flipX)
       .setAlpha(p.hidden ? 0.5 : 1)
       .setDepth(p.body.y);

@@ -16,10 +16,10 @@ function makeRoom(): { room: Room; host: number; sent: S2C[] } {
     'TEST',
     'pvp',
     4,
-    { conn: fakeConn(sent), name: 'Host', classId: 'knight', look: encodeLook({ color: 1 }), token: 't1' },
+    { conn: fakeConn(sent), name: 'Host', look: encodeLook({ skin: 1 }), skill: 0, token: 't1' },
     { onEmpty: () => {}, onPlayerRemoved: () => {} },
   );
-  room.addPlayer(fakeConn(sent), 'Guest', 'wizard', 't2', encodeLook({ color: 2, pattern: 1 }));
+  room.addPlayer(fakeConn(sent), 'Guest', 't2', encodeLook({ skin: 2, outfit: 1 }), 1);
   return { room, host: 1, sent };
 }
 
@@ -52,7 +52,7 @@ describe('Room — PvP vote and rematch wiring', () => {
     expect(room.matchStart?.arenaId).toBe('ruins');
     expect(room.matchStart?.mode).toBe('pvp');
     expect(room.matchStart?.players.find((p) => p.id === guest.id)?.look).toBe(
-      encodeLook({ color: 2, pattern: 1 }),
+      encodeLook({ skin: 2, outfit: 1 }),
     );
     expect(sent.some((m) => m.t === 'start' && m.match.arenaId === 'ruins')).toBe(true);
     room.dispose();
@@ -62,13 +62,13 @@ describe('Room — PvP vote and rematch wiring', () => {
     const { room, host, sent } = makeRoom();
     const guest = [...room.players.values()].find((p) => p.id !== host)!;
     const before = room.roomView().players.find((p) => p.id === guest.id)!;
-    expect(before.look).toBe(encodeLook({ color: 2, pattern: 1 }));
+    expect(before.look).toBe(encodeLook({ skin: 2, outfit: 1 }));
 
-    const look = encodeLook({ color: 3, pattern: 2, hat: 4 });
-    room.handle(guest, { t: 'profile', name: 'Renamed', classId: 'engineer', look });
+    const look = encodeLook({ skin: 3, outfit: 2, headwear: 4 });
+    room.handle(guest, { t: 'profile', name: 'Renamed', skill: 2, look });
     const after = room.roomView().players.find((p) => p.id === guest.id)!;
     expect(after.name).toBe('Renamed');
-    expect(after.classId).toBe('engineer');
+    expect(after.skill).toBe(2);
     expect(after.look).toBe(look);
     expect(sent.some((m) => m.t === 'room')).toBe(true);
     room.dispose();

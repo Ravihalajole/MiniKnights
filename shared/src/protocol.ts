@@ -3,13 +3,12 @@
  * Every client message is validated here before the server touches game state.
  */
 
-import { CLASSES, isClassId } from './classes';
-import { isValidLook } from './cosmetics';
+import { isValidLook, SKINS } from './character';
+import { sanitizeSkill } from './skills';
 import { WEAPONS } from './weapons';
 import { MAX_PLAYERS_PVP } from './constants';
-import type { ClassId } from './types';
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 export const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const CODE_LENGTH = 4;
 export const MAX_NAME_LENGTH = 12;
@@ -99,9 +98,10 @@ export type Ev = [number, number, number, number, number, number];
 export interface LobbyPlayer {
   id: number;
   name: string;
-  classId: ClassId;
-  /** Packed avatar look; see cosmetics.ts. */
+  /** Packed base-character look; see character.ts. */
   look: number;
+  /** Index into SKILLS. */
+  skill: number;
   ready: boolean;
   connected: boolean;
   ping: number;
@@ -127,7 +127,7 @@ export interface MatchStart {
   mapId: string;
   seed: number;
   startTick: number;
-  players: { id: number; name: string; classId: ClassId; look: number; spawn: { x: number; y: number } }[];
+  players: { id: number; name: string; look: number; skill: number; spawn: { x: number; y: number } }[];
   round: number;
   durationMs: number;
   floor?: number;
@@ -260,11 +260,10 @@ export interface PvpState {
 }
 
 export type C2S =
-  | { t: 'hello'; v: number; name: string; classId: ClassId; look?: number; token?: string }
+  | { t: 'hello'; v: number; name: string; look?: number; skill?: number; token?: string }
   | { t: 'create'; mode: Mode; maxPlayers: number; mapId?: string }
   | { t: 'join'; code: string }
-  | { t: 'class'; classId: ClassId }
-  | { t: 'profile'; name?: string; classId?: ClassId; look?: number }
+  | { t: 'profile'; name?: string; look?: number; skill?: number }
   | { t: 'ready'; ready: boolean }
   | { t: 'start' }
   | { t: 'input'; seq: number; mx: number; my: number; ax: number; ay: number; btn: number; dt: number }
@@ -321,9 +320,8 @@ export function sanitizeName(raw: unknown): string | null {
 }
 
 export function fallbackName(seed: number): string {
-  const classes = Object.keys(CLASSES);
-  const name = classes[Math.abs(seed) % classes.length] ?? 'knight';
-  return `${name[0]!.toUpperCase()}${name.slice(1)}-${(Math.abs(seed) % 90) + 10}`;
+  const skin = SKINS[Math.abs(Math.trunc(seed)) % SKINS.length] ?? SKINS[0]!;
+  return `${skin.name}-${(Math.abs(Math.trunc(seed)) % 90) + 10}`;
 }
 
 export function isCode(raw: unknown): raw is string {
@@ -380,12 +378,12 @@ export function parseClientMessage(raw: unknown): ParseResult {
       if (obj['v'] !== PROTOCOL_VERSION) return bad('VERSION', false);
       const name = sanitizeName(obj['name']);
       if (!name) return bad('BAD_FIELD');
-      if (!isClassId(obj['classId'])) return bad('BAD_FIELD');
       const look = obj['look'] === undefined ? 0 : obj['look'];
       if (!isValidLook(look)) return bad('BAD_FIELD');
+      const skill = obj['skill'] === undefined ? 0 : sanitizeSkill(obj['skill']);
       const token = obj['token'];
       if (token !== undefined && (typeof token !== 'string' || token.length > 64)) return bad('BAD_FIELD');
-      return { ok: true, msg: { t: 'hello', v: PROTOCOL_VERSION, name, classId: obj['classId'], look, token } };
+      return { ok: true, msg: { t: 'hello', v: PROTOCOL_VERSION, name, look, skill, token } };
     }
     case 'create': {
       if (!isMode(obj['mode'])) return bad('BAD_FIELD');
@@ -401,28 +399,23 @@ export function parseClientMessage(raw: unknown): ParseResult {
       if (!isCode(code)) return bad('BAD_FIELD');
       return { ok: true, msg: { t: 'join', code } };
     }
-    case 'class': {
-      if (!isClassId(obj['classId'])) return bad('BAD_FIELD');
-      return { ok: true, msg: { t: 'class', classId: obj['classId'] } };
-    }
     case 'profile': {
       const name = obj['name'];
-      const classId = obj['classId'];
       const look = obj['look'];
-      if (name === undefined && classId === undefined && look === undefined) return bad('BAD_FIELD');
-      const msg: { t: 'profile'; name?: string; classId?: ClassId; look?: number } = { t: 'profile' };
+      const skill = obj['skill'];
+      if (name === undefined && look === undefined && skill === undefined) return bad('BAD_FIELD');
+      const msg: { t: 'profile'; name?: string; look?: number; skill?: number } = { t: 'profile' };
       if (name !== undefined) {
         const clean = sanitizeName(name);
         if (!clean) return bad('BAD_FIELD');
         msg.name = clean;
       }
-      if (classId !== undefined) {
-        if (!isClassId(classId)) return bad('BAD_FIELD');
-        msg.classId = classId;
-      }
       if (look !== undefined) {
         if (!isValidLook(look)) return bad('BAD_FIELD');
         msg.look = look;
+      }
+      if (skill !== undefined) {
+        msg.skill = sanitizeSkill(skill);
       }
       return { ok: true, msg };
     }

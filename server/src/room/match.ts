@@ -2,8 +2,6 @@ import {
   AUTO_AIM_CONE,
   AUTO_AIM_RANGE,
   BTN,
-  CLASSES,
-  CLASS_LIST,
   DT,
   ENT,
   EV,
@@ -14,8 +12,8 @@ import {
   makeMapCollision,
   makeBody,
   raycastGrid,
+  skillStats,
   stepBody,
-  type ClassId,
   type Ent,
   type Ev,
   type MatchStart,
@@ -116,7 +114,6 @@ export class Match implements GameMatch {
   private readonly rng: Rng;
   private readonly bullets: Bullet[] = [];
   private nextBulletId = 1000;
-  private classIndex = new Map<ClassId, number>();
 
   constructor(map: MapDef, players: PlayerEnt[], seed: number, startTick: number) {
     this.map = map;
@@ -125,11 +122,10 @@ export class Match implements GameMatch {
     this.seed = seed;
     this.startTick = startTick;
     this.rng = new Rng(seed);
-    CLASS_LIST.forEach((def, i) => this.classIndex.set(def.id, i));
     players.forEach((p, i) => {
-      const def = CLASSES[p.classId];
-      p.maxHp = def.maxHp;
-      p.hp = def.maxHp;
+      const stats = skillStats(p.skill);
+      p.maxHp = stats.maxHp;
+      p.hp = stats.maxHp;
       p.alive = true;
       p.respawnAt = 0;
       p.respawns = 0;
@@ -156,8 +152,8 @@ export class Match implements GameMatch {
       players: this.players.map((p) => ({
         id: p.id,
         name: p.name,
-        classId: p.classId,
         look: p.look,
+        skill: p.skill,
         spawn: { x: p.body.x, y: p.body.y },
       })),
       round: 1,
@@ -230,7 +226,7 @@ export class Match implements GameMatch {
       const mv = fresh && cmd
         ? { mx: cmd.mx, my: cmd.my, dash: (cmd.btn & BTN.DASH) !== 0 }
         : { mx: 0, my: 0, dash: false };
-      const res = stepBody(p.body, mv, dt, CLASSES[p.classId].speed, this.collision.canOccupy);
+      const res = stepBody(p.body, mv, dt, skillStats(p.skill).speed, this.collision.canOccupy);
       if (res.dashStarted) {
         this.events.push([EV.Dash, p.body.x, p.body.y, p.aim, p.id, 0]);
       }
@@ -378,7 +374,7 @@ export class Match implements GameMatch {
           p.maxHp,
           state,
           flags,
-          this.classIndex.get(p.classId) ?? 0,
+          0,
         ),
       );
     }

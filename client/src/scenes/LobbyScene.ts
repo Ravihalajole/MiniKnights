@@ -2,12 +2,12 @@ import Phaser from 'phaser';
 import {
   ARENA_IDS,
   ARENA_NAMES,
-  CLASSES,
+  SKILLS,
   VIEW_H,
   VIEW_W,
   errorText,
+  getSkill,
   isArenaId,
-  type ClassId,
   type LobbyPlayer,
   type S2C,
 } from '@shared';
@@ -18,8 +18,8 @@ import { drawQr } from '../net/QrView';
 import { onJoinTarget, takePendingJoin } from '../net/deepLinks';
 import { joinLink, type JoinTarget } from '../net/joinLink';
 import { isLoopbackAddress } from '../net/phonehost';
+import { saveProfile } from '../profile';
 import { session } from '../net/Session';
-import { saveSettings } from '../settings';
 import { button, label, panel } from '../ui/theme';
 import { centerUiCamera, uiLeft, uiWidth } from '../view';
 
@@ -47,7 +47,7 @@ export class LobbyScene extends Phaser.Scene {
   private starting = false;
   private noticeUntil = 0;
   private mode = 'pvp';
-  private classPickerRow: Phaser.GameObjects.GameObject[] = [];
+  private skillRow: Phaser.GameObjects.GameObject[] = [];
   private arenaRow: Phaser.GameObjects.GameObject[] = [];
   private arenaKey = '';
 
@@ -208,7 +208,7 @@ export class LobbyScene extends Phaser.Scene {
     const startLabel = room.mode === 'coop' ? 'START RUN' : 'START MATCH';
     this.startBtn.text.setText(isHost ? (ready ? startLabel : 'WAITING FOR READY') : 'HOST STARTS');
     this.startBtn.setActive(isHost && ready && room.state === 'lobby');
-    this.refreshClassPicker(room, selfId);
+    this.refreshSkillPicker(room, selfId);
     this.refreshArenas(room, selfId);
   }
 
@@ -255,19 +255,19 @@ export class LobbyScene extends Phaser.Scene {
 
   private buildRow(p: LobbyPlayer, i: number, selfId: number): void {
     const y = LIST_Y + i * ROW_H;
-    const def = CLASSES[p.classId];
+    const skill = getSkill(p.skill);
     const bg = this.add.graphics();
     bg.fillStyle(p.id === selfId ? 0x1d2532 : C.void, p.id === selfId ? 0.95 : 0.55);
     bg.fillRect(320, y, 600, ROW_H - 4);
-    bg.fillStyle(def.color, 0.08);
+    bg.fillStyle(C.gold, 0.08);
     bg.fillRect(320, y, 5, ROW_H - 4);
     bg.lineStyle(1, p.connected ? C.steel : C.blood, p.connected ? 0.35 : 0.6);
     bg.strokeRect(320.5, y + 0.5, 599, ROW_H - 5);
     this.list.add(bg);
 
-    ensurePlayerLook(this, p.classId, p.look ?? 0);
+    ensurePlayerLook(this, p.look ?? 0);
     this.list.add(
-      this.add.image(858, y + 18, playerKey(p.classId, 'down', 'idle', 0, p.look ?? 0)).setScale(0.92 * PLAYER_UI_SCALE),
+      this.add.image(858, y + 18, playerKey('down', 'idle', 0, p.look ?? 0)).setScale(0.92 * PLAYER_UI_SCALE),
     );
 
     const name = `${p.name}${p.id === selfId ? ' (YOU)' : ''}`;
@@ -275,9 +275,9 @@ export class LobbyScene extends Phaser.Scene {
       label(this, 338, y + 5, name, { size: 12, color: p.connected ? C.bone : C.steel, bold: true }),
     );
     this.list.add(
-      label(this, 338, y + 20, `${def.name.toUpperCase()} · HP ${def.maxHp}`, {
+      label(this, 338, y + 20, `SKILL · ${skill.name.toUpperCase()}`, {
         size: 8,
-        color: def.color,
+        color: C.gold,
       }),
     );
     if (p.host) {
@@ -305,30 +305,29 @@ export class LobbyScene extends Phaser.Scene {
     }
   }
 
-  private refreshClassPicker(room: { players: LobbyPlayer[] }, selfId: number): void {
+  private refreshSkillPicker(room: { players: LobbyPlayer[] }, selfId: number): void {
     const self = room.players.find((p) => p.id === selfId);
     if (!self) return;
-    const changed = this.classPickerRow.length === 0 || this.registry.get('lobbyClass') !== self.classId;
+    const changed = this.skillRow.length === 0 || this.registry.get('lobbySkill') !== self.skill;
     if (!changed) return;
-    this.registry.set('lobbyClass', self.classId);
-    for (const obj of this.classPickerRow) obj.destroy();
-    this.classPickerRow = [];
+    this.registry.set('lobbySkill', self.skill);
+    for (const obj of this.skillRow) obj.destroy();
+    this.skillRow = [];
     const x0 = 320;
     const w = 600;
     const gap = 8;
-    const cw = (w - gap * 3) / 4;
+    const cw = (w - gap * (SKILLS.length - 1)) / SKILLS.length;
     const y = 442;
-    (Object.keys(CLASSES) as ClassId[]).forEach((id, i) => {
-      const def = CLASSES[id];
-      const on = id === self.classId;
+    SKILLS.forEach((skill, i) => {
+      const on = i === self.skill;
       const g = this.add.graphics();
       g.fillStyle(on ? 0x1d2532 : C.void, on ? 1 : 0.6);
       g.fillRect(x0 + i * (cw + gap), y, cw, 30);
       g.lineStyle(on ? 2 : 1, on ? C.gold : C.steel, on ? 1 : 0.4);
       g.strokeRect(x0 + i * (cw + gap) + 1, y + 1, cw - 2, 28);
-      const t = label(this, x0 + i * (cw + gap) + cw / 2, y + 15, def.name.toUpperCase(), {
-        size: 10,
-        color: on ? C.bone : def.color,
+      const t = label(this, x0 + i * (cw + gap) + cw / 2, y + 15, skill.name.toUpperCase(), {
+        size: 9,
+        color: on ? C.bone : C.steel,
         bold: on,
         align: 'center',
       }).setOrigin(0.5);
@@ -337,12 +336,12 @@ export class LobbyScene extends Phaser.Scene {
         .setOrigin(0, 0)
         .setInteractive({ useHandCursor: true });
       zone.on('pointerdown', () => {
-        if (self.classId === id) return;
-        session.net.send({ t: 'class', classId: id });
-        saveSettings({ classId: id });
+        if (self.skill === i) return;
+        saveProfile({ skill: i });
+        session.net.send({ t: 'profile', skill: i });
         Sfx.play('ui_click');
       });
-      this.classPickerRow.push(g, t, zone);
+      this.skillRow.push(g, t, zone);
     });
   }
 

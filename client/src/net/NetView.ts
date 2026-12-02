@@ -1,16 +1,14 @@
 import Phaser from 'phaser';
-import { CLASSES, ENT, ENT_FLAG, EV, RENDER_SCALE, type ClassId, type Ent, type Ev, type MatchStart } from '@shared';
+import { ENT, ENT_FLAG, EV, RENDER_SCALE, getSkin, decodeLook, type Ent, type Ev, type MatchStart } from '@shared';
 import { C } from '../art/palette';
 import { ART_INV } from '../art/pixel';
 import { FRAMES, PLAYER_DISPLAY_SCALE, PLAYER_SHADOW_Y, ensurePlayerLook, playerKey, weaponKey } from '../art/sprites';
-import { knightWalkTime } from '../art/player/bitmap';
-import { IDLE_FRAME_TIME, frameTime } from '../art/player/pose';
+import { IDLE_FRAME_TIME, frameTime } from '../art/anim';
 import { Sfx } from '../audio/sfx';
 import { buzz } from '../haptics';
 import type { Juice } from '../game/Juice';
 
 interface Remote {
-  classId: ClassId;
   look: number;
   sprite: Phaser.GameObjects.Sprite;
   weapon: Phaser.GameObjects.Image;
@@ -26,8 +24,8 @@ export class NetView {
   private scene: Phaser.Scene;
   private remotes = new Map<number, Remote>();
   private bullets = new Map<number, Phaser.GameObjects.Image>();
-  private classById = new Map<number, ClassId>();
   private lookById = new Map<number, number>();
+  private skillById = new Map<number, number>();
   private names = new Map<number, string>();
   private showShadows: boolean;
 
@@ -35,18 +33,18 @@ export class NetView {
     this.scene = scene;
     this.showShadows = showShadows;
     for (const p of match.players) {
-      this.classById.set(p.id, p.classId);
       this.lookById.set(p.id, p.look ?? 0);
+      this.skillById.set(p.id, p.skill ?? 0);
       this.names.set(p.id, p.name);
     }
   }
 
-  classOf(id: number): ClassId {
-    return this.classById.get(id) ?? 'knight';
-  }
-
   lookOf(id: number): number {
     return this.lookById.get(id) ?? 0;
+  }
+
+  skillOf(id: number): number {
+    return this.skillById.get(id) ?? 0;
   }
 
   nameOf(id: number): string {
@@ -84,9 +82,8 @@ export class NetView {
   private syncPlayer(id: number, e: Ent, local: boolean, dt: number, reviveProgress: number): void {
     let r = this.remotes.get(id);
     if (!r) {
-      const classId = this.classOf(id);
       const look = this.lookOf(id);
-      ensurePlayerLook(this.scene, classId, look);
+      ensurePlayerLook(this.scene, look);
       const shadow = this.scene.add
         .image(e[2], e[3] + PLAYER_SHADOW_Y, 'shadow')
         .setDepth(14)
@@ -94,7 +91,7 @@ export class NetView {
         .setAlpha(0.75)
         .setVisible(this.showShadows);
       const sprite = this.scene.add
-        .sprite(e[2], e[3], playerKey(classId, 'down', 'idle', 0, look))
+        .sprite(e[2], e[3], playerKey('down', 'idle', 0, look))
         .setScale(PLAYER_DISPLAY_SCALE)
         .setDepth(15);
       const weapon = this.scene.add
@@ -107,14 +104,14 @@ export class NetView {
         .text(e[2], e[3] - 40, this.nameOf(id), {
           fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
           fontSize: '8px',
-          color: `#${CLASSES[classId].color.toString(16).padStart(6, '0')}`,
+          color: getSkin(decodeLook(look).skin).outline,
           stroke: '#0b0e14',
           strokeThickness: 3,
           resolution: RENDER_SCALE,
         })
         .setOrigin(0.5, 0)
         .setDepth(701);
-      r = { classId, look, sprite, weapon, shadow, bar, tag, anim: 0, aim: 0 };
+      r = { look, sprite, weapon, shadow, bar, tag, anim: 0, aim: 0 };
       this.remotes.set(id, r);
     }
 
@@ -131,8 +128,7 @@ export class NetView {
     const dir = Math.abs(sin) > 0.62 ? (sin < 0 ? 'up' : 'down') : 'side';
     const flipX = dir === 'side' && Math.cos(aim) < 0;
     const animState = !alive || downed ? 'idle' : state === 2 ? 'dash' : speed > 12 ? 'walk' : 'idle';
-    const baseStep = frameTime('walk', speed);
-    const step = r.classId === 'knight' ? knightWalkTime(dir, baseStep) : baseStep;
+    const step = frameTime('walk', speed);
     const frame =
       animState === 'walk'
         ? Math.floor(r.anim / step) % FRAMES.walk
@@ -141,7 +137,7 @@ export class NetView {
           : 0;
 
     r.sprite
-      .setTexture(playerKey(r.classId, dir, animState, frame, r.look))
+      .setTexture(playerKey(dir, animState, frame, r.look))
       .setPosition(e[2], e[3])
       .setFlipX(flipX)
       .setAngle(downed ? 90 : 0)

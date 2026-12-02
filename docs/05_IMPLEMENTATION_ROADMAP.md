@@ -117,7 +117,7 @@ http://127.0.0.1:5173/?scene=art
 
 ## P2-03 Character & prop sprite generators
 
-- [x] 4 classes × 3 directions (down/up/side) × idle/walk/attack/dash frames.
+- [x] One base body × 3 directions (down/up/side) × idle/walk/attack/dash frames (0.9.0 layered looks).
 - [x] Weapon overlay sprites for 14 weapons (single side view, rotated at runtime).
 - [ ] Enemies: deferred to Phase 4 (sandbox has no enemies yet).
 - [x] Props: crate (3 damage states), barrel, pillar, spike trap (2 states), bush, pads, dummy, chest.
@@ -320,7 +320,7 @@ npm run test -- protocol
 - [x] `room.ts`: IDLE → LOBBY → PLAYING → DISPOSING state machine, 30 Hz loop with accumulator.
 - [x] Lobby: join/leave/class/ready/start/kick, host transfer on host leave, caps (4/6).
 - [x] Client scenes: Menu, Host (IP + room code + QR), Join (code/address + recent hosts),
-      Lobby (6 slots, class picker, ready, mode label; co-op arrives in Phase 4).
+      Lobby (6 slots, look/skill display, ready, mode label; co-op arrives in Phase 4).
 - [x] QR generation client-side (procedural, no image asset) and deep link `?room=CODE`.
 - [x] Reconnect token issued at `welcome`, 20 s window, slot preserved.
 
@@ -1099,7 +1099,7 @@ and are visible to everyone in the lobby and in matches.
   `mk.name.v1` callsign, sanitises stats and strips cosmetics above the saved level.
 - `client/src/art/sprites.ts` paints the suit colour, pattern and headgear. Default looks keep
   the old texture keys; custom looks are forged lazily (24 frames/class) and reused.
-- `ProfileScene` shows an animated preview, callsign, class picker, colour/pattern/headgear
+- `ProfileScene` shows an animated preview, callsign, skill loadout and seven cosmetic slots
   selectors with level locks, XP bar, lifetime stats and reset/done actions. It opens from the
   menu (`P`) and from the lobby; lobby edits push a `profile` message immediately.
 - PvP `matchEnd` and co-op `run.result` award XP and stats once per match; the match HUD
@@ -1300,6 +1300,10 @@ guardian skin sheet added in 0.7.4 was removed.
       each hat sits correctly in all three directions and switching is instant.
 
 ## P6-16 Higher-resolution renderer and bitmap knight (0.8.0)
+
+> **Superseded in 0.9.0.** The bitmap knight and the four-class rig were replaced by one
+> layered base body. `client/public/art/knight-sheet.png`, `tools/knight-sheet.py` and
+> `client/test/knightBitmap.test.ts` were deleted; this section is kept as history.
 
 The 1.5× presentation was replaced by an integer 2× backing store, and the
 hand-drawn knight was replaced by the supplied bitmap sheet. Layout and

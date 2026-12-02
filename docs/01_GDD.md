@@ -43,7 +43,7 @@ last-second revive under boss fire. If a feature does not produce those moments,
 
 - Online matchmaking, accounts, cloud saves, cross-network play.
 - Monetization, ads, cosmetics store.
-- More than 2 game modes, more than 4 classes at launch.
+- More than 2 game modes, more than 4 skills at launch.
 - Controller/gamepad support (keyboard + mouse and touch only).
 
 ---
@@ -53,7 +53,7 @@ last-second revive under boss fire. If a feature does not produce those moments,
 ### 2.1 Co-op Dungeon Raid (2–4 players)
 
 ```
-Lobby → Class select → Dungeon floor (3×3 rooms)
+Lobby → Skill select → Dungeon floor (3×3 rooms)
    → Clear room → doors unlock → choose next door
    → Chest / shrine / shop room
    → Repeat 3 floors → Boss room → Victory or Defeat
@@ -99,28 +99,34 @@ Lobby → Arena vote → Round 1 → Perk draft (losers first) → Round 2 → .
 
 ---
 
-## 3. Playable Classes
+## 3. One Body, Many Looks
 
-All classes share the same base stats and controls; the class defines a **passive**, a **class
-skill** (bound to the Dash button's long-press or the Skill button), and a starting weapon.
-Numbers are server-authoritative constants in `/shared`.
+Every player controls the same chibi base body with the same base stats. Identity comes from
+two independent layers:
 
-| Class | Role | HP | Speed | Passive | Class Skill (12 s CD) | Starting Weapon |
-|---|---|---|---|---|---|---|
-| **Knight** | Frontline / anchor | 140 | 150 px/s | 15% damage reduction while standing still ≥0.4 s ("Brace") | **Shield Bash** — 0.35 s guard, then a 220 px shove dealing 18 dmg and 420 knockback | Rusty Pistol |
-| **Wizard** | Burst / control | 100 | 145 px/s | +20% projectile range; spells pierce 1 target | **Blink** — teleport 180 px toward aim, leaving a damaging arcane echo (15 dmg) | Arcane Staff |
-| **Rogue** | Flank / assassin | 105 | 170 px/s | +25% damage when hitting from behind; 0.6 s shorter dash CD | **Smoke Bomb** — 3 s cloud (radius 90) that blocks enemy aim assist and grants +30% move speed inside | Twin Daggers |
-| **Engineer** | Zone control / support | 125 | 145 px/s | +1 ammo pickup value; reload 15% faster | **Sentry** — deploy a turret (60 HP, 12 dmg/s, 8 s life) that inherits your weapon's element | Wrench Shotgun |
+- **Look** — seven cosmetic slots packed into one 28-bit value: skin, outfit, headwear, face,
+  back accessory, held item and trail. Each slot has 5–7 entries with level unlocks from 1 to 16.
+- **Skill** — one loadout index that nudges the shared stat line. Skills never change the body.
 
-**Class skill input:** dedicated on-screen button on touch; `E` or right-click on desktop.
-**Class colors (silhouette readability):** Knight `#4FA3FF`, Wizard `#B36BFF`, Rogue `#3BE08C`,
-Engineer `#FFB13B`. Team outline in PvP is a 2 px ring in the player's assigned palette slot.
+Base stats: **120 HP**, **155 px/s**, server-authoritative in `/shared/character.ts` and
+`/shared/skills.ts`.
+
+| Skill | Role | HP | Speed | Cooldown | Effect |
+|---|---|---|---|---|---|
+| **Quick Dash** | Mobility | 114 | 167 px/s | 4 s | Short burst step |
+| **Aegis Ward** | Anchor | 144 | 149 px/s | 8.5 s | Temporary guard that soaks damage |
+| **Phase Blink** | Flank | 102 | 174 px/s | 10 s | Short teleport toward aim |
+| **Mini Turret** | Zone control | 120 | 155 px/s | 14 s | Deployable helper |
+
+**Skill input:** dedicated on-screen button on touch; `E` or right-click on desktop.
+**Team readability:** PvP draws a 2 px ring in the player's assigned palette slot; cosmetics
+never change the silhouette enough to hide the outline.
 
 ---
 
 ## 4. Weapon System
 
-- **Slots:** 2 carried weapons + 1 class skill. Swap with a 0.25 s animation; swapping cancels
+- **Slots:** 2 carried weapons + 1 skill. Swap with a 0.25 s animation; swapping cancels
   reload. Picking up a third weapon replaces the active slot after a 0.4 s hold.
 - **Stats:** damage, fire rate, projectile speed, spread, pellets, ammo capacity, reload time,
   range, knockback, special flag. All in `/shared/weapons.ts`.
@@ -328,12 +334,12 @@ projectile trails capped at 6 px. When >50 projectiles, trails disable automatic
 - **Cosmetics, not power.** Co-op gold buys in-run items only (weapons, heals, revive tokens).
   Nothing earned outside a match changes damage, speed or health.
 - **Perks** are per-match in PvP, per-floor in co-op (shrine blessings).
-- **Unlocks:** all 4 classes and all 14 weapons available from first launch. Suit colours,
-  patterns and headgear unlock at levels 1–10, so play earns style rather than stats.
-- **Player profile:** callsign, class, suit look (colour + pattern + headgear) and lifetime
-  online stats persist on the device. XP comes from finished PvP matches and co-op runs; the
-  level curve caps at 20. The look is sent to the room at join and on change, so other players
-  see the same avatar in the lobby and in the match.
+- **Unlocks:** all 14 weapons and the base body are available from first launch. The seven
+  cosmetic slots unlock across levels 1–16, so play earns style rather than stats.
+- **Player profile:** callsign, skill and layered look persist on the device. XP comes from
+  finished PvP matches and co-op runs; the level curve caps at 20. The look and skill are sent
+  to the room at join and on change, so other players see the same avatar in the lobby and in
+  the match.
 - **Match stats:** scoreboard kills/deaths for PvP and damage/kills/revives for co-op are shown
   in-match. The profile keeps lifetime matches, wins, kills, deaths, deepest co-op floor and
   play time; no account or cloud sync is required.

@@ -1,11 +1,10 @@
 import Phaser from 'phaser';
-import { CLASSES, VIEW_H, VIEW_W } from '@shared';
+import { VIEW_H, VIEW_W, getSkill } from '@shared';
 import { C, css } from '../art/palette';
 import { ART_INV } from '../art/pixel';
 import { PLAYER_UI_SCALE, ensurePlayerLook, playerKey } from '../art/sprites';
 import { TouchControls } from '../input/TouchControls';
 import { session } from '../net/Session';
-import { loadProfile } from '../profile';
 import { label, panel, textStyle } from '../ui/theme';
 import { touchHint } from '../ui/hints';
 import type { NetGameScene } from './NetGameScene';
@@ -49,16 +48,16 @@ export class NetHudScene extends Phaser.Scene {
       return;
     }
     centerUiCamera(this.cameras.main);
-    const def = CLASSES[this.gameScene.classId];
-    const look = loadProfile().look;
+    const skill = getSkill(this.gameScene.skill);
+    const look = this.gameScene.look;
     const coarse = navigator.maxTouchPoints > 0;
 
     panel(this, 18, 16, 274, 74, C.ink, 0.86);
-    ensurePlayerLook(this, def.id, look);
-    this.add.image(46, 52, playerKey(def.id, 'down', 'idle', 0, look)).setScale(1.45 * PLAYER_UI_SCALE).setDepth(2);
-    this.nameText = label(this, 78, 24, def.name.toUpperCase(), {
+    ensurePlayerLook(this, look);
+    this.add.image(46, 52, playerKey('down', 'idle', 0, look)).setScale(1.45 * PLAYER_UI_SCALE).setDepth(2);
+    this.nameText = label(this, 78, 24, skill.name.toUpperCase(), {
       size: 13,
-      color: def.color,
+      color: C.gold,
       bold: true,
       letterSpacing: 1,
     });
@@ -175,7 +174,6 @@ export class NetHudScene extends Phaser.Scene {
     if (!g?.you) return;
     const you = g.you;
     const net = session.net;
-    const def = CLASSES[g.classId];
 
     const hpPct = Phaser.Math.Clamp(you.hp / Math.max(1, you.maxHp), 0, 1);
     const barColor = hpPct > 0.6 ? C.leaf : hpPct > 0.3 ? C.gold : C.blood;
@@ -198,7 +196,8 @@ export class NetHudScene extends Phaser.Scene {
 
     const hpLabel = `${Math.ceil(you.hp)} / ${you.maxHp}`;
     if (this.hpText.text !== hpLabel) this.hpText.setText(hpLabel);
-    this.nameText.setText(def.name.toUpperCase());
+    const skill = getSkill(g.skill);
+    this.nameText.setText(skill.name.toUpperCase());
 
     const weapon = you.weapons[you.active] ?? you.weapons[0];
     const ammo = weapon.reloading ? 'RELOAD' : `${weapon.ammo}`;

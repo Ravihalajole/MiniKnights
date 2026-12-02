@@ -1,12 +1,10 @@
 import Phaser from 'phaser';
 import {
-  CLASSES,
   DASH_COOLDOWN,
-  PLAYER_MAX_HP,
   makeBody,
+  skillStats,
   stepBody,
   type BodyState,
-  type ClassId,
   type WeaponDef,
 } from '@shared';
 import type { InputFrame } from '../input/InputRouter';
@@ -27,13 +25,14 @@ export interface PlayerHooks {
 }
 
 export class Player {
-  readonly classId: ClassId;
+  readonly look: number;
+  readonly skill: number;
   readonly body: BodyState;
   readonly spawn: Phaser.Math.Vector2;
   readonly loadout: Loadout;
   readonly view: PlayerView;
-  hp = PLAYER_MAX_HP;
-  maxHp = PLAYER_MAX_HP;
+  hp: number;
+  maxHp: number;
   dead = false;
   hidden = false;
   envSlow = 1;
@@ -48,24 +47,25 @@ export class Player {
 
   constructor(
     scene: Phaser.Scene,
-    classId: ClassId,
     x: number,
     y: number,
     hooks: PlayerHooks,
     juice: Juice,
     autoFire: boolean,
     look = 0,
+    skill = 0,
   ) {
-    this.classId = classId;
+    this.look = look;
+    this.skill = skill;
     this.spawn = new Phaser.Math.Vector2(x, y);
     this.body = makeBody(x, y);
     this.hooks = hooks;
     this.juice = juice;
     this.autoFire = autoFire;
-    this.maxHp = CLASSES[classId].maxHp;
+    this.maxHp = skillStats(skill).maxHp;
     this.hp = this.maxHp;
     this.loadout = new Loadout({ onSwap: hooks.onSwap, onReload: hooks.onReload });
-    this.view = new PlayerView(scene, classId, x, y, look);
+    this.view = new PlayerView(scene, x, y, look);
   }
 
   get def(): WeaponDef {
@@ -121,7 +121,7 @@ export class Player {
     this.justPressed = input.firePressed;
 
     const def = this.def;
-    const speed = CLASSES[this.classId].speed * (input.firing ? (def.moveMul ?? 1) : 1) * this.envSlow;
+    const speed = skillStats(this.skill).speed * (input.firing ? (def.moveMul ?? 1) : 1) * this.envSlow;
     const moved = stepBody(
       this.body,
       { mx: input.moveX, my: input.moveY, dash: input.dashPressed },

@@ -1,4 +1,4 @@
-import type { ClassId, Mode, S2C } from '@shared';
+import type { Mode, S2C } from '@shared';
 import { NetClient } from './NetClient';
 import { loadProfile } from '../profile';
 
@@ -10,7 +10,7 @@ type RoomMsg = Extract<S2C, { t: 'room' }>;
 class Session {
   readonly net = new NetClient();
   name = '';
-  classId: ClassId = 'knight';
+  skill = 0;
   busy = false;
   lastError = '';
 
@@ -43,13 +43,13 @@ class Session {
     });
   }
 
-  async host(name: string, classId: ClassId, maxPlayers: number, mode: Mode = 'pvp'): Promise<void> {
+  async host(name: string, skill: number, maxPlayers: number, mode: Mode = 'pvp'): Promise<void> {
     if (this.busy) throw new Error('A connection is already opening.');
     this.busy = true;
     this.name = name;
-    this.classId = classId;
+    this.skill = skill;
     try {
-      await this.net.connect(name, classId, loadProfile().look);
+      await this.net.connect(name, loadProfile().look, skill);
       const room = this.waitForRoom();
       if (!this.net.send({ t: 'create', mode, maxPlayers, mapId: mode === 'coop' ? 'dungeon' : 'foundry' })) {
         throw new Error('The socket closed before the room was created.');
@@ -63,13 +63,13 @@ class Session {
     }
   }
 
-  async join(name: string, classId: ClassId, code: string): Promise<void> {
+  async join(name: string, skill: number, code: string): Promise<void> {
     if (this.busy) throw new Error('A connection is already opening.');
     this.busy = true;
     this.name = name;
-    this.classId = classId;
+    this.skill = skill;
     try {
-      await this.net.connect(name, classId, loadProfile().look);
+      await this.net.connect(name, loadProfile().look, skill);
       const room = this.waitForRoom();
       if (!this.net.send({ t: 'join', code })) {
         throw new Error('The socket closed before the join was sent.');

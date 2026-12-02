@@ -1,9 +1,7 @@
 import Phaser from 'phaser';
-import { VIEW_H, VIEW_W, isCode, normalizeCode, type ClassId } from '@shared';
+import { VIEW_H, VIEW_W, decodeLook, getSkin, isCode, normalizeCode } from '@shared';
 import { C, css } from '../art/palette';
 import { Sfx } from '../audio/sfx';
-import { loadSettings, saveSettings } from '../settings';
-import { ClassPicker } from '../net/ClassPicker';
 import { HtmlField } from '../net/HtmlField';
 import {
   applyHostAddress,
@@ -14,6 +12,7 @@ import {
   recentHosts,
   savePlayerName,
 } from '../net/NetClient';
+import { loadProfile } from '../profile';
 import { normalizeHost } from '../net/address';
 import { onJoinTarget, takePendingJoin } from '../net/deepLinks';
 import {
@@ -29,11 +28,11 @@ import { button, label, panel } from '../ui/theme';
 import { centerUiCamera, uiLeft, uiWidth } from '../view';
 
 export class JoinScene extends Phaser.Scene {
-  private classId: ClassId = 'knight';
+  private skill = 0;
+  private look = 0;
   private codeField!: HtmlField;
   private nameField!: HtmlField;
   private addressField!: HtmlField;
-  private picker!: ClassPicker;
   private error!: Phaser.GameObjects.Text;
   private busy = false;
   private autoCode = '';
@@ -54,7 +53,8 @@ export class JoinScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(C.void);
     centerUiCamera(this.cameras.main);
     this.busy = false;
-    this.classId = loadSettings().classId;
+    this.skill = loadProfile().skill;
+    this.look = loadProfile().look;
     const params = new URLSearchParams(window.location.search);
     const queued = data.code || data.host ? null : takePendingJoin();
     const fromLink = normalizeCode(data.code ?? queued?.code ?? params.get('room') ?? '');
@@ -98,7 +98,7 @@ export class JoinScene extends Phaser.Scene {
       maxLength: 12,
       placeholder: 'Your name',
     });
-    this.nameField.value = loadPlayerName() || defaultName(this.classId);
+    this.nameField.value = loadPlayerName() || defaultName(decodeLook(this.look).skin);
 
     const server = needsServerAddress();
     label(this, 492, 192, server ? 'SERVER ADDRESS' : 'HOST (OPTIONAL)', {
@@ -115,10 +115,10 @@ export class JoinScene extends Phaser.Scene {
       this.addressField.value = this.autoHost || window.__MK_HOST__ || loadHostAddress();
     }
 
-    label(this, 262, 226, 'CLASS', { size: 10, color: C.steel, letterSpacing: 2 });
-    this.picker = new ClassPicker(this, 262, 244, 436, 36, this.classId, (id) => {
-      this.classId = id;
-      Sfx.play('ui_click');
+    label(this, 262, 226, 'LOOK', { size: 10, color: C.steel, letterSpacing: 2 });
+    label(this, 262, 244, `${getSkin(decodeLook(this.look).skin).name.toUpperCase()}  ·  edit from Profile`, {
+      size: 11,
+      color: C.gold,
     });
 
     button(this, 262, 304, 436, 46, 'JOIN ROOM', () => void this.join(), C.ice);
@@ -404,10 +404,9 @@ export class JoinScene extends Phaser.Scene {
       return;
     }
     savePlayerName(name);
-    saveSettings({ classId: this.classId });
     this.setBusy(true, 'Knocking on the door…');
     try {
-      await session.join(name, this.classId, code);
+      await session.join(name, this.skill, code);
       Sfx.play('ui_confirm');
       this.cameras.main.fadeOut(160, 11, 14, 20);
       this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('Lobby'));

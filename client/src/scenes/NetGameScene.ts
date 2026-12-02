@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
 import {
   BTN,
-  CLASSES,
   DT,
   ENT,
   EV,
@@ -10,8 +9,8 @@ import {
   VIEW_H,
   buildArena,
   buildDungeon,
+  skillStats,
   type ChoiceItem,
-  type ClassId,
   type DungeonFloor,
   type Ent,
   type Ev,
@@ -22,7 +21,7 @@ import {
   type YouState,
 } from '@shared';
 import { C } from '../art/palette';
-import { recordMatch } from '../profile';
+import { loadProfile, recordMatch } from '../profile';
 import { Sfx } from '../audio/sfx';
 import { Ambient } from '../game/Ambient';
 import { ArenaView } from '../game/ArenaView';
@@ -77,7 +76,8 @@ export class NetGameScene extends Phaser.Scene {
   predError = 0;
   roomCode = '';
   playerId = 0;
-  classId: ClassId = 'knight';
+  skill = 0;
+  look = 0;
   run: RunState | null = null;
   pvp: PvpState | null = null;
   pvpResult: { winnerId: number | null; stats: { id: number; name: string; kills: number; deaths: number }[] } | null = null;
@@ -170,7 +170,8 @@ export class NetGameScene extends Phaser.Scene {
       this.map = buildArena(this.match.arenaId ?? 'foundry');
     }
     const mine = this.match.players.find((p) => p.id === this.playerId);
-    this.classId = mine?.classId ?? session.classId;
+    this.skill = mine?.skill ?? session.skill;
+    this.look = mine?.look ?? loadProfile().look;
     const spawn = mine?.spawn ?? this.map.spawns[0] ?? { x: 112, y: 112 };
 
     const cam = this.cameras.main;
@@ -195,7 +196,7 @@ export class NetGameScene extends Phaser.Scene {
       this.arena = new ArenaView(this, this.map);
       this.arenaEntities = new ArenaEntities(this);
     }
-    this.predictor = new Predictor(this.map, spawn.x, spawn.y, CLASSES[this.classId].speed);
+    this.predictor = new Predictor(this.map, spawn.x, spawn.y, skillStats(this.skill).speed);
     this.aim = 0;
     this.serverAim = 0;
 
@@ -523,8 +524,8 @@ export class NetGameScene extends Phaser.Scene {
     if (this.statusUntil > 0 && this.time.now >= this.statusUntil) this.setStatus('', C.gold, 1);
   }
 
-  classOf(id: number): ClassId {
-    return this.netView.classOf(id);
+  skillOf(id: number): number {
+    return this.netView.skillOf(id);
   }
 
   choosePerk(index: number): void {

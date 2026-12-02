@@ -122,9 +122,9 @@ export class ControlsEditScene extends Phaser.Scene {
       this.add.image(x + 16, wallY, `tile_wall_${i++ % 3}`).setScale(ART_INV).setDepth(-2);
     }
     const look = loadProfile().look;
-    ensurePlayerLook(this, 'knight', look);
+    ensurePlayerLook(this, look);
     this.add
-      .image(VIEW_W / 2, VIEW_H / 2 + 40, playerKey('knight', 'down', 'idle', 0, look))
+      .image(VIEW_W / 2, VIEW_H / 2 + 40, playerKey('down', 'idle', 0, look))
       .setScale(PLAYER_DISPLAY_SCALE)
       .setDepth(-1);
   }

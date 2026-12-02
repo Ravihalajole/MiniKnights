@@ -114,7 +114,7 @@ over LAN via `ws://<ip>:8080/ws` and load the client from `http://<ip>:8080`.
 | FR-NET-01 | Server MUST auto-detect and display all non-internal IPv4 addresses and select the most likely LAN IP. | Host screen shows e.g. `192.168.1.24:8080` |
 | FR-NET-02 | Host lobby MUST show the room code and a scannable QR. Browser-hosted lobbies encode `http://<ip>:8080/?room=<CODE>`; phone-hosted lobbies encode `miniknights://join?code=<CODE>&host=<ip>:<port>`. | Scanning opens the join screen/app with the address and code prefilled |
 | FR-NET-03 | Client MUST join a room by code, shared link or QR deep link within 2 s on LAN, and MUST offer one-tap rejoin of the last room. | Join succeeds; invalid code shows inline error; rejoin remembers host and code |
-| FR-NET-04 | Lobby MUST support username (1–12 chars, profanity-free fallback), class select, ready toggle, mode select (co-op/PvP), and start by host. | 4 clients ready → host starts; non-host cannot start |
+| FR-NET-04 | Lobby MUST support username (1–12 chars, profanity-free fallback), skill select, per-player look display, ready toggle, mode select (co-op/PvP), and start by host. | 4 clients ready → host starts; non-host cannot start |
 | FR-NET-05 | Server MUST enforce mode player caps: co-op 1–4, PvP 2–6; extra joins get a clear rejection. | 5th co-op join rejected with message |
 | FR-NET-06 | Server MUST run at a fixed 30 Hz tick and send snapshots at 15 Hz. | Server telemetry logs actual Hz within ±2 |
 | FR-NET-07 | Client MUST send inputs at 30 Hz with the last 3 inputs redundantly for loss tolerance. | Packet loss simulation at 10% still moves smoothly |
@@ -132,7 +132,7 @@ over LAN via `ws://<ip>:8080/ws` and load the client from `http://<ip>:8080`.
 
 | ID | Requirement | Acceptance |
 |---|---|---|
-| FR-GAME-01 | Player movement MUST be 8-directional with acceleration/friction, at class-defined speed, on both input schemes. | Same distance covered on touch and keyboard |
+| FR-GAME-01 | Player movement MUST be 8-directional with acceleration/friction, at the shared base speed modified by the chosen skill, on both input schemes. | Same distance covered on touch and keyboard |
 | FR-GAME-02 | Dash MUST travel ~150 px over 0.18 s, grant 0.22 s i-frames, cost a 1.4 s cooldown, and be blocked by walls. | Dash through a bullet takes no damage |
 | FR-GAME-03 | Firing MUST support auto-aim (nearest target in cone) and manual twin-stick aim; desktop uses mouse. | Auto-aim locks; manual overrides |
 | FR-GAME-04 | Weapons MUST implement all stats in `01_GDD.md` §4 and be data-driven from `/shared/weapons.ts`. | Stat table test harness passes for all 14 |
@@ -153,7 +153,7 @@ over LAN via `ws://<ip>:8080/ws` and load the client from `http://<ip>:8080`.
 |---|---|---|
 | FR-ASSET-01 | All sprites/tiles/icons MUST be generated at runtime into Phaser textures from deterministic pixel matrices. | Texture audit lists 100% of required keys |
 | FR-ASSET-02 | No network requests for images or audio; no `<img>`/`<audio>` tags. | DevTools network tab shows only JS/CSS/WS |
-| FR-ASSET-03 | Player classes MUST have idle (2), walk (4), attack (3), dash (2), downed (1) frames per 4 directions, or a rotation-based equivalent. | Animation preview scene shows all states |
+| FR-ASSET-03 | The one base body MUST have idle (4), walk (8), attack (1), dash (1) frames per supported direction (down/up/side), with seven cosmetic layers drawn on top. | Art gallery shows every state and every layer |
 | FR-ASSET-04 | 26 SFX MUST exist and play through a single synthesized audio bus with a master limiter. | SFX test scene triggers each |
 | FR-ASSET-05 | Audio MUST unlock on first user gesture and respect a mute toggle persisted in `localStorage`. | Autoplay warning absent; mute persists |
 | FR-ASSET-06 | Dynamic lighting MUST degrade gracefully: full (WebGL), simplified (Canvas), off (low-perf mode). | Toggle in settings changes mode live |
@@ -168,7 +168,7 @@ over LAN via `ws://<ip>:8080/ws` and load the client from `http://<ip>:8080`.
 | FR-UI-04 | Pause MUST be host-controlled in multiplayer with a 3-2-1 resume countdown. | Non-host pause requests notify host |
 | FR-UI-05 | Settings MUST include shake intensity, damage numbers, auto-fire, mute, and low-perf mode, persisted locally. | Values survive app restart |
 | FR-UI-06 | All interactive UI MUST have pressed/hover/disabled states and be operable with mouse and touch. | Manual pass |
-| FR-UI-07 | The profile MUST persist callsign, class, suit colour, pattern, headgear, XP and lifetime stats on the device, and survive an app restart. | `profile.test.ts`; relaunch check |
+| FR-UI-07 | The profile MUST persist callsign, skill, the seven-slot layered look, XP and lifetime stats on the device, and survive an app restart. | `profile.test.ts`; relaunch check |
 | FR-UI-08 | Avatar cosmetics MUST unlock by profile level, and a locked item MUST never be equipped from a tampered save. | Look packing/unlock tests |
 | FR-UI-09 | A player's look MUST be relayed to the lobby and to every `MatchStart`, so remote avatars match on all phones. | Protocol + room tests; two-phone check |
 | FR-UI-10 | XP MUST be awarded once per finished online match or co-op run, and shown as a level/XP reward. | Profile reward tests; on-device match check |
@@ -266,7 +266,7 @@ over LAN via `ws://<ip>:8080/ws` and load the client from `http://<ip>:8080`.
 2. **Main menu** — Host LAN, Join LAN, Settings, How to Play.
 3. **Host screen** — IP list, port, room code, QR, player list, mode toggle, start.
 4. **Join screen** — code/address entry, recent hosts, QR hint, connection status.
-5. **Lobby** — 6 slots, class picker, ready state, chat-free emotes (4), host controls.
+5. **Lobby** — 6 slots, per-player look and skill display, ready state, chat-free emotes (4), host controls.
 6. **Game HUD** — per mode.
 7. **Results** — stats table, rematch/return.
 8. **Settings** — audio, effects, performance, controls.
@@ -289,7 +289,7 @@ over LAN via `ws://<ip>:8080/ws` and load the client from `http://<ip>:8080`.
 
 | Data | Owner | Persistence |
 |---|---|---|
-| Weapon/perk/class definitions | `/shared` | Code constants |
+| Weapon/perk/base-body/look/skill definitions | `/shared` | Code constants |
 | Map layouts | `/shared/maps` | Code, deterministic generation from seed |
 | Match state | Server memory | Ephemeral |
 | Player settings/name/recent hosts | Client | `localStorage` |
@@ -338,5 +338,5 @@ over LAN via `ws://<ip>:8080/ws` and load the client from `http://<ip>:8080`.
 ## 10. Acceptance of This Document
 
 Phase 1 is complete when all five documents exist, are internally consistent (same weapon counts,
-tick rates, map sizes, class stats), and the user approves. No engine code is written before that
+tick rates, map sizes, base stats), and the user approves. No engine code is written before that
 approval.

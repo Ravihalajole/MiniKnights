@@ -7,7 +7,6 @@ export interface Settings {
   damageNumbers: boolean;
   autoFire: boolean;
   lowPerf: boolean;
-  classId: 'knight' | 'wizard' | 'rogue' | 'engineer';
   /** Touch HUD scale, 0.75–1.3. */
   controlScale: number;
   /** Touch HUD opacity, 0.35–1. */
@@ -32,7 +31,6 @@ const DEFAULTS: Settings = {
   damageNumbers: true,
   autoFire: false,
   lowPerf: false,
-  classId: 'knight',
   controlScale: 1,
   controlOpacity: 0.9,
   leftHanded: false,

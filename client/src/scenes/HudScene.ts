@@ -1,11 +1,5 @@
 import Phaser from 'phaser';
-import {
-  CLASSES,
-  DASH_COOLDOWN,
-  VIEW_H,
-  VIEW_W,
-  WEAPONS,
-} from '@shared';
+import { DASH_COOLDOWN, VIEW_H, VIEW_W, WEAPONS, getSkill } from '@shared';
 import { C, css } from '../art/palette';
 import { ART_INV } from '../art/pixel';
 import { PLAYER_UI_SCALE, ensurePlayerLook, playerKey } from '../art/sprites';
@@ -14,7 +8,6 @@ import { TouchControls } from '../input/TouchControls';
 import { label, panel, textStyle } from '../ui/theme';
 import { touchHint } from '../ui/hints';
 import type { SandboxScene } from './SandboxScene';
-import { loadProfile } from '../profile';
 import { centerUiCamera, uiWidth } from '../view';
 
 export class HudScene extends Phaser.Scene {
@@ -53,19 +46,19 @@ export class HudScene extends Phaser.Scene {
       return;
     }
     centerUiCamera(this.cameras.main);
-    const def = CLASSES[this.sandbox.classId];
-    const look = loadProfile().look;
+    const skill = getSkill(this.sandbox.skill);
+    const look = this.sandbox.look;
     const coarse = navigator.maxTouchPoints > 0;
 
     panel(this, 18, 16, 262, 70, C.ink, 0.86);
-    ensurePlayerLook(this, def.id, look);
+    ensurePlayerLook(this, look);
     this.add
-      .image(46, 50, playerKey(def.id, 'down', 'idle', 0, look))
+      .image(46, 50, playerKey('down', 'idle', 0, look))
       .setScale(1.45 * PLAYER_UI_SCALE)
       .setDepth(2);
-    this.nameText = label(this, 78, 24, def.name.toUpperCase(), {
+    this.nameText = label(this, 78, 24, skill.name.toUpperCase(), {
       size: 13,
-      color: def.color,
+      color: C.gold,
       bold: true,
       letterSpacing: 1,
     });

@@ -1,9 +1,9 @@
 import {
-  CLASSES,
   FALLBACK_PERK,
   PERKS,
   PERK_LIST,
   Rng,
+  skillStats,
   type PerkDef,
   type Rarity,
 } from '@shared';
@@ -22,7 +22,7 @@ export function hasPerk(f: Fighter, id: string): boolean {
 /** Base class HP, then Juggernaut / Vitality, then Glass Cannon's penalty. */
 export function recomputeMaxHp(f: Fighter): void {
   const before = f.maxHp;
-  let max = CLASSES[f.p.classId].maxHp;
+  let max = skillStats(f.p.skill).maxHp;
   max += 35 * perkCount(f, 'juggernaut');
   max += 10 * perkCount(f, 'vitality');
   if (hasPerk(f, 'glass_cannon')) max = Math.floor(max * 0.75);
@@ -44,7 +44,7 @@ export function applyPerk(f: Fighter, id: string): boolean {
 }
 
 export function speedOf(f: Fighter): number {
-  let speed = CLASSES[f.p.classId].speed;
+  let speed = skillStats(f.p.skill).speed;
   speed *= 1 + 0.12 * perkCount(f, 'quick_feet');
   speed *= 1 - 0.08 * perkCount(f, 'juggernaut');
   if (hasPerk(f, 'berserker') && f.p.hp < f.maxHp * 0.4) speed *= 1.15;

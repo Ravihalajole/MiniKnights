@@ -61,10 +61,3 @@ export const RARITY_COLOR: Record<string, number> = {
   rare: C.blue,
   epic: C.arcane,
 };
-
-export const CLASS_COLOR: Record<string, number> = {
-  knight: C.blue,
-  wizard: C.arcane,
-  rogue: 0x3be08c,
-  engineer: C.orange,
-};

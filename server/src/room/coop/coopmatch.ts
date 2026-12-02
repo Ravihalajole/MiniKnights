@@ -2,7 +2,6 @@ import { config } from '../../config';
 import {
   BLESSINGS,
   BOSS,
-  CLASSES,
   ENT,
   EV,
   PICKUP,
@@ -16,9 +15,9 @@ import {
   makeEnt,
   reviveHold,
   roomAt as floorRoomAt,
+  skillStats,
   weaponChoices,
   type ChoiceItem,
-  type ClassId,
   type DungeonFloor,
   type Ent,
   type EnemyType,
@@ -72,7 +71,6 @@ export class CoopMatch implements GameMatch, PlayerHost, WaveHost {
   private readonly pendingChoices: PendingChoice[] = [];
   private readonly lockedRooms = new Set<number>();
   private readonly wantLocked = new Set<number>();
-  private readonly classIndex = new Map<ClassId, number>();
 
   constructor(floor: DungeonFloor, players: PlayerEnt[], seed: number, startTick: number) {
     this.floor = floor;
@@ -97,7 +95,6 @@ export class CoopMatch implements GameMatch, PlayerHost, WaveHost {
     }));
     this.cleared = floor.rooms.map((r) => r.type === 'start');
     this.visited = floor.rooms.map(() => false);
-      for (const [i, id] of ['knight', 'wizard', 'rogue', 'engineer'].entries()) this.classIndex.set(id as ClassId, i);
 
     for (const room of floor.rooms) {
       if (room.type === 'treasure') {
@@ -115,9 +112,9 @@ export class CoopMatch implements GameMatch, PlayerHost, WaveHost {
     }
 
     players.forEach((p, i) => {
-      const def = CLASSES[p.classId];
-      p.maxHp = def.maxHp;
-      p.hp = def.maxHp;
+      const stats = skillStats(p.skill);
+      p.maxHp = stats.maxHp;
+      p.hp = stats.maxHp;
       p.alive = true;
       p.downed = false;
       p.out = false;
@@ -164,8 +161,8 @@ export class CoopMatch implements GameMatch, PlayerHost, WaveHost {
       players: this.players.map((p) => ({
         id: p.id,
         name: p.name,
-        classId: p.classId,
         look: p.look,
+        skill: p.skill,
         spawn: { x: p.body.x, y: p.body.y },
       })),
       round: 1,
@@ -616,7 +613,7 @@ export class CoopMatch implements GameMatch, PlayerHost, WaveHost {
       if (p.firing) flags |= 1;
       if (p.body.iframe > 0) flags |= 2;
       if (p.reloadSlots[p.activeSlot]! > 0) flags |= 16;
-      out.push(makeEnt(p.id, ENT.Player, p.body.x, p.body.y, p.body.vx, p.body.vy, p.aim, p.hp, p.maxHp, state, flags, this.classIndex.get(p.classId) ?? 0));
+      out.push(makeEnt(p.id, ENT.Player, p.body.x, p.body.y, p.body.vx, p.body.vy, p.aim, p.hp, p.maxHp, state, flags, 0));
     }
     for (const b of this.bullets) {
       if (!near(b.x, b.y)) continue;

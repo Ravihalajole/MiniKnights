@@ -34,7 +34,7 @@ describe('phone-hosted server', () => {
         ws.once('error', reject);
       });
       const welcome = nextMessage(ws);
-      ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL_VERSION, name: 'PhoneTester', classId: 'knight' }));
+      ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL_VERSION, name: 'PhoneTester', look: 0, skill: 0 }));
       const msg = await welcome;
       expect(msg.t).toBe('welcome');
       if (msg.t === 'welcome') {

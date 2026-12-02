@@ -3,7 +3,6 @@ import {
   ENT,
   TILE_SIZE,
   buildDungeon,
-  type ClassId,
   type DungeonFloor,
   type Ent,
   type Ev,
@@ -74,7 +73,7 @@ class DelayQueue {
   }
 }
 
-const CLASSES: ClassId[] = ['knight', 'wizard', 'rogue', 'engineer'];
+const SKILL_COUNT = 4;
 
 /**
  * A headless co-op player: connects to the real server, records every snapshot
@@ -84,7 +83,7 @@ const CLASSES: ClassId[] = ['knight', 'wizard', 'rogue', 'engineer'];
 export class Bot {
   readonly index: number;
   readonly name: string;
-  readonly classId: ClassId;
+  readonly skill: number;
   id = 0;
   code = '';
   roomState = '';
@@ -112,7 +111,7 @@ export class Bot {
   ) {
     this.index = index;
     this.name = `Soak${index + 1}`;
-    this.classId = CLASSES[index % CLASSES.length]!;
+    this.skill = index % SKILL_COUNT;
     this.rttHalf = rtt / 2;
     this.inbound = new DelayQueue((text) => this.handle(text));
     this.outbound = new DelayQueue((text) => this.rawSend(text));

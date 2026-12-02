@@ -3,15 +3,15 @@ import {
   AUTO_AIM_CONE,
   AUTO_AIM_RANGE,
   AUTO_AIM_STICKY_MS,
-  CLASSES,
   PLAYER_RADIUS,
   buildFoundry,
-  isClassId,
+  getSkill,
   validateMap,
-  type ClassId,
+  type SkillDef,
   type WeaponDef,
 } from '@shared';
 import { C } from '../art/palette';
+import { playerKey } from '../art/sprites';
 import { Sfx } from '../audio/sfx';
 import { Ambient } from '../game/Ambient';
 import { CameraRig } from '../game/CameraRig';
@@ -28,7 +28,8 @@ import { loadProfile } from '../profile';
 import type { PlayerHooks } from '../game/Player';
 
 export class SandboxScene extends Phaser.Scene {
-  classId: ClassId = 'knight';
+  skill = 0;
+  look = 0;
   player!: Player;
   world!: World;
   juice!: Juice;
@@ -49,10 +50,9 @@ export class SandboxScene extends Phaser.Scene {
     super('Sandbox');
   }
 
-  create(data: { classId?: string }): void {
-    const stored = this.registry.get('classId') as string | undefined;
-    const picked = data.classId ?? stored ?? loadSettings().classId;
-    this.classId = isClassId(picked) ? picked : 'knight';
+  create(data: { skill?: number }): void {
+    this.skill = data.skill ?? loadProfile().skill;
+    this.look = loadProfile().look;
     this.deaths = 0;
     this.destroyed = 0;
     this.startedAt = this.time.now;
@@ -133,13 +133,13 @@ export class SandboxScene extends Phaser.Scene {
     };
     this.player = new Player(
       this,
-      this.classId,
       spawn.x,
       spawn.y,
       hooks,
       this.juice,
       loadSettings().autoFire,
-      loadProfile().look,
+      this.look,
+      this.skill,
     );
     this.rig.snapTo(spawn.x, spawn.y);
     this.ambient = new Ambient(this, cam, qualityConfig().ambientParticles);
@@ -166,7 +166,7 @@ export class SandboxScene extends Phaser.Scene {
       this.world.destroy();
     });
     cam.fadeIn(260, 11, 14, 20);
-    console.log(`[MK] sandbox ready — class=${this.classId} map=${map.name} props=${map.props.length}`);
+    console.log(`[MK] sandbox ready — skill=${getSkill(this.skill).name} map=${map.name} props=${map.props.length}`);
   }
 
   override update(time: number, delta: number): void {
@@ -251,7 +251,7 @@ export class SandboxScene extends Phaser.Scene {
     // The dash cell no longer carries baked speed lines, so the burst is sold
     // with a short ghost trail stepped back along the dash direction.
     const flip = Math.cos(angle) < 0;
-    const texture = `p_${this.classId}_side_dash_0`;
+    const texture = playerKey('side', 'dash', 0, this.look);
     for (let i = 0; i < 3; i++) {
       const back = 6 + i * 7;
       this.time.delayedCall(i * 35, () =>
@@ -291,7 +291,7 @@ export class SandboxScene extends Phaser.Scene {
     });
   }
 
-  get classDef(): (typeof CLASSES)[ClassId] {
-    return CLASSES[this.classId];
+  get skillDef(): SkillDef {
+    return getSkill(this.skill);
   }
 }

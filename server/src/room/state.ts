@@ -1,4 +1,4 @@
-import type { BodyState, ClassId } from '@shared';
+import type { BodyState } from '@shared';
 import type { Connection } from '../net/connection';
 import type { InputCmd } from './input';
 
@@ -7,9 +7,10 @@ export interface PlayerEnt {
   id: number;
   token: string;
   name: string;
-  classId: ClassId;
-  /** Packed avatar look from cosmetics.ts. */
+  /** Packed base-character look from character.ts. */
   look: number;
+  /** Index into SKILLS. */
+  skill: number;
   ready: boolean;
   connected: boolean;
   ping: number;

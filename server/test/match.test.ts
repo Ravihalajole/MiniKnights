@@ -1,23 +1,22 @@
 import {
   BTN,
-  CLASSES,
   DT,
   EV,
-  PLAYER_MAX_HP,
   buildFoundry,
   makeBody,
   makeMapCollision,
-  type ClassId,
+  skillStats,
 } from '@shared';
 import { Match } from '../src/room/match';
 import type { PlayerEnt } from '../src/room/state';
 
-function player(id: number, classId: ClassId, name: string): PlayerEnt {
+function player(id: number, skill: number, name: string): PlayerEnt {
   return {
     id,
     token: `t${id}`,
     name,
-    classId,
+    look: 0,
+    skill,
     ready: true,
     connected: true,
     ping: 0,
@@ -25,8 +24,8 @@ function player(id: number, classId: ClassId, name: string): PlayerEnt {
     conn: null,
     body: makeBody(0, 0),
     aim: 0,
-    hp: CLASSES[classId].maxHp,
-    maxHp: CLASSES[classId].maxHp,
+    hp: skillStats(skill).maxHp,
+    maxHp: skillStats(skill).maxHp,
     alive: true,
     respawnAt: 0,
     respawns: 0,
@@ -48,18 +47,18 @@ describe('authoritative match', () => {
   const collision = makeMapCollision(map);
 
   it('spawns every player on a walkable tile', () => {
-    const a = player(1, 'knight', 'A');
-    const b = player(2, 'wizard', 'B');
+    const a = player(1, 0, 'A');
+    const b = player(2, 1, 'B');
     const match = new Match(map, [a, b], 7, 0);
     expect(collision.canOccupy(a.body.x, a.body.y)).toBe(true);
     expect(collision.canOccupy(b.body.x, b.body.y)).toBe(true);
-    expect(a.hp).toBe(CLASSES.knight.maxHp);
+    expect(a.hp).toBe(skillStats(0).maxHp);
     expect(match.start().players).toHaveLength(2);
   });
 
   it('applies pistol damage, kills and respawns after 2 s', () => {
-    const a = player(1, 'knight', 'A');
-    const b = player(2, 'wizard', 'B');
+    const a = player(1, 0, 'A');
+    const b = player(2, 1, 'B');
     const match = new Match(map, [a, b], 11, 0);
     a.body.x = 700;
     a.body.y = 400;
@@ -94,8 +93,8 @@ describe('authoritative match', () => {
   });
 
   it('ignores damage while invulnerable (dash i-frames)', () => {
-    const a = player(1, 'knight', 'A');
-    const b = player(2, 'wizard', 'B');
+    const a = player(1, 0, 'A');
+    const b = player(2, 1, 'B');
     const match = new Match(map, [a, b], 13, 0);
     a.body.x = 700;
     a.body.y = 400;
@@ -114,12 +113,11 @@ describe('authoritative match', () => {
       match.step(DT);
     }
     expect(b.hp).toBeLessThan(hp);
-    void PLAYER_MAX_HP;
   });
 
   it('reloads a partial magazine after the 1.1 s reload', () => {
-    const a = player(1, 'knight', 'A');
-    const b = player(2, 'wizard', 'B');
+    const a = player(1, 0, 'A');
+    const b = player(2, 1, 'B');
     const match = new Match(map, [a, b], 19, 0);
     a.ammo = 5;
     match.queueInput(a, { seq: 1, mx: 0, my: 0, ax: 1, ay: 0, btn: BTN.RELOAD, dt: 1 });
@@ -132,8 +130,8 @@ describe('authoritative match', () => {
   });
 
   it('starts a reload after the last shot and blocks firing until it ends', () => {
-    const a = player(1, 'knight', 'A');
-    const b = player(2, 'wizard', 'B');
+    const a = player(1, 0, 'A');
+    const b = player(2, 1, 'B');
     const match = new Match(map, [a, b], 23, 0);
     a.ammo = 0;
     match.step(DT);
@@ -148,10 +146,10 @@ describe('authoritative match', () => {
   });
 
   it('caps player health at the class maximum', () => {
-    const a = player(1, 'engineer', 'A');
-    const b = player(2, 'rogue', 'B');
+    const a = player(1, 3, 'A');
+    const b = player(2, 2, 'B');
     const match = new Match(map, [a, b], 17, 0);
-    expect(a.maxHp).toBe(CLASSES.engineer.maxHp);
-    expect(match.youFor(a).maxHp).toBe(CLASSES.engineer.maxHp);
+    expect(a.maxHp).toBe(skillStats(3).maxHp);
+    expect(match.youFor(a).maxHp).toBe(skillStats(3).maxHp);
   });
 });

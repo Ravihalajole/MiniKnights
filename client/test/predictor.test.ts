@@ -1,9 +1,9 @@
-import { BTN, CLASSES, DT, ENT, buildFoundry, makeEnt } from '@shared';
+import { BTN, DT, ENT, buildFoundry, makeEnt, skillStats } from '@shared';
 import { Predictor } from '../src/net/Predictor';
 
 const map = buildFoundry();
 const spawn = map.spawns[0]!;
-const speed = CLASSES.knight.speed;
+const speed = skillStats(0).speed;
 
 function makePredictor(): Predictor {
   return new Predictor(map, spawn.x, spawn.y, speed);

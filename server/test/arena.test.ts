@@ -3,7 +3,6 @@ import {
   ARENA_CENTER,
   BTN,
   BUSH_REVEAL_TIME,
-  CLASSES,
   DT,
   ENT_FLAG,
   EV,
@@ -12,17 +11,18 @@ import {
   WEAPONS,
   buildArena,
   makeBody,
-  type ClassId,
+  skillStats,
 } from '@shared';
 import { ArenaMatch } from '../src/room/arena/arenaMatch';
 import type { PlayerEnt } from '../src/room/state';
 
-function player(id: number, classId: ClassId, name: string): PlayerEnt {
+function player(id: number, skill: number, name: string): PlayerEnt {
   return {
     id,
     token: `t${id}`,
     name,
-    classId,
+    look: 0,
+    skill,
     ready: true,
     connected: true,
     ping: 0,
@@ -30,8 +30,8 @@ function player(id: number, classId: ClassId, name: string): PlayerEnt {
     conn: null,
     body: makeBody(0, 0),
     aim: 0,
-    hp: CLASSES[classId].maxHp,
-    maxHp: CLASSES[classId].maxHp,
+    hp: skillStats(skill).maxHp,
+    maxHp: skillStats(skill).maxHp,
     alive: true,
     respawnAt: 0,
     respawns: 0,
@@ -64,7 +64,7 @@ function player(id: number, classId: ClassId, name: string): PlayerEnt {
 }
 
 function four(): { match: ArenaMatch; ps: PlayerEnt[] } {
-  const ps = [player(1, 'knight', 'A'), player(2, 'wizard', 'B'), player(3, 'rogue', 'C'), player(4, 'engineer', 'D')];
+  const ps = [player(1, 0, 'A'), player(2, 1, 'B'), player(3, 2, 'C'), player(4, 3, 'D')];
   const match = new ArenaMatch(buildArena('foundry'), ps, 42, 0, 'foundry');
   match.skipIntro();
   return { match, ps };
@@ -77,7 +77,7 @@ function finishRound(match: ArenaMatch): void {
 
 describe('ArenaMatch — round and match flow', () => {
   it('holds a 3 s intro with spawn shields before the fight', () => {
-    const ps = [player(1, 'knight', 'A'), player(2, 'wizard', 'B')];
+    const ps = [player(1, 0, 'A'), player(2, 1, 'B')];
     const match = new ArenaMatch(buildArena('foundry'), ps, 42, 0, 'foundry');
     expect(match.phase).toBe('intro');
     match.step(ARENA.introSeconds - 0.2);
@@ -154,7 +154,7 @@ describe('ArenaMatch — round and match flow', () => {
   });
 
   it('ends a round immediately when a player disconnects, and can finish 1v0', () => {
-    const ps = [player(1, 'knight', 'A'), player(2, 'wizard', 'B')];
+    const ps = [player(1, 0, 'A'), player(2, 1, 'B')];
     const match = new ArenaMatch(buildArena('ruins'), ps, 7, 0, 'ruins');
     match.skipIntro();
     match.playerLeft(ps[1]!);

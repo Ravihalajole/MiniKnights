@@ -1,66 +1,82 @@
 import Phaser from 'phaser';
 import {
-  AVATAR_COLORS,
-  AVATAR_HATS,
-  AVATAR_PATTERNS,
-  CLASSES,
+  LOOK_SLOTS,
   decodeLook,
-  isColorUnlocked,
-  isHatUnlocked,
-  isPatternUnlocked,
-  type ClassId,
+  encodeLook,
+  getBack,
+  getFace,
+  getHeadwear,
+  getHeld,
+  getOutfit,
+  getSkin,
+  getTrail,
+  isLookUnlocked,
+  lookSlotItems,
+  type CosmeticDef,
+  type Look,
+  type LookSlot,
 } from '@shared';
-import { C } from '../art/palette';
+import { C, RARITY_COLOR } from '../art/palette';
 import { label } from './theme';
 
-export interface LookPatch {
-  color?: number;
-  pattern?: number;
-  hat?: number;
-}
-
 export interface AvatarPickerOpts {
-  classId: ClassId;
   look: number;
   level: number;
-  onPick: (patch: LookPatch) => void;
+  onPick: (slot: LookSlot, id: number) => void;
   onLocked: (name: string, level: number) => void;
   onSummary: (text: string) => void;
 }
 
-const SWATCH_W = 54;
-const SWATCH_H = 46;
 const GAP = 6;
-const COLOR_Y = 98;
-const PATTERN_Y = 200;
-const HAT_Y = 264;
-const PATTERN_W = 140;
-const HAT_W = 108;
+const TABS_Y = 100;
+const TAB_H = 24;
+const GRID_Y = 136;
+const COLS = 5;
+const CELL_W = 111;
+const CELL_H = 54;
+const ROW_GAP = 8;
+
+function itemName(slot: LookSlot, id: number): string {
+  switch (slot) {
+    case 'skin':
+      return getSkin(id).name;
+    case 'outfit':
+      return getOutfit(id).name;
+    case 'headwear':
+      return getHeadwear(id).name;
+    case 'face':
+      return getFace(id).name;
+    case 'back':
+      return getBack(id).name;
+    case 'held':
+      return getHeld(id).name;
+    case 'trail':
+      return getTrail(id).name;
+  }
+}
 
 /**
- * Colour swatches plus pattern and headgear rows for the profile screen. Keeps
- * every picker object in one list so a level/class/look change can rebuild the
- * row without leaking game objects.
+ * Seven-slot cosmetic browser for the profile screen. A tab row picks the
+ * slot, and the grid below lists every item in it with its unlock level.
+ * Everything is kept in one list so a look or level change rebuilds cleanly.
  */
 export class AvatarPicker {
   private objects: Phaser.GameObjects.GameObject[] = [];
-  private classId: ClassId;
   private look: number;
   private level: number;
+  private slot: LookSlot = 'skin';
 
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly x: number,
     private readonly opts: AvatarPickerOpts,
   ) {
-    this.classId = opts.classId;
     this.look = opts.look;
     this.level = opts.level;
     this.rebuild();
   }
 
-  update(classId: ClassId, look: number, level: number): void {
-    this.classId = classId;
+  update(look: number, level: number): void {
     this.look = look;
     this.level = level;
     this.rebuild();
@@ -74,125 +90,113 @@ export class AvatarPicker {
   private rebuild(): void {
     this.destroy();
     const look = decodeLook(this.look);
-    // The bitmap knight's great helm is part of the artwork; hats would sit
-    // inside it, so the slot is closed and the suit colour recolours the
-    // whole armour instead.
-    const hatless = this.classId === 'knight';
-    const headgear = hatless ? 'GREAT HELM' : AVATAR_HATS[look.hat]!.name;
-    this.opts.onSummary(
-      `SUIT COLOUR  ·  ${AVATAR_COLORS[look.color]!.name}   ·   PATTERN ${AVATAR_PATTERNS[look.pattern]!.name}   ·   ${headgear}`,
-    );
-
-    AVATAR_COLORS.forEach((def) => {
-      const index = def.id;
-      const x = this.x + index * (SWATCH_W + GAP);
-      const y = COLOR_Y;
-      const locked = !isColorUnlocked(def.id, this.level);
-      const active = def.id === look.color;
-      const color = def.id === 0 ? CLASSES[this.classId].color : def.color;
-      const g = this.scene.add.graphics();
-      g.fillStyle(C.void, 0.55);
-      g.fillRoundedRect(x + 1, y + 2, SWATCH_W, SWATCH_H, 9);
-      g.fillStyle(C.ink, 0.95);
-      g.fillRoundedRect(x, y, SWATCH_W, SWATCH_H, 9);
-      g.lineStyle(active ? 2.5 : 1.5, active ? C.gold : C.steel, active ? 1 : 0.45);
-      g.strokeRoundedRect(x + 0.75, y + 0.75, SWATCH_W - 1.5, SWATCH_H - 1.5, 9);
-      g.fillStyle(color, locked ? 0.3 : 1);
-      g.fillCircle(x + SWATCH_W / 2, y + 19, 13);
-      g.fillStyle(C.white, locked ? 0.05 : 0.28);
-      g.fillCircle(x + SWATCH_W / 2 - 4, y + 14, 5);
-      if (locked) {
-        g.fillStyle(C.void, 0.6);
-        g.fillRoundedRect(x + 8, y + 30, SWATCH_W - 16, 12, 4);
-      }
-      this.add(g);
-      this.add(
-        label(this.scene, x + SWATCH_W / 2, y + 35, locked ? `LV ${def.level}` : def.name.slice(0, 6), {
-          size: 7,
-          color: locked ? C.silver : active ? C.gold : C.steel,
-          bold: active,
-          align: 'center',
-        }).setOrigin(0.5),
-      );
-      const zone = this.scene.add.zone(x, y, SWATCH_W, SWATCH_H).setOrigin(0, 0).setInteractive({ useHandCursor: true });
-      zone.on('pointerdown', () => {
-        if (locked) return this.opts.onLocked(def.name, def.level);
-        this.opts.onPick({ color: def.id });
-      });
-      this.add(zone);
-    });
-
-    this.drawOptionRow(
-      AVATAR_PATTERNS.map((p) => ({ id: p.id, name: p.name, level: p.level })),
-      PATTERN_W,
-      PATTERN_Y,
-      (id) => this.opts.onPick({ pattern: id }),
-      (id) => isPatternUnlocked(id, this.level),
-      look.pattern,
-    );
-    if (hatless) {
-      this.add(
-        label(this.scene, this.x, HAT_Y + 8, 'GREAT HELM — HATS UNAVAILABLE', {
-          size: 9,
-          color: C.steel,
-          letterSpacing: 1,
-        }),
-      );
-      return;
-    }
-    this.drawOptionRow(
-      AVATAR_HATS.map((h) => ({ id: h.id, name: h.name, level: h.level })),
-      HAT_W,
-      HAT_Y,
-      (id) => this.opts.onPick({ hat: id }),
-      (id) => isHatUnlocked(id, this.level),
-      look.hat,
-    );
+    this.drawTabs();
+    this.drawGrid(look[this.slot]);
+    this.opts.onSummary(this.summary(look));
   }
 
-  private drawOptionRow(
-    options: { id: number; name: string; level: number }[],
-    width: number,
-    y: number,
-    onPick: (id: number) => void,
-    unlocked: (id: number) => boolean,
-    activeId: number,
-  ): void {
-    options.forEach((opt, i) => {
-      const x = this.x + i * (width + GAP);
-      const on = opt.id === activeId;
-      const open = unlocked(opt.id);
+  private drawTabs(): void {
+    const tabW = (this.width() - GAP * (LOOK_SLOTS.length - 1)) / LOOK_SLOTS.length;
+    LOOK_SLOTS.forEach(({ slot, label: text }, i) => {
+      const x = this.x + i * (tabW + GAP);
+      const on = slot === this.slot;
       const g = this.scene.add.graphics();
       g.fillStyle(on ? C.ink : C.void, on ? 1 : 0.55);
-      g.fillRoundedRect(x, y, width, 34, 8);
+      g.fillRoundedRect(x, TABS_Y, tabW, TAB_H, 7);
       g.lineStyle(on ? 2 : 1, on ? C.gold : C.steel, on ? 1 : 0.4);
-      g.strokeRoundedRect(x + 0.75, y + 0.75, width - 1.5, 32.5, 8);
+      g.strokeRoundedRect(x + 0.75, TABS_Y + 0.75, tabW - 1.5, TAB_H - 1.5, 7);
       this.add(g);
       this.add(
-        label(this.scene, x + width / 2, y + 10, opt.name, {
-          size: 9,
-          color: !open ? C.steel : on ? C.gold : C.bone,
+        label(this.scene, x + tabW / 2, TABS_Y + TAB_H / 2, text, {
+          size: 8,
+          color: on ? C.gold : C.steel,
           bold: on,
           align: 'center',
           letterSpacing: 1,
-        }).setOrigin(0.5, 0),
+        }).setOrigin(0.5),
       );
-      if (!open) {
-        this.add(
-          label(this.scene, x + width / 2, y + 22, `LV ${opt.level}`, {
-            size: 7,
-            color: C.ember,
-            align: 'center',
-          }).setOrigin(0.5, 0),
-        );
-      }
-      const zone = this.scene.add.zone(x, y, width, 34).setOrigin(0, 0).setInteractive({ useHandCursor: true });
+      const zone = this.scene.add
+        .zone(x, TABS_Y, tabW, TAB_H)
+        .setOrigin(0, 0)
+        .setInteractive({ useHandCursor: true });
       zone.on('pointerdown', () => {
-        if (!open) return this.opts.onLocked(opt.name, opt.level);
-        onPick(opt.id);
+        if (this.slot === slot) return;
+        this.slot = slot;
+        this.rebuild();
       });
       this.add(zone);
     });
+  }
+
+  private drawGrid(activeId: number): void {
+    const items = lookSlotItems(this.slot);
+    items.forEach((item, i) => {
+      const col = i % COLS;
+      const row = Math.floor(i / COLS);
+      const x = this.x + col * (CELL_W + GAP);
+      const y = GRID_Y + row * (CELL_H + ROW_GAP);
+      const on = item.id === activeId;
+      const open = isLookUnlocked(this.slot, item.id, this.level);
+      const rarity = RARITY_COLOR[item.rarity] ?? C.steel;
+
+      const g = this.scene.add.graphics();
+      g.fillStyle(on ? C.ink : C.void, on ? 1 : 0.55);
+      g.fillRoundedRect(x, y, CELL_W, CELL_H, 8);
+      g.lineStyle(on ? 2 : 1, on ? C.gold : C.steel, on ? 1 : 0.4);
+      g.strokeRoundedRect(x + 0.75, y + 0.75, CELL_W - 1.5, CELL_H - 1.5, 8);
+      g.fillStyle(open ? rarity : C.stone, open ? 0.9 : 0.5);
+      g.fillCircle(x + 14, y + 15, 4);
+      this.add(g);
+
+      this.add(
+        label(this.scene, x + 24, y + 8, itemName(this.slot, item.id), {
+          size: 9,
+          color: !open ? C.steel : on ? C.gold : C.bone,
+          bold: on,
+        }).setWordWrapWidth(CELL_W - 32),
+      );
+      if (!open) {
+        this.add(
+          label(this.scene, x + 24, y + 33, `LEVEL ${item.unlockLevel}`, {
+            size: 7,
+            color: C.ember,
+            letterSpacing: 1,
+          }),
+        );
+      } else if (on) {
+        this.add(
+          label(this.scene, x + 24, y + 33, 'EQUIPPED', {
+            size: 7,
+            color: C.gold,
+            letterSpacing: 1,
+          }),
+        );
+      }
+
+      const zone = this.scene.add
+        .zone(x, y, CELL_W, CELL_H)
+        .setOrigin(0, 0)
+        .setInteractive({ useHandCursor: true });
+      zone.on('pointerdown', () => {
+        if (!open) return this.opts.onLocked(item.name, item.unlockLevel);
+        if (item.id === activeId) return;
+        this.opts.onPick(this.slot, item.id);
+      });
+      this.add(zone);
+    });
+  }
+
+  private summary(look: Look): string {
+    const parts = LOOK_SLOTS.map(({ slot }) => {
+      const def: CosmeticDef = lookSlotItems(slot)[look[slot]] ?? lookSlotItems(slot)[0]!;
+      return def.name.toUpperCase();
+    });
+    const packed = encodeLook(look);
+    return `LOOK ${packed.toString(16).toUpperCase()}  ·  ${parts.join('  ·  ')}`;
+  }
+
+  private width(): number {
+    return 580;
   }
 
   private add(obj: Phaser.GameObjects.GameObject): void {

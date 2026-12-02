@@ -1,10 +1,9 @@
 import Phaser from 'phaser';
-import { CLASSES, VIEW_H, VIEW_W, type ChoiceItem, type DungeonFloor } from '@shared';
+import { VIEW_H, VIEW_W, getSkill, type ChoiceItem, type DungeonFloor } from '@shared';
 import { C, css } from '../art/palette';
 import { PLAYER_UI_SCALE, ensurePlayerLook, playerKey } from '../art/sprites';
 import { TouchControls } from '../input/TouchControls';
 import { session } from '../net/Session';
-import { loadProfile } from '../profile';
 import { button, label, panel } from '../ui/theme';
 import { touchHint } from '../ui/hints';
 import type { NetGameScene } from './NetGameScene';
@@ -53,12 +52,12 @@ export class CoopHudScene extends Phaser.Scene {
     this.lastRoom = -1;
     this.resultShown = false;
     this.choiceKey = '';
-    const def = CLASSES[this.gameScene.classId];
-    const look = loadProfile().look;
+    const skill = getSkill(this.gameScene.skill);
+    const look = this.gameScene.look;
     panel(this, 18, 16, 274, 74, C.ink, 0.86);
-    ensurePlayerLook(this, def.id, look);
-    this.add.image(46, 52, playerKey(def.id, 'down', 'idle', 0, look)).setScale(1.45 * PLAYER_UI_SCALE).setDepth(2);
-    label(this, 78, 24, def.name.toUpperCase(), { size: 13, color: def.color, bold: true, letterSpacing: 1 });
+    ensurePlayerLook(this, look);
+    this.add.image(46, 52, playerKey('down', 'idle', 0, look)).setScale(1.45 * PLAYER_UI_SCALE).setDepth(2);
+    label(this, 78, 24, skill.name.toUpperCase(), { size: 13, color: C.gold, bold: true, letterSpacing: 1 });
     this.hpText = label(this, 278, 22, '', { size: 9, color: C.bone, align: 'right' }).setOrigin(1, 0);
     this.hpBar = this.add.graphics();
     panel(this, 18, 100, 200, 30, C.ink, 0.7);
@@ -160,13 +159,13 @@ export class CoopHudScene extends Phaser.Scene {
 
     this.party.clear();
     run.party.forEach((p, i) => {
-      const def = CLASSES[g.classOf(p.id)];
+      const skill = getSkill(g.skillOf(p.id));
       const look = g.netView.lookOf(p.id);
       const y = PARTY_Y + 8 + i * ROW;
-      ensurePlayerLook(this, def.id, look);
-      this.icons[i]?.setTexture(playerKey(def.id, 'down', 'idle', 0, look)).setVisible(true).setTint(C.white);
+      ensurePlayerLook(this, look);
+      this.icons[i]?.setTexture(playerKey('down', 'idle', 0, look)).setVisible(true).setTint(C.white);
       const text = this.partyText[i]!;
-      text.setVisible(true).setText(`${def.name.toUpperCase()}  ${p.out ? 'OUT' : p.downed ? `DOWN ${Math.ceil(p.reviveMs / 1000)}s` : `${p.hp}/${p.maxHp}`}`);
+      text.setVisible(true).setText(`${skill.name.toUpperCase()}  ${p.out ? 'OUT' : p.downed ? `DOWN ${Math.ceil(p.reviveMs / 1000)}s` : `${p.hp}/${p.maxHp}`}`);
       text.setColor(css(p.out ? C.steel : p.downed ? C.blood : C.bone));
       const pct = Phaser.Math.Clamp(p.hp / Math.max(1, p.maxHp), 0, 1);
       this.party.fillStyle(C.void, 0.9);

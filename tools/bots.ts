@@ -8,7 +8,7 @@
  */
 import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync, openSync, readFileSync } from 'node:fs';
-import { buildArena, type ClassId } from '../shared/src/index.ts';
+import { buildArena, PROTOCOL_VERSION } from '../shared/src/index.ts';
 import WebSocket from 'ws';
 
 interface Args {
@@ -41,7 +41,7 @@ function parseArgs(): Args {
 const args = parseArgs();
 const URL = `ws://127.0.0.1:${args.port}/ws`;
 const HEALTH = `http://127.0.0.1:${args.port}/health`;
-const CLASSES: ClassId[] = ['knight', 'wizard', 'rogue', 'engineer'];
+const SKILL_COUNT = 4;
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 type Msg = Record<string, unknown> & { t: string };
@@ -49,7 +49,7 @@ type Msg = Record<string, unknown> & { t: string };
 class Bot {
   readonly index: number;
   readonly name: string;
-  readonly classId: ClassId;
+  readonly skill: number;
   ws: WebSocket;
   id = 0;
   code = '';
@@ -79,7 +79,7 @@ class Bot {
   constructor(index: number) {
     this.index = index;
     this.name = `Bot${index + 1}`;
-    this.classId = CLASSES[index % CLASSES.length]!;
+    this.skill = index % SKILL_COUNT;
     this.ws = new WebSocket(URL);
   }
 
@@ -184,7 +184,7 @@ class Bot {
   }
 
   async hello(): Promise<void> {
-    this.send({ t: 'hello', v: 1, name: this.name, classId: this.classId });
+    this.send({ t: 'hello', v: PROTOCOL_VERSION, name: this.name, look: 0, skill: this.skill });
     const welcome = await this.wait((m) => m['t'] === 'welcome');
     this.id = Number(welcome['playerId']) || this.id;
   }

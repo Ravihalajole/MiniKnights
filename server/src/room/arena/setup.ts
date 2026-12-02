@@ -1,9 +1,9 @@
-import { CLASSES, TILE_SIZE, makeBody, type MapCollision, type MapDef } from '@shared';
+import { TILE_SIZE, makeBody, skillStats, type MapCollision, type MapDef } from '@shared';
 import type { PlayerEnt } from '../state';
 import type { Fighter, PropState } from './types';
 
 export function makeFighter(p: PlayerEnt): Fighter {
-  const maxHp = CLASSES[p.classId].maxHp;
+  const maxHp = skillStats(p.skill).maxHp;
   p.maxHp = maxHp;
   p.hp = maxHp;
   return {

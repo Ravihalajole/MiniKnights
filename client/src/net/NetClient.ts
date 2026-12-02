@@ -1,3 +1,4 @@
+import { SKINS } from '@shared';
 import { isNative } from '../native';
 import { loadProfile, saveProfile } from '../profile';
 import { normalizeHost } from './address';
@@ -6,7 +7,6 @@ import {
   normalizeCode,
   PROTOCOL_VERSION,
   type C2S,
-  type ClassId,
   type MatchStart,
   type RoomView,
   type S2C,
@@ -117,11 +117,12 @@ function rememberHost(code: string, host: string): void {
   }
 }
 
-export function defaultName(classId: ClassId): string {
+export function defaultName(skin = 0): string {
   const saved = loadPlayerName();
   if (saved) return saved;
   const suffix = Math.floor(Math.random() * 90) + 10;
-  return `${classId[0]!.toUpperCase()}${classId.slice(1)}-${suffix}`;
+  const name = SKINS[skin]?.name ?? SKINS[0]!.name;
+  return `${name}-${suffix}`;
 }
 
 export function wsUrl(): string {
@@ -148,8 +149,8 @@ export class NetClient {
   token = '';
   playerId = 0;
   name = '';
-  classId: ClassId = 'knight';
   look = 0;
+  skill = 0;
   room: RoomView | null = null;
   match: MatchStart | null = null;
   lastSnap: Snapshot | null = null;
@@ -186,10 +187,10 @@ export class NetClient {
     for (const fn of this.statusListeners) fn(status);
   }
 
-  connect(name: string, classId: ClassId, look = 0): Promise<void> {
+  connect(name: string, look = 0, skill = 0): Promise<void> {
     this.name = name;
-    this.classId = classId;
     this.look = look;
+    this.skill = skill;
     this.manualClose = false;
     this.token = '';
     this.playerId = 0;
@@ -238,7 +239,7 @@ export class NetClient {
         }
       }, 8000);
       ws.onopen = () => {
-        const hello: C2S = { t: 'hello', v: PROTOCOL_VERSION, name: this.name, classId: this.classId, look: this.look };
+        const hello: C2S = { t: 'hello', v: PROTOCOL_VERSION, name: this.name, look: this.look, skill: this.skill };
         if (reconnect && this.token) hello.token = this.token;
         ws.send(JSON.stringify(hello));
       };

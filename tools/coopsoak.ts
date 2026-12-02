@@ -8,7 +8,7 @@
  */
 import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync, openSync } from 'node:fs';
-import { ENT } from '../shared/src/index.ts';
+import { ENT, PROTOCOL_VERSION } from '../shared/src/index.ts';
 import { Bot } from './coopbot.ts';
 import { beginRun, checkViews, report, state } from './soakcheck.ts';
 
@@ -146,7 +146,7 @@ async function main(): Promise<number> {
     bots = Array.from({ length: args.bots }, (_, i) => new Bot(i, URL, args.rtt, args.loss, args.verbose));
     await Promise.all(bots.map((b) => b.open()));
     for (const b of bots) {
-      b.send({ t: 'hello', v: 1, name: b.name, classId: b.classId });
+      b.send({ t: 'hello', v: PROTOCOL_VERSION, name: b.name, look: 0, skill: b.skill });
       await b.wait((m) => m.t === 'welcome');
     }
     const host = bots[0]!;

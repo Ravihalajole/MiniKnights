@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('phaser', () => ({ default: {} }));
 
 import { generateAllTextures, requiredKeys } from '../src/art/textures';
-import { KNIGHT_SHEET_KEY } from '../src/art/player/bitmap';
 import { ensurePlayerLook, paintPlayerPreview, playerKey } from '../src/art/sprites';
 import { DIRS, FRAMES, STATES } from '../src/art/sprites';
 import { encodeLook } from '@shared';
@@ -34,7 +33,10 @@ class FakeContext {
   moveTo(): void {}
   lineTo(): void {}
   quadraticCurveTo(): void {}
+  bezierCurveTo(): void {}
   closePath(): void {}
+  clip(): void {}
+  rotate(): void {}
   fill(): void {}
   stroke(): void {}
   arc(): void {}
@@ -64,10 +66,7 @@ class FakeTexture {
 }
 
 function fakeScene() {
-  // The knight sheet is a loaded image, not a forged canvas texture, so seed
-  // the cache with it and hand back a stand-in source image.
-  const keys = new Set<string>([KNIGHT_SHEET_KEY]);
-  const sheet = {};
+  const keys = new Set<string>();
   return {
     textures: {
       exists: (key: string) => keys.has(key),
@@ -76,8 +75,6 @@ function fakeScene() {
         keys.add(key);
         return new FakeTexture();
       },
-      get: (key: string) =>
-        key === KNIGHT_SHEET_KEY ? { getSourceImage: () => sheet } : undefined,
     },
     // Exposed for assertions.
     _keys: keys,
@@ -90,34 +87,32 @@ describe('procedural art pass', () => {
     const audit = generateAllTextures(scene as never);
     expect(audit.missing).toEqual([]);
     expect(audit.total).toBe(requiredKeys().length);
-    expect(audit.total).toBeGreaterThan(140);
+    expect(audit.total).toBeGreaterThan(110);
     for (const key of requiredKeys()) {
       expect(scene._keys.has(key), key).toBe(true);
     }
   });
 
-  it('forges on-demand frames for a custom avatar look', () => {
+  it('forges on-demand frames for a custom layered look', () => {
     const scene = fakeScene();
     generateAllTextures(scene as never);
-    const look = encodeLook({ color: 3, pattern: 2, hat: 4 });
-    // The knight has no hat slot, so its effective key drops the hat bits.
-    const knightLook = encodeLook({ color: 3, pattern: 2, hat: 0 });
-    expect(scene._keys.has(playerKey('knight', 'down', 'idle', 0, knightLook))).toBe(false);
+    const look = encodeLook({ skin: 3, outfit: 2, headwear: 4, face: 1, back: 2, held: 3, trail: 2 });
+    expect(scene._keys.has(playerKey('down', 'idle', 0, look))).toBe(false);
 
-    ensurePlayerLook(scene as never, 'knight', look);
+    ensurePlayerLook(scene as never, look);
     for (const dir of DIRS) {
       for (const state of STATES) {
         for (let frame = 0; frame < FRAMES[state]; frame++) {
-          expect(scene._keys.has(playerKey('knight', dir, state, frame, knightLook)), `${dir}/${state}/${frame}`).toBe(true);
+          expect(scene._keys.has(playerKey(dir, state, frame, look)), `${dir}/${state}/${frame}`).toBe(true);
         }
       }
     }
-    // The default class set is untouched and still uses the historical key.
-    expect(scene._keys.has(playerKey('knight', 'down', 'idle', 0))).toBe(true);
+    // The default look is still forged at boot.
+    expect(scene._keys.has(playerKey('down', 'idle', 0))).toBe(true);
 
-    const preview = paintPlayerPreview(scene as never, 'knight', look, 0);
+    const preview = paintPlayerPreview(scene as never, look, 0);
     expect(scene._keys.has(preview)).toBe(true);
-    expect(preview).toContain('pv_knight');
+    expect(preview).toContain('pv_');
   });
 
   it('keeps the modern control glyphs in the audit', () => {
@@ -125,7 +120,7 @@ describe('procedural art pass', () => {
     for (const key of ['icon_fire', 'icon_dash', 'icon_swap', 'icon_grab', 'icon_reload']) {
       expect(keys).toContain(key);
     }
-    // The unused skill glyph is still forged so future classes can opt in.
+    // The skill glyph is forged ahead of the ability runtime.
     expect(keys).toContain('icon_skill');
   });
 });

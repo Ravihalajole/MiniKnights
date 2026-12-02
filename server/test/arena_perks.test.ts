@@ -1,7 +1,6 @@
 import {
   ARENA_CENTER,
   BTN,
-  CLASSES,
   DT,
   PERK_LIST,
   PERKS,
@@ -9,17 +8,17 @@ import {
   WEAPONS,
   buildArena,
   makeBody,
-  type ClassId,
+  skillStats,
 } from '@shared';
 import { ArenaMatch } from '../src/room/arena/arenaMatch';
 import { tryFire } from '../src/room/arena/combat';
 import { applyPerk, damageMul, dashCdMul, draftOptions, fireRateMul, knockbackDealt, knockbackTaken, speedOf } from '../src/room/arena/perks';
 import type { PlayerEnt } from '../src/room/state';
 
-function player(id: number, classId: ClassId, name: string): PlayerEnt {
+function player(id: number, skill: number, name: string): PlayerEnt {
   return {
-    id, token: `t${id}`, name, classId, ready: true, connected: true, ping: 0, slot: id - 1, conn: null,
-    body: makeBody(0, 0), aim: 0, hp: CLASSES[classId].maxHp, maxHp: CLASSES[classId].maxHp, alive: true,
+    id, token: `t${id}`, name, look: 0, skill, ready: true, connected: true, ping: 0, slot: id - 1, conn: null,
+    body: makeBody(0, 0), aim: 0, hp: skillStats(skill).maxHp, maxHp: skillStats(skill).maxHp, alive: true,
     respawnAt: 0, respawns: 0, kills: 0, deaths: 0, ammo: 12, reloadTimer: 0, fireCd: 0, firing: false,
     lastSeq: 0, ackSeq: 0, lastInputAt: 0, input: null, downed: false, out: false, bleedAt: 0,
     reviveProgress: 0, interactHeld: false, weaponSlots: ['pistol', 'pistol'], activeSlot: 0,
@@ -29,8 +28,8 @@ function player(id: number, classId: ClassId, name: string): PlayerEnt {
 }
 
 function arena(perk?: string): { match: ArenaMatch; a: PlayerEnt; b: PlayerEnt } {
-  const a = player(1, 'knight', 'A');
-  const b = player(2, 'wizard', 'B');
+  const a = player(1, 0, 'A');
+  const b = player(2, 1, 'B');
   const match = new ArenaMatch(buildArena('foundry'), [a, b], 9, 0, 'foundry');
   match.skipIntro();
   if (perk) match.grantPerk(a.id, perk);
@@ -63,9 +62,9 @@ describe('all 16 PvP perks have an observable effect', () => {
   });
 
   it('death_grenade: a dying player damages a neighbour', () => {
-    const a = player(1, 'knight', 'A');
-    const b = player(2, 'wizard', 'B');
-    const c = player(3, 'rogue', 'C');
+    const a = player(1, 0, 'A');
+    const b = player(2, 1, 'B');
+    const c = player(3, 2, 'C');
     const match = new ArenaMatch(buildArena('foundry'), [a, b, c], 9, 0, 'foundry');
     match.skipIntro();
     match.grantPerk(a.id, 'death_grenade');
@@ -100,13 +99,13 @@ describe('all 16 PvP perks have an observable effect', () => {
     const { match } = arena('glass_cannon');
     const f = match.fighters[0]!;
     expect(damageMul(f)).toBeCloseTo(1.3);
-    expect(f.maxHp).toBe(Math.floor(CLASSES.knight.maxHp * 0.75));
+    expect(f.maxHp).toBe(Math.floor(skillStats(0).maxHp * 0.75));
   });
 
   it('quick_feet: faster movement and shorter dash cooldown', () => {
     const { match } = arena('quick_feet');
     const f = match.fighters[0]!;
-    expect(speedOf(f)).toBeGreaterThan(CLASSES.knight.speed);
+    expect(speedOf(f)).toBeGreaterThan(skillStats(0).speed);
     expect(dashCdMul(f)).toBeLessThan(1);
   });
 
@@ -162,8 +161,8 @@ describe('all 16 PvP perks have an observable effect', () => {
   it('juggernaut: +35 max HP and slower movement', () => {
     const { match } = arena('juggernaut');
     const f = match.fighters[0]!;
-    expect(f.maxHp).toBe(CLASSES.knight.maxHp + 35);
-    expect(speedOf(f)).toBeLessThan(CLASSES.knight.speed);
+    expect(f.maxHp).toBe(skillStats(0).maxHp + 35);
+    expect(speedOf(f)).toBeLessThan(skillStats(0).speed);
   });
 
   it('phase_shift: dash crosses a wall tile', () => {

@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
 import { VIEW_H, VIEW_W } from '@shared';
 import { C } from '../art/palette';
-import { KNIGHT_SHEET_KEY, KNIGHT_SHEET_URL } from '../art/player/bitmap';
 import { generateAllTextures, requiredKeys, type AssetAudit } from '../art/textures';
 import { label, textStyle } from '../ui/theme';
 import { centerUiCamera, uiLeft, uiRight } from '../view';
@@ -14,11 +13,7 @@ export class BootScene extends Phaser.Scene {
   }
 
   preload(): void {
-    // The knight is the one bitmap class; every other texture is forged in
-    // code. Reload only when a previous Boot did not already cache it.
-    if (!this.textures.exists(KNIGHT_SHEET_KEY)) {
-      this.load.image(KNIGHT_SHEET_KEY, KNIGHT_SHEET_URL);
-    }
+    // Every character texture is forged in code; nothing to load up front.
   }
 
   create(): void {
@@ -98,8 +93,6 @@ export class BootScene extends Phaser.Scene {
   private route(): void {
     const params = new URLSearchParams(window.location.search);
     const target = (params.get('scene') ?? 'menu').toLowerCase();
-    const classId = params.get('class');
-    if (classId) this.registry.set('classId', classId);
     const room = params.get('room');
     if (room) {
       this.scene.start('Join', { code: room });

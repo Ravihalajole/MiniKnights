@@ -1,5 +1,4 @@
 import {
-  DEFAULT_LOOK,
   MAX_NAME_LENGTH,
   clampLookToLevel,
   decodeLook,
@@ -7,6 +6,7 @@ import {
   isValidLook,
   levelInfo,
   matchXp,
+  sanitizeSkill,
 } from '@shared';
 
 export interface ProfileStats {
@@ -25,6 +25,7 @@ export interface ProfileStats {
 export interface Profile {
   name: string;
   look: number;
+  skill: number;
   stats: ProfileStats;
 }
 
@@ -60,7 +61,7 @@ const EMPTY_STATS: ProfileStats = {
 let cache: Profile | null = null;
 
 export function emptyProfile(): Profile {
-  return { name: '', look: DEFAULT_LOOK, stats: { ...EMPTY_STATS } };
+  return { name: '', look: 0, skill: 0, stats: { ...EMPTY_STATS } };
 }
 
 /** Trim, strip control characters and cap the callsign at the server limit. */
@@ -99,11 +100,12 @@ export function sanitizeProfile(input: unknown): Profile {
   const raw = input as Record<string, unknown>;
   const look = raw['look'];
   const stats = sanitizeStats(raw['stats']);
-  const packed = isValidLook(look) ? look : typeof look === 'number' ? encodeLook(decodeLook(look)) : DEFAULT_LOOK;
+  const packed = isValidLook(look) ? look : typeof look === 'number' ? encodeLook(decodeLook(look)) : 0;
   return {
     name: sanitizeProfileName(raw['name']),
     // A tampered save must not wear cosmetics above its level.
     look: clampLookToLevel(packed, levelInfo(stats.xp).level),
+    skill: sanitizeSkill(raw['skill']),
     stats,
   };
 }

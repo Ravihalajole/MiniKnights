@@ -5,8 +5,6 @@ import {
   AUTO_AIM_RANGE,
   BTN,
   BUSH_REVEAL_TIME,
-  CLASSES,
-  CLASS_LIST,
   ENT,
   ENT_FLAG,
   EV,
@@ -17,7 +15,6 @@ import {
   makeMapCollision,
   powerWeaponIndex,
   stepBody,
-  type ClassId,
   type ChoiceItem,
   type Ent,
   type Ev,
@@ -93,7 +90,6 @@ export class ArenaMatch implements GameMatch, ArenaHost {
   elimination: number[] = [];
   readonly rng: Rng;
   private readonly baseTiles: Uint8Array;
-  private readonly classIndex = new Map<ClassId, number>();
   private readonly crumble: Crumble[] = [];
   private readonly grenades: Grenade[] = [];
   private suddenRing = 0;
@@ -112,7 +108,6 @@ export class ArenaMatch implements GameMatch, ArenaHost {
     this.baseTiles = map.tiles.slice();
     this.rng = new Rng(seed);
     resetBulletIds(seed);
-    CLASS_LIST.forEach((def, i) => this.classIndex.set(def.id, i));
     this.props = resetProps(map);
     this.crate = makeCrate(this.center, this.rng);
     for (const p of players) this.fighters.push(makeFighter(p));
@@ -128,8 +123,8 @@ export class ArenaMatch implements GameMatch, ArenaHost {
       players: this.fighters.map((f) => ({
         id: f.p.id,
         name: f.p.name,
-        classId: f.p.classId,
         look: f.p.look,
+        skill: f.p.skill,
         spawn: { x: f.p.body.x, y: f.p.body.y },
       })),
       round: 1,
@@ -696,7 +691,7 @@ export class ArenaMatch implements GameMatch, ArenaHost {
           f.maxHp,
           state,
           flags,
-          this.classIndex.get(f.p.classId) ?? 0,
+          0,
         ),
       );
     }

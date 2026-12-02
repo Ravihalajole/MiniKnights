@@ -1,4 +1,4 @@
-import { BTN, CLASSES, EV, WEAPONS, stepBody } from '@shared';
+import { BTN, EV, WEAPONS, skillStats, stepBody } from '@shared';
 import type { PlayerEnt } from '../state';
 import { moveMultiplier, reloadMultiplier } from './loot';
 import type { CoopWorld } from './types';
@@ -49,7 +49,7 @@ export function stepPlayer(w: PlayerHost, p: PlayerEnt, dt: number): void {
   const mv = fresh && cmd
     ? { mx: cmd.mx, my: cmd.my, dash: (cmd.btn & BTN.DASH) !== 0 }
     : { mx: 0, my: 0, dash: false };
-  const speed = CLASSES[p.classId].speed * moveMultiplier(p);
+  const speed = skillStats(p.skill).speed * moveMultiplier(p);
   const res = stepBody(p.body, mv, dt, speed, w.collision.canOccupy);
   if (res.dashStarted) w.events.push([EV.Dash, p.body.x, p.body.y, p.aim, p.id, 0]);
 

@@ -1,16 +1,15 @@
 import Phaser from 'phaser';
-import { CLASSES, RENDER_SCALE, decodeLook, sanitizeLook, suitColor, type ClassId, type WeaponDef } from '@shared';
+import { RENDER_SCALE, decodeLook, sanitizeLook, type Look, type WeaponDef } from '@shared';
 import { C, css } from './palette';
 import { ellipse, makeTexture, outline, rect, softShadow } from './pixel';
-import { drawPlayerFrame } from './player/frame';
-import { KNIGHT_SHEET_KEY } from './player/bitmap';
-import { buildPalette } from './player/palette';
-import { DIRS, FRAMES, STATES, type AnimState, type Dir } from './player/pose';
-import { GROUND } from './player/rig';
-import type { Look, Palette } from './player/types';
+import { drawBaseCharacter } from './base';
+import { DIRS, FRAMES, STATES, type AnimState, type Dir } from './anim';
 
-export type { AnimState, Dir } from './player/pose';
-export { DIRS, FRAMES, STATES } from './player/pose';
+export type { AnimState, Dir } from './anim';
+export { DIRS, FRAMES, STATES } from './anim';
+
+/** Boot sole line on the 48×48 grid. */
+const GROUND = 44;
 
 /**
  * Player art is authored on a 48×48 pixel grid and stored at `RENDER_SCALE`
@@ -31,129 +30,72 @@ export const PLAYER_SHADOW_Y = GROUND - PLAYER_GRID / 2;
 /** Legacy 32-unit scale: UI code multiplies its old pixel targets by this. */
 export const PLAYER_UI_SCALE = 32 / PLAYER_FRAME_TEX;
 
-export function playerPalette(classId: ClassId, lookValue = 0): Palette {
-  const def = CLASSES[classId];
-  return buildPalette(classId, suitColor(classId, lookValue), def.color, def.accent);
-}
-
-export function playerKey(
-  classId: ClassId,
-  dir: Dir,
-  state: AnimState,
-  frame: number,
-  look = 0,
-): string {
-  return look === 0
-    ? `p_${classId}_${dir}_${state}_${frame}`
-    : `p_${classId}_l${look}_${dir}_${state}_${frame}`;
-}
-
 /** Cosmetic look that is actually drawn; the wire value is validated first. */
 function resolveLook(lookValue: number): Look {
   return decodeLook(sanitizeLook(lookValue));
 }
 
-/** Loaded bitmap knight sheet; the knight cannot be drawn without it. */
-function knightSheet(scene: Phaser.Scene): CanvasImageSource {
-  if (!scene.textures.exists(KNIGHT_SHEET_KEY)) {
-    throw new Error(`[MK] knight sheet "${KNIGHT_SHEET_KEY}" is not loaded`);
-  }
-  const source = scene.textures.get(KNIGHT_SHEET_KEY).getSourceImage();
-  if (!source) throw new Error(`[MK] knight sheet "${KNIGHT_SHEET_KEY}" has no image`);
-  return source as CanvasImageSource;
+export function playerKey(dir: Dir, state: AnimState, frame: number, look = 0): string {
+  const packed = sanitizeLook(look);
+  return packed === 0
+    ? `p_default_${dir}_${state}_${frame}`
+    : `p_l${packed}_${dir}_${state}_${frame}`;
 }
 
-function paintFrame(scene: Phaser.Scene, classId: ClassId, look: Look, dir: Dir, state: AnimState, frame: number): void {
-  const bitmap = classId === 'knight' ? knightSheet(scene) : undefined;
+function paintFrame(scene: Phaser.Scene, look: Look, lookValue: number, dir: Dir, state: AnimState, frame: number): void {
   makeTexture(
     scene,
-    playerKey(classId, dir, state, frame, encodeKeyLook(classId, look)),
+    playerKey(dir, state, frame, lookValue),
     PLAYER_GRID,
     PLAYER_GRID,
     (ctx) => {
-      drawPlayerFrame(ctx, {
-        classId,
-        dir,
-        state,
-        frame,
-        look,
-        palette: playerPalette(classId, encodeKeyLook(classId, look)),
-        bitmap,
-      });
-      outline(ctx, C.void);
+      drawBaseCharacter(ctx, { dir, state, frame, look });
     },
-    { artScale: PLAYER_FRAME_SCALE, superSample: 1, nearest: true },
+    { artScale: PLAYER_FRAME_SCALE, superSample: 2 },
   );
 }
 
-/**
- * Pack a look for a texture key. The knight has no hat slot (the great helm is
- * part of the bitmap and the suit colour recolours the whole armour), so the
- * hat bits are dropped to avoid forging identical textures per hat.
- */
-function encodeKeyLook(classId: ClassId, look: Look): number {
-  const hat = classId === 'knight' ? 0 : look.hat;
-  return (look.color & 0xf) | ((look.pattern & 0x3) << 4) | ((hat & 0x7) << 6);
-}
-
-function generateLookTextures(scene: Phaser.Scene, classId: ClassId, look: Look): void {
+function generateLookTextures(scene: Phaser.Scene, look: Look, lookValue: number): void {
   for (const dir of DIRS) {
     for (const state of STATES) {
       const count = FRAMES[state];
       for (let frame = 0; frame < count; frame++) {
-        paintFrame(scene, classId, look, dir, state, frame);
+        paintFrame(scene, look, lookValue, dir, state, frame);
       }
     }
   }
 }
 
 /**
- * Forge every animation frame for one class/look pair. Textures are global to
- * the Phaser game, so a look only costs memory once per session.
+ * Forge every animation frame for one look. Textures are global to the Phaser
+ * game, so a look only costs memory once per session.
  */
-export function ensurePlayerLook(scene: Phaser.Scene, classId: ClassId, lookValue: number): void {
-  const look = resolveLook(lookValue);
-  if (scene.textures.exists(playerKey(classId, 'down', 'idle', 0, encodeKeyLook(classId, look)))) return;
-  generateLookTextures(scene, classId, look);
+export function ensurePlayerLook(scene: Phaser.Scene, lookValue: number): void {
+  const packed = sanitizeLook(lookValue);
+  if (scene.textures.exists(playerKey('down', 'idle', 0, packed))) return;
+  generateLookTextures(scene, resolveLook(packed), packed);
 }
 
 /** A single-frame portrait for the profile screen. */
-export function paintPlayerPreview(
-  scene: Phaser.Scene,
-  classId: ClassId,
-  lookValue: number,
-  frame: number,
-): string {
-  const look = resolveLook(lookValue);
-  const key = `pv_${classId}_${encodeKeyLook(classId, look)}_${frame}`;
-  const bitmap = classId === 'knight' ? knightSheet(scene) : undefined;
+export function paintPlayerPreview(scene: Phaser.Scene, lookValue: number, frame: number): string {
+  const packed = sanitizeLook(lookValue);
+  const key = `pv_${packed}_${frame}`;
+  const look = resolveLook(packed);
   makeTexture(
     scene,
     key,
     PLAYER_GRID,
     PLAYER_GRID,
     (ctx) => {
-      drawPlayerFrame(ctx, {
-        classId,
-        dir: 'down',
-        state: 'idle',
-        frame,
-        look,
-        palette: playerPalette(classId, encodeKeyLook(classId, look)),
-        bitmap,
-      });
-      outline(ctx, C.void);
+      drawBaseCharacter(ctx, { dir: 'down', state: 'idle', frame, look });
     },
-    { artScale: PLAYER_ART_SCALE, superSample: 1, nearest: true },
+    { artScale: PLAYER_ART_SCALE, superSample: 2 },
   );
   return key;
 }
 
 export function generatePlayerTextures(scene: Phaser.Scene): void {
-  const look = resolveLook(0);
-  for (const classId of Object.keys(CLASSES) as ClassId[]) {
-    generateLookTextures(scene, classId, look);
-  }
+  generateLookTextures(scene, resolveLook(0), 0);
 
   makeTexture(scene, 'shadow', 32, 12, (ctx) => {
     softShadow(ctx, 16, 6, 13, 5, 0.5);

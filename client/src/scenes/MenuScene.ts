@@ -1,12 +1,18 @@
 import Phaser from 'phaser';
 import {
-  CLASS_LIST,
   GAME_LABEL,
   GAME_VERSION,
   VIEW_H,
   VIEW_W,
-  type ClassDef,
-  type ClassId,
+  decodeLook,
+  getBack,
+  getFace,
+  getHeadwear,
+  getHeld,
+  getOutfit,
+  getSkin,
+  getTrail,
+  type Look,
 } from '@shared';
 import { C, css } from '../art/palette';
 import { PLAYER_UI_SCALE, ensurePlayerLook, playerKey } from '../art/sprites';
@@ -28,24 +34,16 @@ const ART_H = 1116;
 const MARGIN = 24;
 const COL_W = 250;
 const RIGHT_X = VIEW_W - MARGIN - COL_W;
-const ROSTER_Y = 166;
-const ROW_H = 54;
-const ROW_GAP = 4;
 const BRIEF_Y = 400;
 const BRIEF_H = 84;
 const BAR_Y = VIEW_H - 40;
-const PORTRAIT_SCALE = 1.32 * PLAYER_UI_SCALE;
+const SHOWCASE_SCALE = 4.2 * PLAYER_UI_SCALE;
 
 export class MenuScene extends Phaser.Scene {
-  private selected = 0;
-  private cards: Phaser.GameObjects.Graphics[] = [];
-  private cardSprites: Phaser.GameObjects.Image[] = [];
-  private cardTexts: Phaser.GameObjects.Text[][] = [];
-  private passiveText!: Phaser.GameObjects.Text;
-  private skillText!: Phaser.GameObjects.Text;
+  private showcase?: Phaser.GameObjects.Image;
+  private slotTexts: Phaser.GameObjects.Text[] = [];
   private muteText!: Phaser.GameObjects.Text;
   private perfText!: Phaser.GameObjects.Text;
-  private startLabel!: Phaser.GameObjects.Text;
   private offJoinLink: (() => void) | null = null;
 
   constructor() {
@@ -59,27 +57,16 @@ export class MenuScene extends Phaser.Scene {
   create(): void {
     this.cameras.main.setBackgroundColor(C.void);
     centerUiCamera(this.cameras.main);
-    this.selected = Math.max(
-      0,
-      CLASS_LIST.findIndex((c) => c.id === loadSettings().classId),
-    );
-    this.cards = [];
-    this.cardSprites = [];
-    this.cardTexts = [];
 
     this.drawBackdrop();
     this.drawTitle();
     this.drawActions();
-    this.drawRoster();
+    this.drawShowcase();
     this.drawFooter();
     this.drawToggles();
 
     const kb = this.input.keyboard;
     if (kb) {
-      kb.on('keydown-A', () => this.move(-1));
-      kb.on('keydown-LEFT', () => this.move(-1));
-      kb.on('keydown-D', () => this.move(1));
-      kb.on('keydown-RIGHT', () => this.move(1));
       kb.on('keydown-ENTER', () => this.start());
       kb.on('keydown-SPACE', () => this.start());
       kb.on('keydown-M', () => this.toggleMute());
@@ -92,15 +79,9 @@ export class MenuScene extends Phaser.Scene {
       kb.on('keydown-H', () => this.openNet('Host'));
       kb.on('keydown-J', () => this.openNet('Join'));
       kb.on('keydown-R', () => this.rejoin());
-      for (let i = 0; i < 4; i++) {
-        kb.on(`keydown-${['ONE', 'TWO', 'THREE', 'FOUR'][i]}`, () => {
-          this.selected = i;
-          this.refreshCards();
-        });
-      }
     }
 
-    this.refreshCards();
+    this.refreshShowcase();
     this.events.on(Phaser.Scenes.Events.RESUME, this.onResume, this);
     this.offJoinLink = onJoinTarget(() => this.consumeJoinLink());
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -113,7 +94,7 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private onResume(): void {
-    this.refreshCardLooks();
+    this.refreshShowcase();
     this.consumeJoinLink();
   }
 
@@ -136,14 +117,13 @@ export class MenuScene extends Phaser.Scene {
   }
 
   /** The profile may have changed while the menu was paused. */
-  private refreshCardLooks(): void {
-    const look = loadProfile().look;
-    this.cardSprites.forEach((sprite, i) => {
-      const def = CLASS_LIST[i];
-      if (!def) return;
-      ensurePlayerLook(this, def.id, look);
-      sprite.setTexture(playerKey(def.id, 'down', 'idle', 0, look));
-    });
+  private refreshShowcase(): void {
+    const lookValue = loadProfile().look;
+    const look = decodeLook(lookValue);
+    ensurePlayerLook(this, lookValue);
+    this.showcase?.setTexture(playerKey('down', 'idle', 0, lookValue));
+    const names = slotNames(look);
+    this.slotTexts.forEach((text, i) => text.setText(names[i] ?? ''));
   }
 
   /** Android back on the root screen closes the app. */
@@ -165,7 +145,6 @@ export class MenuScene extends Phaser.Scene {
         .setOrigin(0, 0)
         .setDisplaySize(rect.width, rect.height);
 
-      // Very light wash: keeps gold text readable without flattening the art.
       const wash = this.add.graphics();
       wash.fillStyle(C.void, 0.14);
       wash.fillRect(uiLeft(), 0, uiWidth(), VIEW_H);
@@ -205,7 +184,6 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private drawTitle(): void {
-    // Soft shadow behind the wordmark so it reads over the arch and runes.
     const scrim = this.add.graphics();
     scrim.fillStyle(C.void, 0.42);
     scrim.fillEllipse(VIEW_W / 2, 62, 660, 124);
@@ -239,8 +217,7 @@ export class MenuScene extends Phaser.Scene {
   /** Left column: play, host/join, rejoin and profile. */
   private drawActions(): void {
     label(this, MARGIN + 8, 148, 'PLAY', { size: 9, color: C.steel, letterSpacing: 2 });
-    const start = button(this, MARGIN, 166, COL_W, 50, '', () => this.start(), C.gold);
-    this.startLabel = start.text;
+    button(this, MARGIN, 166, COL_W, 50, 'ENTER THE ARENA  [ENTER]', () => this.start(), C.gold);
     button(this, MARGIN, 224, 121, 38, 'HOST  [H]', () => this.openNet('Host'), C.ice);
     button(this, MARGIN + 129, 224, 121, 38, 'JOIN  [J]', () => this.openNet('Join'), C.leaf);
 
@@ -262,112 +239,46 @@ export class MenuScene extends Phaser.Scene {
     button(this, MARGIN, y, COL_W, 36, 'PROFILE  [P]', () => this.openProfile(), C.gold);
   }
 
-  /** Right column: a compact class roster plus the selected class brief. */
-  private drawRoster(): void {
-    label(this, RIGHT_X + 2, 148, 'CHOOSE YOUR KNIGHT', { size: 9, color: C.steel, letterSpacing: 2 });
-    label(this, VIEW_W - MARGIN, 148, '1–4', { size: 9, color: C.steel, align: 'right' }).setOrigin(1, 0);
+  /** Right column: the one base body wearing the saved cosmetic loadout. */
+  private drawShowcase(): void {
+    label(this, RIGHT_X + 2, 148, 'YOUR KNIGHT', { size: 9, color: C.steel, letterSpacing: 2 });
+    label(this, VIEW_W - MARGIN, 148, 'P TO EDIT', { size: 9, color: C.steel, align: 'right' }).setOrigin(1, 0);
 
-    const look = loadProfile().look;
-    CLASS_LIST.forEach((def, i) => {
-      const x = RIGHT_X;
-      const y = ROSTER_Y + i * (ROW_H + ROW_GAP);
-      const bg = this.add.graphics();
-      this.cards.push(bg);
+    panel(this, RIGHT_X, 166, COL_W, 170, C.ink, 0.86);
+    const look = decodeLook(loadProfile().look);
+    ensurePlayerLook(this, loadProfile().look);
+    this.showcase = this.add
+      .image(RIGHT_X + 70, 252, playerKey('down', 'idle', 0, loadProfile().look))
+      .setScale(SHOWCASE_SCALE)
+      .setDepth(3);
 
-      ensurePlayerLook(this, def.id, look);
-      this.cardSprites.push(
-        this.add
-          .image(x + 28, y + ROW_H / 2, playerKey(def.id, 'down', 'idle', 0, look))
-          .setScale(PORTRAIT_SCALE)
-          .setDepth(3),
-      );
-      const name = label(this, x + 52, y + 6, def.name.toUpperCase(), {
-        size: 13,
-        color: def.color,
-        bold: true,
-        letterSpacing: 1,
+    const names = slotNames(look);
+    this.slotTexts = [];
+    for (let i = 0; i < names.length; i += 1) {
+      const text = label(this, RIGHT_X + 140, 188 + i * 20, names[i] ?? '', {
+        size: 9,
+        color: i === 0 ? C.gold : C.silver,
+        bold: i === 0,
       });
-      const role = label(this, x + 52, y + 24, def.role, { size: 8, color: C.silver });
-      const stats = label(this, x + 52, y + 37, `HP ${def.maxHp}   ·   SPD ${def.speed}`, {
-        size: 8,
-        color: C.bone,
-      });
-      this.cardTexts.push([name, role, stats]);
+      this.slotTexts.push(text);
+    }
 
-      const zone = this.add.zone(x, y, COL_W, ROW_H).setOrigin(0, 0).setInteractive({ useHandCursor: true });
-      zone.on('pointerdown', () => {
-        if (this.selected === i) {
-          Sfx.play('ui_confirm');
-          this.start();
-        } else {
-          this.selected = i;
-          Sfx.play('ui_click');
-          this.refreshCards();
-        }
-      });
-    });
-
-    panel(this, RIGHT_X, BRIEF_Y, COL_W, BRIEF_H, C.ink, 0.86);
-    label(this, RIGHT_X + 12, BRIEF_Y + 7, 'CLASS BRIEF', {
+    panel(this, RIGHT_X, BRIEF_Y - 40, COL_W, BRIEF_H + 10, C.ink, 0.86);
+    label(this, RIGHT_X + 12, BRIEF_Y - 33, 'ONE BODY, ENDLESS LOOKS', {
       size: 8,
       color: C.steel,
       letterSpacing: 1,
     });
-    this.passiveText = label(this, RIGHT_X + 12, BRIEF_Y + 21, '', {
-      size: 8,
-      color: C.silver,
-    })
+    label(
+      this,
+      RIGHT_X + 12,
+      BRIEF_Y - 18,
+      'Every knight shares the same body and stat line. Skins, outfits, headwear, faces, back gear and trails stack on top.',
+      { size: 8, color: C.silver },
+    )
       .setWordWrapWidth(COL_W - 24)
       .setLineSpacing(2);
-    this.skillText = label(this, RIGHT_X + 12, BRIEF_Y + 21, '', {
-      size: 8,
-      color: C.arcane,
-    })
-      .setWordWrapWidth(COL_W - 24)
-      .setLineSpacing(2);
-  }
-
-  private updateBrief(def: ClassDef): void {
-    this.passiveText.setText(`PASSIVE  ${def.passive}`);
-    this.skillText.setText(`SKILL  ${def.skill}`);
-    this.skillText.setY(this.passiveText.y + this.passiveText.height + 4);
-  }
-
-  private refreshCards(): void {
-    this.cards.forEach((g, i) => {
-      const def = CLASS_LIST[i];
-      if (!def) return;
-      const x = RIGHT_X;
-      const y = ROSTER_Y + i * (ROW_H + ROW_GAP);
-      const on = i === this.selected;
-      g.clear();
-      g.fillStyle(C.void, 0.42);
-      g.fillRoundedRect(x + 2, y + 3, COL_W, ROW_H, 11);
-      g.fillStyle(on ? 0x1d2532 : C.ink, on ? 0.97 : 0.84);
-      g.fillRoundedRect(x, y, COL_W, ROW_H, 11);
-      g.fillStyle(def.color, on ? 0.16 : 0.05);
-      g.fillRoundedRect(x + 3, y + 3, COL_W - 6, ROW_H - 6, 9);
-      g.fillStyle(on ? C.gold : def.color, on ? 1 : 0.45);
-      g.fillRoundedRect(x + 3, y + 9, 4, ROW_H - 18, 2);
-      g.lineStyle(on ? 2 : 1, on ? C.gold : def.color, on ? 1 : 0.4);
-      g.strokeRoundedRect(x + 0.75, y + 0.75, COL_W - 1.5, ROW_H - 1.5, 11);
-      g.fillStyle(on ? C.gold : C.steel, on ? 1 : 0.3);
-      g.fillCircle(x + COL_W - 16, y + ROW_H / 2, on ? 4.5 : 3);
-      for (const t of this.cardTexts[i] ?? []) t.setAlpha(on ? 1 : 0.7);
-    });
-
-    const def = CLASS_LIST[this.selected];
-    if (def) {
-      this.startLabel.setText(`SOLO AS ${def.name.toUpperCase()}  [ENTER]`);
-      this.updateBrief(def);
-    }
-    saveSettings({ classId: def?.id ?? 'knight' });
-  }
-
-  private move(dir: number): void {
-    this.selected = (this.selected + dir + 4) % 4;
-    Sfx.play('ui_click');
-    this.refreshCards();
+    button(this, RIGHT_X, BRIEF_Y + BRIEF_H - 26, COL_W, 30, 'EDIT LOOK  [P]', () => this.openProfile(), C.gold);
   }
 
   /** Bottom bar: sound/performance toggles, tools and keyboard hints. */
@@ -450,24 +361,27 @@ export class MenuScene extends Phaser.Scene {
 
   private openNet(key: 'Host' | 'Join'): void {
     Sfx.play('ui_click');
-    this.registry.set('classId', this.selectedClass());
     this.scene.start(key);
   }
 
-  private selectedClass(): ClassId {
-    return CLASS_LIST[this.selected]?.id ?? 'knight';
-  }
-
   private start(): void {
-    const def = CLASS_LIST[this.selected];
-    if (!def) return;
-    const id: ClassId = def.id;
-    saveSettings({ classId: id });
-    this.registry.set('classId', id);
     Sfx.play('ui_confirm');
     this.cameras.main.fadeOut(180, 11, 14, 20);
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
-      this.scene.start('Sandbox', { classId: id });
+      this.scene.start('Sandbox');
     });
   }
+}
+
+/** Short labels for every cosmetic slot, in LOOK_SLOTS order. */
+function slotNames(look: Look): string[] {
+  return [
+    getSkin(look.skin).name.toUpperCase(),
+    `OUTFIT  ${getOutfit(look.outfit).name}`,
+    `HEAD  ${getHeadwear(look.headwear).name}`,
+    `FACE  ${getFace(look.face).name}`,
+    `BACK  ${getBack(look.back).name}`,
+    `HAND  ${getHeld(look.held).name}`,
+    `TRAIL  ${getTrail(look.trail).name}`,
+  ];
 }

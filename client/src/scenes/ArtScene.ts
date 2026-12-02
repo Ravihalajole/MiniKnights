@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
-import { CLASS_LIST, CLASSES, VIEW_H, VIEW_W, WEAPON_LIST, type ClassId } from '@shared';
+import { VIEW_H, VIEW_W, WEAPON_LIST, encodeLook } from '@shared';
 import { C, RARITY_COLOR, css } from '../art/palette';
-import { DIRS, FRAMES, PLAYER_UI_SCALE, STATES, playerKey, weaponKey } from '../art/sprites';
+import { DIRS, FRAMES, PLAYER_UI_SCALE, STATES, ensurePlayerLook, playerKey, weaponKey } from '../art/sprites';
 import { ART_INV } from '../art/pixel';
 import { requiredKeys } from '../art/textures';
 import { Sfx } from '../audio/sfx';
@@ -10,12 +10,21 @@ import { centerUiCamera, uiLeft, uiRight } from '../view';
 
 const PAGES = ['CHARACTERS', 'WEAPONS', 'TILES & PROPS', 'EFFECTS'];
 
+/** Four ready-made looks that show the layered slots off. */
+const SAMPLE_LOOKS = [
+  encodeLook({}),
+  encodeLook({ skin: 1, outfit: 1, headwear: 1, face: 1, back: 1, held: 1, trail: 1 }),
+  encodeLook({ skin: 2, outfit: 3, headwear: 3, face: 4, back: 3, held: 2, trail: 2 }),
+  encodeLook({ skin: 3, outfit: 5, headwear: 4, face: 3, back: 2, held: 4, trail: 3 }),
+];
+const SAMPLE_NAMES = ['DEFAULT', 'SCOUT', 'ASTRAL', 'VANGUARD'];
+
 export class ArtScene extends Phaser.Scene {
   private page = 0;
-  private classId: ClassId = 'knight';
+  private lookIndex = 0;
   private content!: Phaser.GameObjects.Container;
   private pageText!: Phaser.GameObjects.Text;
-  private classText!: Phaser.GameObjects.Text;
+  private lookText!: Phaser.GameObjects.Text;
   private auditText!: Phaser.GameObjects.Text;
   private previewTimer: Phaser.Time.TimerEvent | null = null;
   private previewFrame = 0;
@@ -39,7 +48,7 @@ export class ArtScene extends Phaser.Scene {
 
     label(this, 24, 16, 'ART GALLERY', { size: 22, color: C.gold, bold: true, letterSpacing: 3 });
     this.pageText = label(this, 24, 46, '', { size: 11, color: C.silver, letterSpacing: 2 });
-    this.classText = label(this, 24, 62, '', { size: 9, color: C.steel });
+    this.lookText = label(this, 24, 62, '', { size: 9, color: C.steel });
     this.auditText = label(this, VIEW_W - 24, 18, '', { size: 10, color: C.leaf, align: 'right' }).setOrigin(1, 0);
 
     const prev = label(this, VIEW_W - 152, 48, '‹ PREV', { size: 11, color: C.silver }).setInteractive({ useHandCursor: true });
@@ -58,7 +67,7 @@ export class ArtScene extends Phaser.Scene {
     back.on('pointerover', () => back.setColor(css(C.gold)));
     back.on('pointerout', () => back.setColor(css(C.silver)));
 
-    label(this, 24, VIEW_H - 22, '← / →  PAGE   ·   1–4  CLASS   ·   ?scene=art', {
+    label(this, 24, VIEW_H - 22, '← / →  PAGE   ·   1–4  LOOK   ·   ?scene=art', {
       size: 9,
       color: C.steel,
     }).setOrigin(0, 1);
@@ -80,11 +89,9 @@ export class ArtScene extends Phaser.Scene {
       kb.on('keydown-RIGHT', () => this.turn(1));
       kb.on('keydown-D', () => this.turn(1));
       kb.on('keydown-ESC', () => this.scene.start('Menu'));
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < SAMPLE_LOOKS.length; i++) {
         kb.on(`keydown-${['ONE', 'TWO', 'THREE', 'FOUR'][i]}`, () => {
-          const def = CLASS_LIST[i];
-          if (!def) return;
-          this.classId = def.id;
+          this.lookIndex = i;
           if (this.page !== 0) this.page = 0;
           this.render();
         });
@@ -110,8 +117,10 @@ export class ArtScene extends Phaser.Scene {
     this.previewTimer?.remove();
     this.previewTimer = null;
     this.pageText.setText(`PAGE ${this.page + 1}/${PAGES.length} — ${PAGES[this.page]}`);
-    this.classText.setText(
-      this.page === 0 ? `class: ${CLASSES[this.classId].name} (1–4 to switch)` : '',
+    this.lookText.setText(
+      this.page === 0
+        ? `look: ${SAMPLE_NAMES[this.lookIndex]}  (1–4 to switch)`
+        : '',
     );
     if (this.page === 0) this.renderCharacters();
     else if (this.page === 1) this.renderWeapons();
@@ -126,22 +135,24 @@ export class ArtScene extends Phaser.Scene {
   }
 
   private renderCharacters(): void {
-    const def = CLASSES[this.classId];
-    this.addText(24, 88, def.name.toUpperCase(), 16, def.color, 0);
-    this.addText(24, 110, def.role, 10, C.silver, 0);
-    this.addText(24, 126, `HP ${def.maxHp}   SPEED ${def.speed}`, 9, C.bone, 0);
+    const lookValue = SAMPLE_LOOKS[this.lookIndex]!;
+    for (const value of SAMPLE_LOOKS) ensurePlayerLook(this, value);
 
-    this.addText(24, 152, 'PASSIVE', 8, C.gold, 0);
-    const passive = this.add
-      .text(24, 164, def.passive, textStyle({ size: 8, color: C.steel }))
-      .setWordWrapWidth(220);
-    this.content.add(passive);
+    this.addText(24, 88, 'ONE BASE BODY', 16, C.gold, 0);
+    this.addText(24, 110, 'Shared chibi rig · 7 cosmetic slots', 10, C.silver, 0);
+    this.addText(24, 126, 'BASE HP 120   SPEED 155   ·   skill modifies both', 9, C.bone, 0);
 
-    this.addText(24, 208, 'SKILL', 8, C.gold, 0);
-    const skill = this.add
-      .text(24, 220, `> ${def.skill}`, textStyle({ size: 8, color: C.silver }))
+    this.addText(24, 152, 'SLOTS', 8, C.gold, 0);
+    const slots = this.add
+      .text(24, 164, 'skin · outfit · headwear · face · back · held · trail', textStyle({ size: 8, color: C.steel }))
       .setWordWrapWidth(220);
-    this.content.add(skill);
+    this.content.add(slots);
+
+    this.addText(24, 208, 'ANIMATION', 8, C.gold, 0);
+    const anim = this.add
+      .text(24, 220, 'idle 4 · walk 8 · attack 1 · dash 1, drawn for down, up and side', textStyle({ size: 8, color: C.silver }))
+      .setWordWrapWidth(220);
+    this.content.add(anim);
 
     const x0 = 300;
     const colW = 44;
@@ -164,7 +175,7 @@ export class ArtScene extends Phaser.Scene {
       for (const state of STATES) {
         for (let f = 0; f < FRAMES[state]; f++) {
           const img = this.add
-            .image(x0 + c * colW + colW / 2, y, playerKey(this.classId, dir, state, f))
+            .image(x0 + c * colW + colW / 2, y, playerKey(dir, state, f, lookValue))
             .setScale(1.25 * PLAYER_UI_SCALE);
           this.content.add(img);
           c++;
@@ -172,15 +183,16 @@ export class ArtScene extends Phaser.Scene {
       }
     });
 
-    this.addText(24, 306, 'LIVE WALK PREVIEW  \u00b7  ALL CLASSES, ALL DIRECTIONS', 9, C.gold, 0);
+    this.addText(24, 306, 'LIVE WALK PREVIEW  \u00b7  EVERY LOOK, EVERY DIRECTION', 9, C.gold, 0);
     DIRS.forEach((dir, j) => this.addText(120 + j * 88, 320, dir.toUpperCase(), 7, C.steel));
     const previews: Phaser.GameObjects.Image[] = [];
-    CLASS_LIST.forEach((c, i) => {
+    SAMPLE_LOOKS.forEach((value, i) => {
       const y = 342 + i * 40;
-      this.addText(30, y - 6, c.name.toUpperCase(), 8, c.color, 0);
+      const on = i === this.lookIndex;
+      this.addText(30, y - 6, SAMPLE_NAMES[i]!, 8, on ? C.gold : C.silver, 0);
       DIRS.forEach((dir, j) => {
         const img = this.add
-          .image(120 + j * 88, y, playerKey(c.id, dir, 'walk', 0))
+          .image(120 + j * 88, y, playerKey(dir, 'walk', 0, value))
           .setScale(1.2 * PLAYER_UI_SCALE);
         previews.push(img);
         this.content.add(img);
@@ -194,10 +206,10 @@ export class ArtScene extends Phaser.Scene {
       callback: () => {
         this.previewFrame = (this.previewFrame + 1) % FRAMES.walk;
         let n = 0;
-        for (const c of CLASS_LIST) {
+        for (const value of SAMPLE_LOOKS) {
           for (const dir of DIRS) {
             const img = previews[n++];
-            img?.setTexture(playerKey(c.id, dir, 'walk', this.previewFrame));
+            img?.setTexture(playerKey(dir, 'walk', this.previewFrame, value));
           }
         }
       },

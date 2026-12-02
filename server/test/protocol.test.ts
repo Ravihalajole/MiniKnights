@@ -18,35 +18,40 @@ function validInput(overrides: Record<string, unknown> = {}) {
 
 describe('protocol guards', () => {
   it('accepts a valid hello and rejects a version mismatch', () => {
-    const ok = parseClientMessage({ t: 'hello', v: PROTOCOL_VERSION, name: '  Sir   Knight  ', classId: 'knight' });
+    const ok = parseClientMessage({ t: 'hello', v: PROTOCOL_VERSION, name: '  Sir   Knight  ', look: 0, skill: 0 });
     expect(ok.ok).toBe(true);
     if (ok.ok && ok.msg.t === 'hello') expect(ok.msg.name).toBe('Sir Knight');
 
-    const bad = parseClientMessage({ t: 'hello', v: 99, name: 'X', classId: 'knight' });
+    const bad = parseClientMessage({ t: 'hello', v: 99, name: 'X', look: 0, skill: 0 });
     expect(bad.ok).toBe(false);
     if (!bad.ok) expect(bad.code).toBe('VERSION');
   });
 
-  it('carries a validated avatar look in hello and profile edits', () => {
-    const look = encodeLook({ color: 2, pattern: 1, hat: 3 });
-    const hello = parseClientMessage({ t: 'hello', v: PROTOCOL_VERSION, name: 'Ace', classId: 'rogue', look });
+  it('carries a validated layered look and skill in hello and profile edits', () => {
+    const look = encodeLook({ skin: 2, outfit: 1, headwear: 3 });
+    const hello = parseClientMessage({ t: 'hello', v: PROTOCOL_VERSION, name: 'Ace', look, skill: 2 });
     expect(hello.ok).toBe(true);
-    if (hello.ok && hello.msg.t === 'hello') expect(hello.msg.look).toBe(look);
+    if (hello.ok && hello.msg.t === 'hello') {
+      expect(hello.msg.look).toBe(look);
+      expect(hello.msg.skill).toBe(2);
+    }
 
-    const badHello = parseClientMessage({ t: 'hello', v: PROTOCOL_VERSION, name: 'Ace', classId: 'rogue', look: 999 });
+    const badHello = parseClientMessage({ t: 'hello', v: PROTOCOL_VERSION, name: 'Ace', look: 0xfffffff });
     expect(badHello.ok).toBe(false);
 
-    const profile = parseClientMessage({ t: 'profile', name: '  New  Name ', classId: 'wizard', look });
+    const profile = parseClientMessage({ t: 'profile', name: '  New  Name ', look, skill: 1 });
     expect(profile.ok).toBe(true);
     if (profile.ok && profile.msg.t === 'profile') {
       expect(profile.msg.name).toBe('New Name');
-      expect(profile.msg.classId).toBe('wizard');
+      expect(profile.msg.skill).toBe(1);
       expect(profile.msg.look).toBe(look);
     }
 
     expect(parseClientMessage({ t: 'profile' }).ok).toBe(false);
-    expect(parseClientMessage({ t: 'profile', classId: 'ninja' }).ok).toBe(false);
     expect(parseClientMessage({ t: 'profile', look: -2 }).ok).toBe(false);
+    const badSkill = parseClientMessage({ t: 'profile', skill: 99 });
+    expect(badSkill.ok).toBe(true);
+    if (badSkill.ok && badSkill.msg.t === 'profile') expect(badSkill.msg.skill).toBe(0);
   });
 
   it('sanitizes names and validates room codes', () => {
@@ -106,7 +111,7 @@ describe('protocol guards', () => {
       if (shape === 0) frame = values[Math.floor(rand() * values.length)];
       else if (shape === 1) frame = { t: values[Math.floor(rand() * values.length)] };
       else if (shape === 2) frame = { t: 'input', seq: rand() * 1e12, mx: rand() * 10 - 5, my: rand() * 10 - 5, ax: rand() * 10 - 5, ay: rand() * 10 - 5, btn: rand() * 1e6, dt: rand() * 10 };
-      else if (shape === 3) frame = { t: 'hello', v: rand() * 4, name: rand().toString(36), classId: rand() > 0.5 ? 'knight' : 'nope', token: rand() > 0.8 ? 12345 : 'abc' };
+      else if (shape === 3) frame = { t: 'hello', v: rand() * 4, name: rand().toString(36), look: rand() > 0.5 ? 0 : 0xfffffff, token: rand() > 0.8 ? 12345 : 'abc' };
       else frame = { t: 'create', mode: rand() > 0.5 ? 'pvp' : 'x', maxPlayers: rand() * 10 };
       expect(() => parseClientMessage(frame)).not.toThrow();
     }
