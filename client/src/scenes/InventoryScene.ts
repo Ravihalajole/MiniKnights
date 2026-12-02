@@ -465,7 +465,8 @@ export class InventoryScene extends Phaser.Scene {
 
   private close(): void {
     Sfx.play('ui_confirm');
-    if (this.scene.isActive(this.from)) this.scene.resume(this.from);
+    // A paused scene is not `isActive`, so check for pause explicitly.
+    if (this.scene.isPaused(this.from)) this.scene.resume(this.from);
     this.scene.stop();
   }
 

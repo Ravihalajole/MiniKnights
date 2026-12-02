@@ -219,6 +219,8 @@ export interface IconButtonOpts {
   size?: number;
   iconSize?: number;
   active?: boolean;
+  /** Put the glyph on the left and the label beside it, like a list row. */
+  row?: boolean;
 }
 
 export interface IconButton {
@@ -264,22 +266,36 @@ export function iconButton(
   };
   draw(false);
 
-  const iconSize = opts.iconSize ?? (hasLabel ? Math.min(w, h) * 0.4 : Math.min(w, h) * 0.52);
-  const iconY = hasLabel ? y + h * 0.4 : y + h / 2;
+  const iconSize = opts.iconSize ?? (hasLabel ? Math.min(w, h) * (opts.row ? 0.42 : 0.4) : Math.min(w, h) * 0.52);
+  const iconX = opts.row ? x + 32 : x + w / 2;
+  const iconY = opts.row ? y + h / 2 : hasLabel ? y + h * 0.4 : y + h / 2;
   const icon = scene.add.graphics();
-  drawIcon(icon, name, x + w / 2, iconY, iconSize, accent);
+  drawIcon(icon, name, iconX, iconY, iconSize, accent);
 
+  const textX = opts.row ? x + 58 : x + w / 2;
+  const textOrigin = opts.row ? 0 : 0.5;
   let caption: Phaser.GameObjects.Text | undefined;
   let sub: Phaser.GameObjects.Text | undefined;
   if (opts.label !== undefined) {
+    const captionY = opts.row ? (opts.sub !== undefined ? y + h / 2 - 13 : y + h / 2) : y + h * 0.7;
     caption = scene.add
-      .text(x + w / 2, y + h * 0.7, opts.label, textStyle({ size: opts.size ?? 13, color: C.bone, bold: true, align: 'center' }))
-      .setOrigin(0.5);
+      .text(
+        textX,
+        captionY,
+        opts.label,
+        textStyle({ size: opts.size ?? 13, color: C.bone, bold: true, align: opts.row ? 'left' : 'center' }),
+      )
+      .setOrigin(textOrigin, opts.row ? 0 : 0.5);
   }
   if (opts.sub !== undefined) {
     sub = scene.add
-      .text(x + w / 2, y + h - 12, opts.sub, textStyle({ size: 8, color: C.steel, align: 'center', letterSpacing: 1 }))
-      .setOrigin(0.5);
+      .text(
+        textX,
+        opts.row ? y + h / 2 + 3 : y + h - 12,
+        opts.sub,
+        textStyle({ size: 8, color: C.steel, align: opts.row ? 'left' : 'center', letterSpacing: 1 }),
+      )
+      .setOrigin(textOrigin, opts.row ? 0 : 0.5);
   }
 
   const zone = scene.add.zone(x, y, w, h).setOrigin(0, 0).setInteractive({ useHandCursor: true });

@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { GAME_VERSION, VIEW_H, VIEW_W, levelInfo } from '@shared';
 import { C, css } from '../art/palette';
-import { ensurePlayerLook, paintLookThumb, playerKey } from '../art/sprites';
+import { paintLookThumb } from '../art/sprites';
 import { ART_INV } from '../art/pixel';
 import { Sfx } from '../audio/sfx';
 import { loadProfile } from '../profile';
@@ -17,14 +17,13 @@ import { centerUiCamera, uiLeft, uiRight, uiWidth } from '../view';
 /** Menu art is authored at 2000×1116; the design view is 960×540. */
 const ART_W = 2000;
 const ART_H = 1116;
-const HERO_SCALE = 3.35;
 
 /**
- * Minimal home screen: a large knight, one primary Play tile and compact icon
- * actions. Everything else lives in Inventory, Profile and Settings.
+ * Minimal home screen: one primary Play tile, host/join and rejoin, a profile
+ * chip and labelled inventory/bestiary actions. Everything else lives in the
+ * separate screens.
  */
 export class MenuScene extends Phaser.Scene {
-  private showcase?: Phaser.GameObjects.Image;
   private chipPortrait?: Phaser.GameObjects.Image;
   private chipName?: Phaser.GameObjects.Text;
   private chipLevel?: Phaser.GameObjects.Text;
@@ -45,7 +44,6 @@ export class MenuScene extends Phaser.Scene {
 
     this.drawBackdrop();
     this.drawTopBar();
-    this.drawHero();
     this.drawActions();
 
     const kb = this.input.keyboard;
@@ -61,7 +59,7 @@ export class MenuScene extends Phaser.Scene {
       kb.on('keydown-R', () => this.rejoin());
     }
 
-    this.refreshShowcase();
+    this.refreshChip();
     this.events.on(Phaser.Scenes.Events.RESUME, this.onResume, this);
     this.offJoinLink = onJoinTarget(() => this.consumeJoinLink());
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -74,7 +72,7 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private onResume(): void {
-    this.refreshShowcase();
+    this.refreshChip();
     this.consumeJoinLink();
   }
 
@@ -96,12 +94,10 @@ export class MenuScene extends Phaser.Scene {
     this.scene.start('Join', { code: target.code, host: target.host, auto: true });
   }
 
-  /** The profile may have changed while another screen was open. */
-  private refreshShowcase(): void {
+  /** The chip may have changed while another screen was open. */
+  private refreshChip(): void {
     const profile = loadProfile();
     const info = levelInfo(profile.stats.xp);
-    ensurePlayerLook(this, profile.look);
-    this.showcase?.setTexture(playerKey('down', 'idle', 0, profile.look));
     this.chipPortrait?.setTexture(paintLookThumb(this, profile.look));
     this.chipName?.setText(profile.name || 'KNIGHT');
     this.chipLevel?.setText(`LV ${info.level}`);
@@ -197,75 +193,28 @@ export class MenuScene extends Phaser.Scene {
       .setInteractive({ useHandCursor: true });
     chipZone.on('pointerdown', () => this.openProfile());
 
-    // Right-aligned toolbar.
-    const size = 52;
-    const gap = 10;
-    const right = uiRight() - 24;
-    const y = 26;
-    iconButton(this, right - size, y, size, size, 'gear', () => this.openSettings(), {
+    // Settings stays a compact icon in the top-right corner.
+    iconButton(this, uiRight() - 24 - 52, 26, 52, 52, 'gear', () => this.openSettings(), {
       accent: C.silver,
     });
-    iconButton(this, right - size * 2 - gap, y, size, size, 'book', () => this.openBestiary(), {
-      accent: C.ice,
-    });
-    iconButton(this, right - size * 3 - gap * 2, y, size, size, 'pack', () => this.openInventory(), {
+
+    // Labelled list actions on the left, under the player chip.
+    iconButton(this, 28, 146, 224, 62, 'pack', () => this.openInventory(), {
       accent: C.gold,
+      label: 'INVENTORY',
+      sub: 'SKINS · GEAR · FACES',
+      row: true,
+      iconSize: 26,
+      size: 13,
     });
-  }
-
-  private drawHero(): void {
-    const profile = loadProfile();
-    ensurePlayerLook(this, profile.look);
-
-    const cx = 340;
-    const baseY = 392;
-
-    const glow = this.add
-      .image(cx, baseY - 70, 'fx_glow')
-      .setTint(C.gold)
-      .setScale(3.4 * ART_INV, 2.2 * ART_INV)
-      .setAlpha(0.16)
-      .setBlendMode(Phaser.BlendModes.ADD);
-    this.tweens.add({ targets: glow, alpha: 0.26, duration: 2200, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-
-    const platform = this.add.graphics();
-    platform.fillStyle(C.void, 0.55);
-    platform.fillEllipse(cx, baseY + 18, 210, 46);
-    platform.fillStyle(C.gold, 0.12);
-    platform.fillEllipse(cx, baseY + 14, 176, 34);
-    platform.lineStyle(1.5, C.gold, 0.5);
-    platform.strokeEllipse(cx, baseY + 14, 176, 34);
-
-    this.showcase = this.add
-      .image(cx, baseY - 20, playerKey('down', 'idle', 0, profile.look))
-      .setOrigin(0.5, 1)
-      .setScale(HERO_SCALE)
-      .setDepth(3);
-
-    this.tweens.add({
-      targets: this.showcase,
-      y: baseY - 28,
-      duration: 2400,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.inOut',
+    iconButton(this, 28, 218, 224, 62, 'book', () => this.openBestiary(), {
+      accent: C.ice,
+      label: 'BESTIARY',
+      sub: 'ENEMIES · LORE',
+      row: true,
+      iconSize: 26,
+      size: 13,
     });
-
-    const info = levelInfo(profile.stats.xp);
-    label(this, cx, baseY + 48, profile.name || 'KNIGHT', {
-      size: 18,
-      color: C.white,
-      bold: true,
-      align: 'center',
-      stroke: C.void,
-      strokeThickness: 4,
-    }).setOrigin(0.5);
-    label(this, cx, baseY + 70, `LEVEL ${info.level}`, {
-      size: 10,
-      color: C.gold,
-      align: 'center',
-      letterSpacing: 2,
-    }).setOrigin(0.5);
   }
 
   private drawActions(): void {

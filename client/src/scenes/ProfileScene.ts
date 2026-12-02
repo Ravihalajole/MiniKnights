@@ -348,7 +348,8 @@ export class ProfileScene extends Phaser.Scene {
       session.net.send(msg);
     }
     Sfx.play('ui_confirm');
-    if (this.scene.isActive(this.from)) this.scene.resume(this.from);
+    // A paused scene is not `isActive`, so check for pause explicitly.
+    if (this.scene.isPaused(this.from)) this.scene.resume(this.from);
     this.scene.stop();
   }
 
