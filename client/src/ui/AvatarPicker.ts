@@ -32,9 +32,13 @@ const TABS_Y = 100;
 const TAB_H = 24;
 const GRID_Y = 136;
 const COLS = 5;
+const ROWS = 2;
+const PAGE_SIZE = COLS * ROWS;
 const CELL_W = 111;
 const CELL_H = 54;
 const ROW_GAP = 8;
+const PAGER_Y = GRID_Y + ROWS * (CELL_H + ROW_GAP) + 2;
+const PAGER_H = 22;
 
 function itemName(slot: LookSlot, id: number): string {
   switch (slot) {
@@ -65,6 +69,7 @@ export class AvatarPicker {
   private look: number;
   private level: number;
   private slot: LookSlot = 'skin';
+  private page = 0;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -73,6 +78,7 @@ export class AvatarPicker {
   ) {
     this.look = opts.look;
     this.level = opts.level;
+    this.page = this.pageOf(opts.look, this.slot);
     this.rebuild();
   }
 
@@ -91,7 +97,11 @@ export class AvatarPicker {
     this.destroy();
     const look = decodeLook(this.look);
     this.drawTabs();
-    this.drawGrid(look[this.slot]);
+    const items = lookSlotItems(this.slot);
+    const pages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+    this.page = Math.min(this.page, pages - 1);
+    this.drawGrid(items, look[this.slot]);
+    this.drawPager(items.length, pages);
     this.opts.onSummary(this.summary(look));
   }
 
@@ -122,15 +132,22 @@ export class AvatarPicker {
       zone.on('pointerdown', () => {
         if (this.slot === slot) return;
         this.slot = slot;
+        this.page = this.pageOf(this.look, slot);
         this.rebuild();
       });
       this.add(zone);
     });
   }
 
-  private drawGrid(activeId: number): void {
-    const items = lookSlotItems(this.slot);
-    items.forEach((item, i) => {
+  private pageOf(lookValue: number, slot: LookSlot): number {
+    const active = decodeLook(lookValue)[slot];
+    const index = lookSlotItems(slot).findIndex((item) => item.id === active);
+    return index < 0 ? 0 : Math.floor(index / PAGE_SIZE);
+  }
+
+  private drawGrid(items: readonly CosmeticDef[], activeId: number): void {
+    const start = this.page * PAGE_SIZE;
+    items.slice(start, start + PAGE_SIZE).forEach((item, i) => {
       const col = i % COLS;
       const row = Math.floor(i / COLS);
       const x = this.x + col * (CELL_W + GAP);
@@ -184,6 +201,52 @@ export class AvatarPicker {
       });
       this.add(zone);
     });
+  }
+
+  private drawPager(total: number, pages: number): void {
+    if (pages <= 1) return;
+    const width = this.width();
+    const arrowW = 54;
+    const draw = (x: number, w: number, text: string, on: boolean, action: () => void): void => {
+      const g = this.scene.add.graphics();
+      g.fillStyle(C.void, 0.55);
+      g.fillRoundedRect(x, PAGER_Y, w, PAGER_H, 6);
+      g.lineStyle(1, C.steel, 0.4);
+      g.strokeRoundedRect(x + 0.5, PAGER_Y + 0.5, w - 1, PAGER_H - 1, 6);
+      this.add(g);
+      this.add(
+        label(this.scene, x + w / 2, PAGER_Y + PAGER_H / 2, text, {
+          size: 9,
+          color: on ? C.gold : C.stone,
+          bold: on,
+          align: 'center',
+        }).setOrigin(0.5),
+      );
+      if (!on) return;
+      const zone = this.scene.add
+        .zone(x, PAGER_Y, w, PAGER_H)
+        .setOrigin(0, 0)
+        .setInteractive({ useHandCursor: true });
+      zone.on('pointerdown', action);
+      this.add(zone);
+    };
+
+    draw(this.x, arrowW, '◀ PREV', this.page > 0, () => {
+      this.page -= 1;
+      this.rebuild();
+    });
+    draw(this.x + width - arrowW, arrowW, 'NEXT ▶', this.page < pages - 1, () => {
+      this.page += 1;
+      this.rebuild();
+    });
+    this.add(
+      label(this.scene, this.x + width / 2, PAGER_Y + PAGER_H / 2, `${this.page + 1} / ${pages}  ·  ${total} ITEMS`, {
+        size: 8,
+        color: C.steel,
+        align: 'center',
+        letterSpacing: 1,
+      }).setOrigin(0.5),
+    );
   }
 
   private summary(look: Look): string {

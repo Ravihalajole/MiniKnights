@@ -104,8 +104,9 @@ Lobby → Arena vote → Round 1 → Perk draft (losers first) → Round 2 → .
 Every player controls the same chibi base body with the same base stats. Identity comes from
 two independent layers:
 
-- **Look** — seven cosmetic slots packed into one 28-bit value: skin, outfit, headwear, face,
-  back accessory, held item and trail. Each slot has 5–7 entries with level unlocks from 1 to 16.
+- **Look** — seven cosmetic slots packed into one 30-bit value: skin, outfit, headwear, face,
+  back accessory, held item and trail. The skin slot has 39 entries (six flat tones and 33
+  detailed patterns); the other slots have 5–7. Unlocks run from level 1 to 16.
 - **Skill** — one loadout index that nudges the shared stat line. Skills never change the body.
 
 Base stats: **120 HP**, **155 px/s**, server-authoritative in `/shared/character.ts` and

@@ -6,6 +6,7 @@ import {
   getHeadwear,
   getHeld,
   getOutfit,
+  getSkin,
   getTrail,
   type Look,
 } from '@shared';
@@ -21,6 +22,11 @@ import {
   roundedRectPath,
 } from './shapes';
 import type { Skeleton } from './skeleton';
+import { asDetailedSkin, getSkinRenderer } from './skinDetails';
+import './skinDetailsBatch1';
+import './skinDetailsBatch2';
+import './skinDetailsBatch3';
+import './skinDetailsBatch4';
 
 export type LayerFn = (
   ctx: CanvasRenderingContext2D,
@@ -173,6 +179,13 @@ function drawSingleLeg(
   drawCelEllipse(ctx, footCenterX, footY - footRy, footRx, footRy, ramp, outline);
 }
 
+// 2b. Detailed skin back overlay (tails, mini wings, hood drapes)
+export const layerSkinBack: LayerFn = (ctx, skeleton, palette, look, dir) => {
+  const skin = asDetailedSkin(getSkin(look.skin));
+  if (skin === null) return;
+  getSkinRenderer(skin.patternId)?.drawBackOverlay?.(ctx, skeleton, skin, palette, dir);
+};
+
 // 3. Legs & feet
 export const layerLegsFeet: LayerFn = (ctx, skeleton, palette, _look, dir) => {
   const o = palette.outline;
@@ -293,6 +306,12 @@ export const layerTorsoOutfit: LayerFn = (ctx, skeleton, palette, look, dir) => 
   }
 
   ctx.restore();
+
+  // Detailed skins paint over the base barrel, still clipped to the torso.
+  const skin = asDetailedSkin(getSkin(look.skin));
+  if (skin !== null) {
+    getSkinRenderer(skin.patternId)?.drawTorso?.(ctx, skeleton, skin, palette, dir);
+  }
 };
 
 // 5. Utility harness (two thin shoulder straps + waist band matching reference mannequin)
@@ -335,6 +354,13 @@ function drawSingleArm(
   drawCelCapsule(ctx, sx, sy, hx, hy, 1.9, ramp, outline);
   drawCelEllipse(ctx, hx, hy, 2.35, 2.15, ramp, outline, 1.05);
 }
+
+// 5b. Detailed skin torso overlay (zippers, collars, cuffs, buttons)
+export const layerSkinTorsoOverlay: LayerFn = (ctx, skeleton, palette, look, dir) => {
+  const skin = asDetailedSkin(getSkin(look.skin));
+  if (skin === null) return;
+  getSkinRenderer(skin.patternId)?.drawTorsoOverlay?.(ctx, skeleton, skin, palette, dir);
+};
 
 // 6. Arms & mitten hands
 export const layerArmsHands: LayerFn = (ctx, skeleton, palette, _look, dir) => {
@@ -460,13 +486,25 @@ export const layerHeldItem: LayerFn = (ctx, skeleton, palette, look, dir) => {
 };
 
 // 8. Head (oversized rounded egg-shaped head)
-export const layerHead: LayerFn = (ctx, skeleton, palette) => {
+export const layerHead: LayerFn = (ctx, skeleton, palette, look, dir) => {
   const { x: hx, y: hy } = skeleton.headCenter;
   ctx.save();
   ctx.translate(hx, hy);
   ctx.rotate(skeleton.headTilt);
   drawCelEgg(ctx, 0, 0, skeleton.headRx, skeleton.headRy, palette.body, palette.outline);
   ctx.restore();
+
+  const skin = asDetailedSkin(getSkin(look.skin));
+  if (skin !== null) {
+    getSkinRenderer(skin.patternId)?.drawHead?.(ctx, skeleton, skin, palette, dir);
+  }
+};
+
+// 8b. Detailed skin head overlay (hoods, ears, antennae, stems, collars)
+export const layerSkinHeadOverlay: LayerFn = (ctx, skeleton, palette, look, dir) => {
+  const skin = asDetailedSkin(getSkin(look.skin));
+  if (skin === null) return;
+  getSkinRenderer(skin.patternId)?.drawHeadOverlay?.(ctx, skeleton, skin, palette, dir);
 };
 
 // 9. Face (eyes / mouth / blush / visor variants; hidden in 'up' view)
@@ -791,13 +829,16 @@ const LAYERS_FRONT_OR_SIDE: readonly LayerFn[] = [
 // In 'up' (back) view, the back accessory renders over the torso/harness.
 const LAYERS_UP: readonly LayerFn[] = [
   layerGroundShadow,
+  layerSkinBack,
   layerLegsFeet,
   layerTorsoOutfit,
   layerHarness,
+  layerSkinTorsoOverlay,
   layerArmsHands,
   layerHeldItem,
   layerBackAccessory,
   layerHead,
+  layerSkinHeadOverlay,
   layerFace,
   layerHeadwear,
   layerFrontTrail,

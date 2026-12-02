@@ -16,6 +16,7 @@ import {
   getOutfit,
   getSkin,
   getTrail,
+  SKINS,
   isLookUnlocked,
   isSkillIndex,
   isValidLook,
@@ -65,7 +66,7 @@ describe('layered looks', () => {
     expect(fancy).toBeLessThanOrEqual(MAX_LOOK);
   });
 
-  it('keeps every slot index inside the four-bit range', () => {
+  it('keeps every slot index inside its bit range', () => {
     expect(decodeLook(encodeLook({ skin: 99 })).skin).toBe(lookSlotItems('skin').length - 1);
     expect(encodeLook(DEFAULT_LOOK)).toBe(0);
   });
@@ -94,6 +95,12 @@ describe('layered looks', () => {
     expect(isLookUnlocked('headwear', 4, 12)).toBe(false);
     expect(isLookUnlocked('headwear', 4, 13)).toBe(true);
     expect(isLookUnlocked('held', 6, 20)).toBe(true);
+  });
+
+  it('ships the six flat skins plus 33 detailed skins', () => {
+    expect(SKINS).toHaveLength(39);
+    expect(SKINS.filter((skin) => skin.patternId !== undefined)).toHaveLength(33);
+    for (const skin of SKINS) expect(skin.name).toBeTruthy();
   });
 
   it('gives every slot a named definition', () => {

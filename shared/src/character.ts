@@ -3,16 +3,16 @@
  * movement/health stats; identity comes from the layered cosmetic slots below.
  *
  * A "look" is packed into one integer so it can ride the wire alongside a
- * player without bloating snapshots. Each slot gets four bits, which leaves
- * room for up to sixteen entries per slot:
+ * player without bloating snapshots. Skin uses six bits for its 39 entries;
+ * every other slot gets four bits (up to sixteen entries):
  *
- *   bits  0-3   skin
- *   bits  4-7   outfit
- *   bits  8-11  headwear
- *   bits 12-15  face
- *   bits 16-19  back accessory
- *   bits 20-23  held item
- *   bits 24-27  trail
+ *   bits  0-5   skin
+ *   bits  6-9   outfit
+ *   bits 10-13  headwear
+ *   bits 14-17  face
+ *   bits 18-21  back accessory
+ *   bits 22-25  held item
+ *   bits 26-29  trail
  */
 
 export interface ToneRamp {
@@ -33,6 +33,12 @@ export interface CosmeticDef {
 export interface SkinDef extends CosmeticDef {
   readonly body: ToneRamp;
   readonly outline: string;
+  /** Client-only pattern renderer id; absent on the six flat-tone base skins. */
+  readonly patternId?: string;
+  /** Detail color used by the pattern renderer. */
+  readonly accent?: ToneRamp;
+  /** Optional third color for two-tone patterns. */
+  readonly secondary?: ToneRamp;
 }
 
 export type OutfitKind = 'mannequin' | 'tunic' | 'jacket' | 'robe' | 'vest' | 'poncho';
@@ -130,6 +136,366 @@ export const SKINS: readonly SkinDef[] = [
     unlockLevel: 16,
     body: { base: '#e2bd56', shadow: '#b89132', light: '#f7db83' },
     outline: '#382a10',
+  },
+  {
+    id: 6,
+    name: 'Strawberry Milk',
+    rarity: 'rare',
+    unlockLevel: 3,
+    patternId: 'strawberry_milk',
+    body: { base: '#fbd3df', shadow: '#ebb0c3', light: '#fff0f5' },
+    outline: '#5e2c3e',
+    accent: { base: '#e84d6a', shadow: '#bf324e', light: '#ff7a92' },
+    secondary: { base: '#6ab868', shadow: '#4a8f49', light: '#93d991' },
+  },
+  {
+    id: 7,
+    name: 'Frog Onesie',
+    rarity: 'rare',
+    unlockLevel: 4,
+    patternId: 'frog_onesie',
+    body: { base: '#7ec96b', shadow: '#5aa349', light: '#a7e695' },
+    outline: '#244021',
+    accent: { base: '#f5f0d5', shadow: '#d9d1b0', light: '#fffdf0' },
+    secondary: { base: '#f29ea9', shadow: '#d47986', light: '#ffc2ca' },
+  },
+  {
+    id: 8,
+    name: 'Knitted Plushie',
+    rarity: 'rare',
+    unlockLevel: 5,
+    patternId: 'knitted_plushie',
+    body: { base: '#e8d8c3', shadow: '#ccb79d', light: '#f7ede0' },
+    outline: '#4f3d2d',
+    accent: { base: '#c97b63', shadow: '#a35a43', light: '#e39b84' },
+    secondary: { base: '#8fa89b', shadow: '#6b8577', light: '#b2c9bd' },
+  },
+  {
+    id: 9,
+    name: 'Calico Cat',
+    rarity: 'common',
+    unlockLevel: 2,
+    patternId: 'calico_cat',
+    body: { base: '#f7f2e8', shadow: '#dfd6c5', light: '#ffffff' },
+    outline: '#362923',
+    accent: { base: '#e38c49', shadow: '#bd6a2d', light: '#f7ab6d' },
+    secondary: { base: '#4a403d', shadow: '#302826', light: '#695c58' },
+  },
+  {
+    id: 10,
+    name: 'Pastel Sunset Cloud',
+    rarity: 'epic',
+    unlockLevel: 10,
+    patternId: 'pastel_sunset',
+    body: { base: '#f7b7c6', shadow: '#d991a7', light: '#ffe0e8' },
+    outline: '#423154',
+    accent: { base: '#a59ce0', shadow: '#7f75bd', light: '#cbc4f5' },
+    secondary: { base: '#ffd49c', shadow: '#e0b072', light: '#ffebc9' },
+  },
+  {
+    id: 11,
+    name: 'Fuzzy Bumblebee',
+    rarity: 'rare',
+    unlockLevel: 6,
+    patternId: 'bumblebee',
+    body: { base: '#f7cf4d', shadow: '#d4a82a', light: '#ffe885' },
+    outline: '#2b241d',
+    accent: { base: '#38302c', shadow: '#211b18', light: '#574c47' },
+    secondary: { base: '#e3f4ff', shadow: '#b5d9f0', light: '#ffffff' },
+  },
+  {
+    id: 12,
+    name: 'Peach Fuzz',
+    rarity: 'common',
+    unlockLevel: 3,
+    patternId: 'peach_fuzz',
+    body: { base: '#ffbfa0', shadow: '#e39676', light: '#ffe0cf' },
+    outline: '#593026',
+    accent: { base: '#f78d99', shadow: '#d46875', light: '#ffb3bc' },
+    secondary: { base: '#79bd6a', shadow: '#559647', light: '#a3de95' },
+  },
+  {
+    id: 13,
+    name: 'Teddy Bear Fleece',
+    rarity: 'rare',
+    unlockLevel: 7,
+    patternId: 'teddy_fleece',
+    body: { base: '#ba8456', shadow: '#946238', light: '#d6a274' },
+    outline: '#3b2414',
+    accent: { base: '#ebd4b5', shadow: '#cbb08e', light: '#faecd7' },
+    secondary: { base: '#d96c6c', shadow: '#b04a4a', light: '#f29191' },
+  },
+  {
+    id: 14,
+    name: 'Bunny Pajama',
+    rarity: 'rare',
+    unlockLevel: 8,
+    patternId: 'bunny_pajama',
+    body: { base: '#c2dcf5', shadow: '#9bbad9', light: '#e3f1ff' },
+    outline: '#31445c',
+    accent: { base: '#f7c1d0', shadow: '#d99bae', light: '#ffe0e9' },
+    secondary: { base: '#ffffff', shadow: '#dbe6f2', light: '#ffffff' },
+  },
+  {
+    id: 15,
+    name: 'Sakura Blossom',
+    rarity: 'epic',
+    unlockLevel: 11,
+    patternId: 'sakura_blossom',
+    body: { base: '#fce4ec', shadow: '#e3c1cd', light: '#fff5f8' },
+    outline: '#4a2b36',
+    accent: { base: '#f59cb6', shadow: '#d47491', light: '#ffc2d4' },
+    secondary: { base: '#6e4944', shadow: '#4d302c', light: '#8f645e' },
+  },
+  {
+    id: 16,
+    name: 'Pink Axolotl Suit',
+    rarity: 'rare',
+    unlockLevel: 6,
+    patternId: 'pink_axolotl',
+    body: { base: '#ffb8d1', shadow: '#e38fae', light: '#ffd9e7' },
+    outline: '#59273b',
+    accent: { base: '#eb5489', shadow: '#bd3364', light: '#ff82ae' },
+    secondary: { base: '#fff0f5', shadow: '#e6cbd5', light: '#ffffff' },
+  },
+  {
+    id: 17,
+    name: 'Cardboard Box Armor',
+    rarity: 'common',
+    unlockLevel: 3,
+    patternId: 'cardboard_box',
+    body: { base: '#c99b6b', shadow: '#a17548', light: '#e0b88d' },
+    outline: '#3d2817',
+    accent: { base: '#e6d3a8', shadow: '#c4af82', light: '#f5e7c6' },
+    secondary: { base: '#7d4c2c', shadow: '#59331a', light: '#9e6844' },
+  },
+  {
+    id: 18,
+    name: 'Missing Texture',
+    rarity: 'epic',
+    unlockLevel: 12,
+    patternId: 'missing_texture',
+    body: { base: '#f024f0', shadow: '#ba12ba', light: '#ff70ff' },
+    outline: '#120d17',
+    accent: { base: '#1a1621', shadow: '#0d0a12', light: '#322b3d' },
+  },
+  {
+    id: 19,
+    name: 'Bubble Wrap Suit',
+    rarity: 'rare',
+    unlockLevel: 7,
+    patternId: 'bubble_wrap',
+    body: { base: '#d9eff5', shadow: '#b0d5e0', light: '#f2fcff' },
+    outline: '#365663',
+    accent: { base: '#ffffff', shadow: '#cbe4ed', light: '#ffffff' },
+  },
+  {
+    id: 20,
+    name: 'Giant Banana',
+    rarity: 'rare',
+    unlockLevel: 5,
+    patternId: 'giant_banana',
+    body: { base: '#fae04b', shadow: '#d9b926', light: '#fff28c' },
+    outline: '#423514',
+    accent: { base: '#6b4d2b', shadow: '#4a3319', light: '#8c6940' },
+    secondary: { base: '#b8d455', shadow: '#91ad34', light: '#d6ed82' },
+  },
+  {
+    id: 21,
+    name: 'Stick-Figure Doodle',
+    rarity: 'common',
+    unlockLevel: 4,
+    patternId: 'stick_doodle',
+    body: { base: '#faf9f5', shadow: '#e0ded5', light: '#ffffff' },
+    outline: '#1f1e24',
+    accent: { base: '#242329', shadow: '#121114', light: '#4a4854' },
+    secondary: { base: '#e05348', shadow: '#b5382f', light: '#f57c73' },
+  },
+  {
+    id: 22,
+    name: 'Crumpled Tin Foil',
+    rarity: 'rare',
+    unlockLevel: 9,
+    patternId: 'tin_foil',
+    body: { base: '#c4ccd6', shadow: '#8c96a3', light: '#edf2f7' },
+    outline: '#2e3540',
+    accent: { base: '#ffffff', shadow: '#a9b3bf', light: '#ffffff' },
+    secondary: { base: '#6f7987', shadow: '#515a66', light: '#939eab' },
+  },
+  {
+    id: 23,
+    name: 'Caution-Tape Mummy',
+    rarity: 'rare',
+    unlockLevel: 8,
+    patternId: 'caution_mummy',
+    body: { base: '#f5c72c', shadow: '#cca016', light: '#ffe16e' },
+    outline: '#242018',
+    accent: { base: '#26231e', shadow: '#14120f', light: '#423d35' },
+  },
+  {
+    id: 24,
+    name: 'Green Screen Suit',
+    rarity: 'epic',
+    unlockLevel: 11,
+    patternId: 'green_screen',
+    body: { base: '#00b844', shadow: '#008c33', light: '#3be072' },
+    outline: '#093819',
+    accent: { base: '#ffffff', shadow: '#c7f5d6', light: '#ffffff' },
+    secondary: { base: '#121c15', shadow: '#080d0a', light: '#2b3d30' },
+  },
+  {
+    id: 25,
+    name: 'Brick Wall',
+    rarity: 'common',
+    unlockLevel: 5,
+    patternId: 'brick_wall',
+    body: { base: '#b85442', shadow: '#8c392b', light: '#d67463' },
+    outline: '#361a15',
+    accent: { base: '#ded5c5', shadow: '#bfb5a4', light: '#f2ece1' },
+    secondary: { base: '#759e54', shadow: '#527537', light: '#9bc27a' },
+  },
+  {
+    id: 26,
+    name: 'Inflated Balloon Suit',
+    rarity: 'rare',
+    unlockLevel: 7,
+    patternId: 'balloon_sumo',
+    body: { base: '#f06478', shadow: '#c44155', light: '#ff96a5' },
+    outline: '#42161e',
+    accent: { base: '#fff5f7', shadow: '#e6cfd4', light: '#ffffff' },
+    secondary: { base: '#3d5894', shadow: '#263a69', light: '#5f7ec2' },
+  },
+  {
+    id: 27,
+    name: 'Wet Paint Splatters',
+    rarity: 'common',
+    unlockLevel: 4,
+    patternId: 'paint_splatters',
+    body: { base: '#f5f4f0', shadow: '#dbd8cf', light: '#ffffff' },
+    outline: '#2b2a30',
+    accent: { base: '#e84a5f', shadow: '#bd2f42', light: '#ff7a8c' },
+    secondary: { base: '#3ea8e6', shadow: '#237eb5', light: '#75caff' },
+  },
+  {
+    id: 28,
+    name: 'Fuzzy Monster Suit',
+    rarity: 'epic',
+    unlockLevel: 13,
+    patternId: 'fuzzy_monster',
+    body: { base: '#b594c7', shadow: '#8d6ba1', light: '#d6baf0' },
+    outline: '#2f1f3b',
+    accent: { base: '#f5e6d8', shadow: '#d9c4b0', light: '#fff7f0' },
+    secondary: { base: '#69c9b0', shadow: '#44a189', light: '#96ebd5' },
+  },
+  {
+    id: 29,
+    name: 'Liquid Chrome Y2K',
+    rarity: 'epic',
+    unlockLevel: 15,
+    patternId: 'liquid_chrome',
+    body: { base: '#b8c3d4', shadow: '#5e6b80', light: '#f5f9ff' },
+    outline: '#1e2430',
+    accent: { base: '#ffffff', shadow: '#8c9cb3', light: '#ffffff' },
+    secondary: { base: '#46546b', shadow: '#273142', light: '#7385a3' },
+  },
+  {
+    id: 30,
+    name: 'Baggy Streetwear Hoodie',
+    rarity: 'rare',
+    unlockLevel: 6,
+    patternId: 'streetwear_hoodie',
+    body: { base: '#3d424d', shadow: '#272b33', light: '#5a6170' },
+    outline: '#16181f',
+    accent: { base: '#e85d3f', shadow: '#bd3f24', light: '#ff856b' },
+    secondary: { base: '#e6e4dc', shadow: '#c2bfb4', light: '#ffffff' },
+  },
+  {
+    id: 31,
+    name: 'VHS Static Glitch',
+    rarity: 'epic',
+    unlockLevel: 14,
+    patternId: 'vhs_glitch',
+    body: { base: '#494e5c', shadow: '#2d313b', light: '#6e758a' },
+    outline: '#12131a',
+    accent: { base: '#3bf0e4', shadow: '#1fb5ab', light: '#99fff8' },
+    secondary: { base: '#ff3877', shadow: '#c41a50', light: '#ff85ab' },
+  },
+  {
+    id: 32,
+    name: 'Retro Low-Poly PS1',
+    rarity: 'epic',
+    unlockLevel: 12,
+    patternId: 'low_poly_ps1',
+    body: { base: '#7d8fa8', shadow: '#516178', light: '#a9bcd6' },
+    outline: '#1f2633',
+    accent: { base: '#e08b4f', shadow: '#b56731', light: '#f7b07c' },
+    secondary: { base: '#59a886', shadow: '#3a7d60', light: '#82cfa9' },
+  },
+  {
+    id: 33,
+    name: 'Holographic Foil',
+    rarity: 'epic',
+    unlockLevel: 16,
+    patternId: 'holo_foil',
+    body: { base: '#d9c7f7', shadow: '#b09bd6', light: '#f2ebff' },
+    outline: '#342c4a',
+    accent: { base: '#8ce6f5', shadow: '#5cbcd1', light: '#c9f8ff' },
+    secondary: { base: '#ffe28a', shadow: '#dbb856', light: '#fff4c4' },
+  },
+  {
+    id: 34,
+    name: 'Thermal Heat-Map',
+    rarity: 'epic',
+    unlockLevel: 15,
+    patternId: 'thermal_vision',
+    body: { base: '#34268c', shadow: '#1b1259', light: '#5746b8' },
+    outline: '#110a33',
+    accent: { base: '#f5425d', shadow: '#c2233b', light: '#ff7a8e' },
+    secondary: { base: '#ffe24d', shadow: '#f09c26', light: '#ffffff' },
+  },
+  {
+    id: 35,
+    name: 'Coquette Ribbon',
+    rarity: 'rare',
+    unlockLevel: 8,
+    patternId: 'coquette_ribbon',
+    body: { base: '#fcebf0', shadow: '#e3cbd3', light: '#ffffff' },
+    outline: '#593341',
+    accent: { base: '#f59ab5', shadow: '#d1718e', light: '#ffc4d6' },
+    secondary: { base: '#ffffff', shadow: '#e8dce0', light: '#ffffff' },
+  },
+  {
+    id: 36,
+    name: 'Cyberpunk Wireframe',
+    rarity: 'epic',
+    unlockLevel: 15,
+    patternId: 'cyber_wireframe',
+    body: { base: '#191d2e', shadow: '#0d101c', light: '#28304d' },
+    outline: '#3df5ff',
+    accent: { base: '#3df5ff', shadow: '#1ab8c4', light: '#b3fcff' },
+    secondary: { base: '#ff36ab', shadow: '#c4197c', light: '#ff8fd0' },
+  },
+  {
+    id: 37,
+    name: 'Meme-Collage Print',
+    rarity: 'rare',
+    unlockLevel: 9,
+    patternId: 'meme_collage',
+    body: { base: '#f2e8cf', shadow: '#d6c8a7', light: '#fff9eb' },
+    outline: '#242029',
+    accent: { base: '#ff595e', shadow: '#cf363b', light: '#ff8f92' },
+    secondary: { base: '#ffca3a', shadow: '#d6a218', light: '#ffe28a' },
+  },
+  {
+    id: 38,
+    name: 'Clean Beige Tracksuit',
+    rarity: 'common',
+    unlockLevel: 3,
+    patternId: 'beige_tracksuit',
+    body: { base: '#dfd3c3', shadow: '#c2b39f', light: '#f2eae0' },
+    outline: '#453c33',
+    accent: { base: '#f7f3ed', shadow: '#d9d1c5', light: '#ffffff' },
+    secondary: { base: '#9e8e7b', shadow: '#7a6c5b', light: '#bdad99' },
   },
 ];
 
@@ -400,12 +766,19 @@ export const DEFAULT_LOOK: Look = {
   trail: 0,
 };
 
-/** Four bits per slot. */
-export const LOOK_SLOT_BITS = 4;
-export const MAX_LOOK = 0xfffffff;
+/** Bit width per slot. Skin needs six bits for the 39-entry catalog; the rest use four. */
+const SLOT_BITS: Readonly<Record<LookSlot, number>> = {
+  skin: 6,
+  outfit: 4,
+  headwear: 4,
+  face: 4,
+  back: 4,
+  held: 4,
+  trail: 4,
+};
+export const MAX_LOOK = 0x3fffffff;
 
 const SLOT_ORDER: readonly LookSlot[] = ['skin', 'outfit', 'headwear', 'face', 'back', 'held', 'trail'];
-const SLOT_MASK = 0xf;
 
 export const LOOK_SLOTS: readonly { slot: LookSlot; label: string }[] = [
   { slot: 'skin', label: 'SKIN' },
@@ -438,11 +811,13 @@ export function lookSlotItems(slot: LookSlot): readonly CosmeticDef[] {
 
 export function encodeLook(look: Partial<Look>): number {
   let packed = 0;
-  for (let i = 0; i < SLOT_ORDER.length; i += 1) {
-    const slot = SLOT_ORDER[i]!;
+  let shift = 0;
+  for (const slot of SLOT_ORDER) {
     const items = lookSlotItems(slot);
     const value = clampIndex(look[slot] ?? 0, items.length - 1);
-    packed |= (value & SLOT_MASK) << (i * LOOK_SLOT_BITS);
+    const bits = SLOT_BITS[slot];
+    packed |= (value & ((1 << bits) - 1)) << shift;
+    shift += bits;
   }
   return packed;
 }
@@ -450,12 +825,13 @@ export function encodeLook(look: Partial<Look>): number {
 export function decodeLook(value: number): Look {
   const raw = Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0;
   const out: Look = { ...DEFAULT_LOOK };
-  for (let i = 0; i < SLOT_ORDER.length; i += 1) {
-    const slot = SLOT_ORDER[i]!;
+  let shift = 0;
+  for (const slot of SLOT_ORDER) {
     const items = lookSlotItems(slot);
-    const max = items.length - 1;
-    const slotValue = (raw >>> (i * LOOK_SLOT_BITS)) & SLOT_MASK;
-    out[slot] = Math.min(max, slotValue);
+    const bits = SLOT_BITS[slot];
+    const slotValue = (raw >>> shift) & ((1 << bits) - 1);
+    out[slot] = Math.min(items.length - 1, slotValue);
+    shift += bits;
   }
   return out;
 }

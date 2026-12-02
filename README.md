@@ -12,7 +12,7 @@ synthesized with Web Audio, and the home screen uses one painted backdrop
 - **PvP arena** — first to 5 rounds, perk draft between rounds, crates, hazards,
   sudden death, dash knockback and a slow-motion final kill.
 - **Co-op dungeon** — seeded floors, elites, bosses, revives and shrines.
-- **One body, many looks** — seven cosmetic slots, 41 cosmetics and four skill loadouts.
+- **One body, many looks** — seven cosmetic slots, 74 cosmetics (39 skins) and four skill loadouts.
 - **Player profile** — callsign, skill loadout, layered look, XP levels, unlocks and a
   lifetime stats card. Your look is shown to everyone in the lobby and in matches.
 
@@ -49,7 +49,7 @@ docs/      GDD, SRS, architecture, art/audio spec, roadmap
 
 ## Testing
 
-`npm run verify` runs TypeScript in strict mode and the Vitest suite (228 tests,
+`npm run verify` runs TypeScript in strict mode and the Vitest suite (229 tests,
 34 files): protocol fuzzing, dungeon/arena map validation, collision, weapons,
 perk matrix, co-op and PvP match flow, room lifecycle, host migration,
 reconnect, layered look packing and unlocks, skill stat lines, base-character
@@ -81,6 +81,6 @@ instead with `npm start`.
 Phases 1–5 are code-complete: movement, combat, procedural art/audio, co-op
 dungeon, PvP arena, and the networking stack. Phase 6 (Android packaging,
 performance, robustness, profile and cosmetics) is in progress at `0.9.0`; this
-release replaces the four-class system with one shared base body and 28-bit
-layered looks, plus a four-skill loadout. The physical multi-device gates need
+release replaces the four-class system with one shared base body and 30-bit
+layered looks (39 skins), plus a four-skill loadout. The physical multi-device gates need
 real phones.
