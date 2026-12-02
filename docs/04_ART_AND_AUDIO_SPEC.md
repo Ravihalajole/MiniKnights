@@ -285,18 +285,22 @@ The knight is the one class drawn from supplied art instead of the rig.
   Columns are `idle · walk 1 … walk 8 · dash`; rows are `front (down) · side · back (up)`.
   The figure is centred on `x=144` with the boot soles on `y=264` (the 44-unit ground line at 6×
   density), and the tallest pose is about 43 logical pixels.
-- **Source and generator:** `art-src/knight-1.png` is the generated 2752×1536 transparent sheet.
-  `tools/knight-sheet.py` finds the ten column bands and three row bands from the alpha
-  projection, crops each figure, hardens the alpha edge, scales every pose by one factor to
-  43 logical pixels, anchors it on the upper body and registers the boots on the ground line.
-  The side row is already drawn facing right, matching the rest of the game art, so it is used
-  as drawn (`--flip-row` exists for a source that faces the other way). Re-run the tool after
-  changing the source; the generated PNG is committed so the game never needs Python at build
-  or run time.
+- **Source and generator:** `art-src/knight-2.png` is the generated 3168×1344 sheet. It has a
+  baked transparency checker instead of real alpha, so `tools/knight-sheet.py` keys the neutral
+  light squares, erodes a pixel off the edge and then finds the ten column bands and three row
+  bands from the alpha projection. It crops each figure, hardens the alpha edge, scales every
+  pose by one factor to 43 logical pixels, anchors it on the upper body and registers the boots
+  on the ground line. The side row is already drawn facing right, matching the rest of the game
+  art, so it is used as drawn (`--flip-row` exists for a source that faces the other way).
+  Re-run the tool after changing the source; the generated PNG is committed so the game never
+  needs Python at build or run time.
 - **Runtime:** `bitmap.ts` maps `(dir, state, frame)` onto a cell and `drawImage`s the 288 px cell
   into the 48-unit frame. Walk uses eight distinct drawn frames in all three directions; idle
-  shares its single drawing across the four breath frames; the dash drawing doubles as the
-  braced attack pose.
+  shares its single drawing across the four breath frames. The front and back views hold each
+  walk frame 1.5× longer than the side view, because the stride is mostly hidden there and the
+  shared cadence read as a fast shuffle. The dash drawing doubles as the braced attack pose,
+  except for attacks facing away from the camera: the back-view dash reads as a crouch, so that
+  pose keeps the idle drawing.
 - **Dash effects:** the generated dash pose carries no baked speed lines or dust, so the sandbox
   dash burst draws a short ghost trail stepped back along the dash direction plus dust.
 - **Recolour:** after drawing, every pixel in the saturated blue armour band (hue 185–265°,
@@ -304,9 +308,9 @@ The knight is the one class drawn from supplied art instead of the rig.
   original lightness. Steel, the red crest, leather and the dark outline fall outside the band,
   so only the armour changes and every fold in the supplied shading survives. This is why the
   knight has no separate hat slot: the suit colour is the armour colour.
-- **Limitation:** the generated knight is slimmer and slightly taller-headed than the procedural
-  chibi classes, so it reads a little less chunky next to them. The walk cycle itself is now a
-  full eight-frame cycle in every direction.
+- **Limitation:** the generated knight is chunkier and slightly taller-headed than the procedural
+  chibi classes, so it reads a little broader next to them. The walk cycle itself is a full
+  eight-frame cycle in every direction, with the feet travelling through the stride.
 
 ### 3.5 Tile generation & autotiling
 

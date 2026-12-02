@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
 """Slice the generated knight sheet into the runtime sprite sheet.
 
-The source in ``art-src/knight-1.png`` is a transparent 10x3 sheet:
+The source in ``art-src/knight-2.png`` is a 10x3 sheet:
 
     columns   idle · walk 1 … walk 8 · dash
     rows      front (down) · side · back (up)
 
-The figures are separated by transparent gutters, so the script finds the
-column and row bands from the alpha projection instead of assuming an even
-grid.  Each figure is cropped to its own bounding box, scaled by one factor so
-every pose keeps the same size, anchored on its upper body and registered on
-the ground line.  The side row already faces right like the rest of the game
-art, so it is used as drawn; ``--flip-row`` can mirror a source row that was
-generated facing the other way.
+The figures are separated by gutters, so the script finds the column and row
+bands from the alpha projection instead of assuming an even grid.  Each figure
+is cropped to its own bounding box, scaled by one factor so every pose keeps
+the same size, anchored on its upper body and registered on the ground line.
+The side row already faces right like the rest of the game art, so it is used
+as drawn; ``--flip-row`` can mirror a source row that was generated facing the
+other way.
+
+The chosen render has a baked transparency checkerboard instead of real alpha.
+``_key_checkerboard`` removes the neutral light checker without touching the
+bluish steel, red crest or dark outline, and erodes one pixel so the edges do
+not keep a grey fringe.  A source that already has alpha is used as drawn.
 
 The output is committed and loaded at boot; the runtime only slices it.  The
 reference sheet is a build-time source and is never shipped.
@@ -30,7 +35,7 @@ import argparse
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -43,6 +48,13 @@ DASH_COL = 9
 
 # How many opaque pixels a column/row needs before it counts as content.
 CONTENT_MIN = 4
+
+# A baked transparency checker is neutral, light and low-contrast.  The steel
+# is bluish (blue-red above this), the crest and tabard are saturated, and the
+# outline is dark, so none of them match.
+CHECKER_MIN_LIGHT = 185
+CHECKER_MAX_BLUE_BIAS = 16
+CHECKER_MAX_SPREAD = 22
 
 
 def _runs(projection: np.ndarray, minimum: int) -> list[tuple[int, int]]:
@@ -73,6 +85,30 @@ def _upper_anchor(mask: np.ndarray) -> float:
     return float(xs[top].mean()) if top.any() else float(xs.mean())
 
 
+def _key_checkerboard(image: Image.Image) -> Image.Image:
+    """Turn a baked transparency checker into real alpha.
+
+    The generated render ships with a light grey/white checkerboard instead of
+    an alpha channel.  Those squares are neutral, light and low-contrast; the
+    knight's steel is bluish and its outline is dark, so this test keys the
+    background without punching holes in the art.  The one-pixel erosion trims
+    the antialiased fringe the key leaves behind.
+    """
+    rgb = image.convert("RGB")
+    a = np.array(rgb).astype(np.int16)
+    r, b = a[:, :, 0], a[:, :, 2]
+    low = a.min(axis=2)
+    high = a.max(axis=2)
+    background = (
+        (low > CHECKER_MIN_LIGHT)
+        & ((b - r) <= CHECKER_MAX_BLUE_BIAS)
+        & ((high - low) <= CHECKER_MAX_SPREAD)
+    )
+    alpha = Image.fromarray(np.where(background, 0, 255).astype(np.uint8), "L")
+    alpha = alpha.filter(ImageFilter.MinFilter(3))
+    return Image.merge("RGBA", (*rgb.split(), alpha))
+
+
 def build(
     source: Path,
     out: Path,
@@ -82,7 +118,8 @@ def build(
     target_h: float,
     flip_row: int,
 ) -> Image.Image:
-    image = Image.open(source).convert("RGBA")
+    raw = Image.open(source)
+    image = raw.convert("RGBA") if raw.mode in ("RGBA", "LA") else _key_checkerboard(raw)
     a = np.array(image)
     if int(a[:, :, 3].max()) == 0:
         raise SystemExit(f"{source} has no transparency; use the RGBA sheet")
@@ -141,7 +178,10 @@ def build(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--source", type=Path, default=ROOT / "art-src/knight-1.png", help="10x3 RGBA sheet"
+        "--source",
+        type=Path,
+        default=ROOT / "art-src/knight-2.png",
+        help="10x3 sheet with alpha or a baked checker background",
     )
     parser.add_argument(
         "--out", type=Path, default=ROOT / "client/public/art/knight-sheet.png"

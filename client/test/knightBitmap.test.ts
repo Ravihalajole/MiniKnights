@@ -10,6 +10,7 @@ import {
   KNIGHT_WALK_LAST,
   knightFrame,
   knightRow,
+  knightWalkTime,
 } from '../src/art/player/bitmap';
 import { FRAMES, type AnimState, type Dir } from '../src/art/player/pose';
 
@@ -29,8 +30,12 @@ describe('bitmap knight sheet', () => {
   it('uses the supplied idle, walk and dash columns', () => {
     expect(knightFrame('down', 'idle', 0).col).toBe(0);
     expect(knightFrame('side', 'idle', 3).col).toBe(0);
-    expect(knightFrame('up', 'attack', 0).col).toBe(KNIGHT_DASH_COL);
+    expect(knightFrame('down', 'attack', 0).col).toBe(KNIGHT_DASH_COL);
     expect(knightFrame('up', 'dash', 0).col).toBe(KNIGHT_DASH_COL);
+
+    // The back-view dash reads as a crouch, so an attack facing away from the
+    // camera keeps the idle drawing instead of showing it.
+    expect(knightFrame('up', 'attack', 0)).toEqual({ col: 0, row: 2 });
 
     // Eight drawn walk frames occupy columns 1..8 in every direction.
     const walk = Array.from({ length: FRAMES.walk }, (_, i) =>
@@ -39,6 +44,13 @@ describe('bitmap knight sheet', () => {
     expect(walk).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     expect(KNIGHT_WALK_FIRST).toBe(1);
     expect(KNIGHT_WALK_LAST).toBe(8);
+  });
+
+  it('holds the front and back walk frames longer than the side', () => {
+    const base = 0.09;
+    expect(knightWalkTime('side', base)).toBe(base);
+    expect(knightWalkTime('down', base)).toBeCloseTo(base * 1.5);
+    expect(knightWalkTime('up', base)).toBeCloseTo(base * 1.5);
   });
 
   it('keeps every pose inside the 10×3 sheet', () => {

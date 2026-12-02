@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import type { ClassId } from '@shared';
 import { FRAMES, PLAYER_DISPLAY_SCALE, PLAYER_SHADOW_Y, ensurePlayerLook, playerKey, weaponKey, type AnimState, type Dir } from '../art/sprites';
 import { ART_INV } from '../art/pixel';
+import { knightWalkTime } from '../art/player/bitmap';
 import { IDLE_FRAME_TIME, frameTime } from '../art/player/pose';
 import type { Player } from './Player';
 
@@ -53,9 +54,11 @@ export class PlayerView {
     const sin = Math.sin(p.aimAngle);
     const dir: Dir = Math.abs(sin) > 0.62 ? (sin < 0 ? 'up' : 'down') : 'side';
     const flipX = dir === 'side' && Math.cos(p.aimAngle) < 0;
+    const baseStep = frameTime('walk', speed);
+    const step = p.classId === 'knight' ? knightWalkTime(dir, baseStep) : baseStep;
     const frame =
       state === 'walk'
-        ? Math.floor(this.walkTimer / frameTime('walk', speed)) % FRAMES.walk
+        ? Math.floor(this.walkTimer / step) % FRAMES.walk
         : state === 'idle'
           ? Math.floor(this.idleTimer / IDLE_FRAME_TIME) % FRAMES.idle
           : 0;

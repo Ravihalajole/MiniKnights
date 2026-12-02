@@ -10,7 +10,7 @@
  * Every cell is 288×288 px, registered so the boot soles sit on y=264 (the
  * 44-unit ground line at 6× density) and the figure is centred on x=144. The
  * sheet is generated once by `tools/knight-sheet.py` from the generated sheet
- * in `art-src/knight-1.png`; runtime code only slices it, so the artwork is
+ * in `art-src/knight-2.png`; runtime code only slices it, so the artwork is
  * never redrawn.
  *
  * The walk cycle is eight drawn frames in every direction, so the knight no
@@ -57,7 +57,19 @@ export function knightRow(dir: Dir): number {
 }
 
 export function knightFrame(dir: Dir, state: AnimState, frame: number): KnightCell {
+  // The back-view dash drawing reads as a low crouch rather than an aimed
+  // shot, so an attack facing away from the camera keeps the idle drawing.
+  if (dir === 'up' && state === 'attack') return { col: 0, row: knightRow(dir) };
   return { col: knightCell(state, frame).col, row: knightRow(dir) };
+}
+
+/**
+ * Walk frame time for the knight. The drawn stride is mostly hidden in the
+ * front and back views, so the same cadence reads as a fast shuffle; those
+ * directions hold each frame longer. The side view keeps the shared timing.
+ */
+export function knightWalkTime(dir: Dir, base: number): number {
+  return dir === 'side' ? base : base * 1.5;
 }
 
 /**

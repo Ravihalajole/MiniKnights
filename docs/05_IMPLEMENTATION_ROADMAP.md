@@ -1316,13 +1316,17 @@ gameplay still use the 960×540 design units.
   `art/player/bitmap.ts` slices a cell into the 48-unit frame, plays eight
   distinct drawn walk frames in every direction and recolours the saturated
   blue armour band to the suit colour while preserving steel, the red crest,
-  leather and the outline. Hats are disabled for the knight; the great helm is
-  part of the bitmap. Chest patterns still overlay.
-- **Asset pipeline:** `art-src/knight-1.png` is the generated source and
-  `tools/knight-sheet.py` regenerates the committed sheet (find the ten column
-  and three row bands, harden alpha, scale every pose to 43 logical px and
-  register the soles on the 44-unit ground line; the side row already faces
-  right, matching the runtime flip for leftward aim).
+  leather and the outline. Front and back walk frames are held 1.5× longer
+  because the stride is hidden there; an attack facing away from the camera
+  keeps the idle drawing instead of the back-view crouch. Hats are disabled
+  for the knight; the great helm is part of the bitmap. Chest patterns still
+  overlay.
+- **Asset pipeline:** `art-src/knight-2.png` is the generated source. It has a
+  baked checker background, so `tools/knight-sheet.py` keys the neutral light
+  squares and erodes a pixel, then finds the ten column and three row bands,
+  hardens alpha, scales every pose to 43 logical px and registers the soles on
+  the 44-unit ground line (the side row already faces right, matching the
+  runtime flip for leftward aim).
   Runtime never reads the source or needs Python.
 - **Removed:** `art/player/knight.ts` and `knight-helm.ts`, the procedural
   knight fallback, the unused `PLAYER_WORLD_SCALE`, and the old 72 px sheet.

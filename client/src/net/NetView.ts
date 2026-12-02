@@ -3,6 +3,7 @@ import { CLASSES, ENT, ENT_FLAG, EV, RENDER_SCALE, type ClassId, type Ent, type 
 import { C } from '../art/palette';
 import { ART_INV } from '../art/pixel';
 import { FRAMES, PLAYER_DISPLAY_SCALE, PLAYER_SHADOW_Y, ensurePlayerLook, playerKey, weaponKey } from '../art/sprites';
+import { knightWalkTime } from '../art/player/bitmap';
 import { IDLE_FRAME_TIME, frameTime } from '../art/player/pose';
 import { Sfx } from '../audio/sfx';
 import { buzz } from '../haptics';
@@ -130,9 +131,11 @@ export class NetView {
     const dir = Math.abs(sin) > 0.62 ? (sin < 0 ? 'up' : 'down') : 'side';
     const flipX = dir === 'side' && Math.cos(aim) < 0;
     const animState = !alive || downed ? 'idle' : state === 2 ? 'dash' : speed > 12 ? 'walk' : 'idle';
+    const baseStep = frameTime('walk', speed);
+    const step = r.classId === 'knight' ? knightWalkTime(dir, baseStep) : baseStep;
     const frame =
       animState === 'walk'
-        ? Math.floor(r.anim / frameTime('walk', speed)) % FRAMES.walk
+        ? Math.floor(r.anim / step) % FRAMES.walk
         : animState === 'idle'
           ? Math.floor(r.anim / IDLE_FRAME_TIME) % FRAMES.idle
           : 0;
