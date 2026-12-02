@@ -6,7 +6,7 @@
 | Date | 2026-12-01 |
 | Style | Smooth chibi art, 2× backing store, rounded silhouettes, glossy visors, lit walls |
 | Asset source | Procedural at runtime (Canvas drawing + Web Audio synthesis), plus one painted menu backdrop and one bitmap knight sheet |
-| Binary assets | `client/public/art/knight-sheet.png` (1152×864, 288 px cells), `client/public/art/knight-side.png` (1152×144, eight 144 px side-walk cells) and `client/public/art/menu-hall.jpg`. The knight reference in `art-src/` is a build-time source, never shipped or loaded |
+| Binary assets | `client/public/art/knight-sheet.png` (2880×864, 10×3 cells of 288 px) and `client/public/art/menu-hall.jpg`. The knight source sheets in `art-src/` are build-time sources, never shipped or loaded |
 
 ---
 
@@ -163,9 +163,9 @@ Player avatars (see 3.4b for the rig that draws them):
 | death | 4 | 80 | no | 6-piece pixel burst, not a body animation |
 
 Each class has 3 directions × (4+8+1+1) = 42 logical frames. At 2× density each stored frame
-is 96×96, so all four default classes cost 168 textures ≈ 6.2 MB. The knight's side walk draws
-from the eight-frame rig strip; its front/back walk repeats the two drawn contacts across the
-eight keys. Weapon textures are separate (44×14 logical, 88×28 stored).
+is 96×96, so all four default classes cost 168 textures ≈ 6.2 MB. The knight's walk uses eight
+distinct drawn frames in every direction. Weapon textures are separate (44×14 logical,
+88×28 stored).
 
 **Enemies:** Slime (2 frames squash), Turret (3 rotation frames), Charger (4 walk), Archer (4
 walk + 2 shoot), Bomber (4 walk, fuse flash), Shielder (4 walk, shield 2 states), Summoner (4
@@ -262,15 +262,15 @@ leg pixel behind, and the side-view knees bend forward on each step.
 
 **Contact sheets:** `docs/screenshots/player-classes.png`, `player-walk.png`, `player-hats.png` and
 `player-scale.png` are rendered offline from the same frame code. The hat sheet covers the three
-procedural classes because the knight has no hat slot; the walk sheet uses the baked side-walk
-strip for the knight's side row.
+procedural classes because the knight has no hat slot; the walk sheet shows all eight drawn
+knight frames in each direction.
 
 **Tests:** `client/test/player.test.ts` asserts the frame table, distinct idle/walk poses, a
 planted foot on every walk frame, the ground line in all directions, profile leg separation,
 per-class signature materials, five distinct hats on the classes that have them, three patterns,
 the knight drawing the sheet exactly once and ignoring hat values, and the scale constants.
-`client/test/knightBitmap.test.ts` pins the 4×3 cell grid, the side-walk rig mapping, the walk
-contact fallback and the committed 1152×864 sheet / 1152×144 strip sizes.
+`client/test/knightBitmap.test.ts` pins the 10×3 cell grid, the eight walk columns, the
+dash/attack column and the committed 2880×864 sheet size.
 
 **Manual check (needs a device):** walk a full circle with each class — legs must alternate
 cleanly, the feet must not float, and the weapon hand must stay aligned. Browse every colour,
@@ -281,40 +281,32 @@ head in all three directions, and switching looks must not stutter.
 
 The knight is the one class drawn from supplied art instead of the rig.
 
-- **Sheet:** `client/public/art/knight-sheet.png` is 1152×864, a 4×3 grid of 288×288 cells.
-  Columns are `idle · walk A · walk B · dash`; rows are `front (down) · side · back (up)`.
+- **Sheet:** `client/public/art/knight-sheet.png` is 2880×864, a 10×3 grid of 288×288 cells.
+  Columns are `idle · walk 1 … walk 8 · dash`; rows are `front (down) · side · back (up)`.
   The figure is centred on `x=144` with the boot soles on `y=264` (the 44-unit ground line at 6×
   density), and the tallest pose is about 43 logical pixels.
-- **Side walk strip:** `client/public/art/knight-side.png` is 1152×144, eight 144 px cells. The
-  supplied side view only has two contacts, which read as a shuffle, so the generator cuts the
-  walk-A legs out of the sheet at the hip, swings them in opposite phase over an eight-frame
-  cycle and adds a small swing-phase foot lift and body bob. The upper body and pelvis band stay
-  rigid; the legs rotate around `(145, 230)` in the 288 px cell and the near leg is drawn last
-  for depth. The figure is registered to the same ground line, so the strip drops into the same
-  48-unit frame.
-- **Source and generator:** `art-src/knight-reference.png` is the painted 2000×1493 reference.
-  `tools/knight-sheet.py` crops each pose, hardens the alpha edge, scales the tallest body to
-  43 logical pixels and writes the runtime sheet plus the side strip. Re-run it after changing
-  the reference; the generated PNGs are committed so the game never needs Python at build or run
-  time.
+- **Source and generator:** `art-src/knight-1.png` is the generated 2752×1536 transparent sheet.
+  `tools/knight-sheet.py` finds the ten column bands and three row bands from the alpha
+  projection, crops each figure, hardens the alpha edge, scales every pose by one factor to
+  43 logical pixels, anchors it on the upper body and registers the boots on the ground line.
+  The side row is already drawn facing right, matching the rest of the game art, so it is used
+  as drawn (`--flip-row` exists for a source that faces the other way). Re-run the tool after
+  changing the source; the generated PNG is committed so the game never needs Python at build
+  or run time.
 - **Runtime:** `bitmap.ts` maps `(dir, state, frame)` onto a cell and `drawImage`s the 288 px cell
-  into the 48-unit frame. Side walk takes its eight frames from the rig strip; front/back walk
-  are carried by the two drawn contacts, held two frames each; the dash drawing doubles as the
-  braced attack pose. The strip is optional at paint time, so a missing file falls back to the
-  two side contacts instead of throwing.
-- **Dash cleanup:** the front dash cell has its baked speed lines and dust removed by the
-  generator, and the side dash is rebuilt as a clean lunge from the cutout parts. The back dash
-  keeps its baked lines because they cross the figure and cannot be erased without punching
-  holes. The sandbox dash burst draws a short ghost trail stepped back along the dash direction
-  plus dust, so the pose reads as a dash without baked effects.
+  into the 48-unit frame. Walk uses eight distinct drawn frames in all three directions; idle
+  shares its single drawing across the four breath frames; the dash drawing doubles as the
+  braced attack pose.
+- **Dash effects:** the generated dash pose carries no baked speed lines or dust, so the sandbox
+  dash burst draws a short ghost trail stepped back along the dash direction plus dust.
 - **Recolour:** after drawing, every pixel in the saturated blue armour band (hue 185–265°,
   saturation ≥ 0.42, lightness ≥ 0.11) takes the suit hue and saturation while keeping its
   original lightness. Steel, the red crest, leather and the dark outline fall outside the band,
   so only the armour changes and every fold in the supplied shading survives. This is why the
   knight has no separate hat slot: the suit colour is the armour colour.
-- **Limitation:** the supplied sheet has two walk contacts, so the knight's front/back walk is
-  less fluid than the procedural eight-pose cycle. Only the side view has the eight-frame rig.
-  That is an art-source limit, not a frame-table bug.
+- **Limitation:** the generated knight is slimmer and slightly taller-headed than the procedural
+  chibi classes, so it reads a little less chunky next to them. The walk cycle itself is now a
+  full eight-frame cycle in every direction.
 
 ### 3.5 Tile generation & autotiling
 

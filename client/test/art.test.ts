@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('phaser', () => ({ default: {} }));
 
 import { generateAllTextures, requiredKeys } from '../src/art/textures';
-import { KNIGHT_SHEET_KEY, KNIGHT_SIDE_KEY } from '../src/art/player/bitmap';
+import { KNIGHT_SHEET_KEY } from '../src/art/player/bitmap';
 import { ensurePlayerLook, paintPlayerPreview, playerKey } from '../src/art/sprites';
 import { DIRS, FRAMES, STATES } from '../src/art/sprites';
 import { encodeLook } from '@shared';
@@ -66,7 +66,7 @@ class FakeTexture {
 function fakeScene() {
   // The knight sheet is a loaded image, not a forged canvas texture, so seed
   // the cache with it and hand back a stand-in source image.
-  const keys = new Set<string>([KNIGHT_SHEET_KEY, KNIGHT_SIDE_KEY]);
+  const keys = new Set<string>([KNIGHT_SHEET_KEY]);
   const sheet = {};
   return {
     textures: {
@@ -77,9 +77,7 @@ function fakeScene() {
         return new FakeTexture();
       },
       get: (key: string) =>
-        key === KNIGHT_SHEET_KEY || key === KNIGHT_SIDE_KEY
-          ? { getSourceImage: () => sheet }
-          : undefined,
+        key === KNIGHT_SHEET_KEY ? { getSourceImage: () => sheet } : undefined,
     },
     // Exposed for assertions.
     _keys: keys,

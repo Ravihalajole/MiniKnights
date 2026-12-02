@@ -2,34 +2,33 @@
  * Plumed-knight sprite sheet.
  *
  * The knight is the one class drawn from a supplied bitmap instead of the
- * procedural rig: a 4×3 sheet of chibi frames.
+ * procedural rig: a 10×3 sheet of chibi frames.
  *
- *   columns  idle · walk A · walk B · dash
+ *   columns  idle · walk 1 … walk 8 · dash
  *   rows     front (down) · side · back (up)
  *
  * Every cell is 288×288 px, registered so the boot soles sit on y=264 (the
  * 44-unit ground line at 6× density) and the figure is centred on x=144. The
- * sheet is generated once by `tools/knight-sheet.py` from the painted
- * reference in `art-src/knight-reference.png`; runtime code only slices it, so
- * the artwork is never redrawn.
+ * sheet is generated once by `tools/knight-sheet.py` from the generated sheet
+ * in `art-src/knight-1.png`; runtime code only slices it, so the artwork is
+ * never redrawn.
  *
- * The supplied side walk only has two drawn contacts, which read as a shuffle.
- * The same tool cuts the side walk-A legs out of the sheet, swings them around
- * the hip and writes an eight-frame strip to `knight-side.png`. Side walk uses
- * that strip; every other pose still comes from the four-column sheet.
+ * The walk cycle is eight drawn frames in every direction, so the knight no
+ * longer repeats two contacts or borrows a cutout rig. The dash drawing
+ * doubles as the braced attack pose.
  */
 import type { AnimState, Dir } from './pose';
 
 export const KNIGHT_SHEET_KEY = 'knight-sheet';
 export const KNIGHT_SHEET_URL = 'art/knight-sheet.png';
 export const KNIGHT_CELL_PX = 288;
-export const KNIGHT_COLS = 4;
+export const KNIGHT_COLS = 10;
 export const KNIGHT_ROWS = 3;
 
-export const KNIGHT_SIDE_KEY = 'knight-side';
-export const KNIGHT_SIDE_URL = 'art/knight-side.png';
-export const KNIGHT_SIDE_CELL_PX = 144;
-export const KNIGHT_SIDE_FRAMES = 8;
+/** First and last walk columns, and the dash/attack column. */
+export const KNIGHT_WALK_FIRST = 1;
+export const KNIGHT_WALK_LAST = 8;
+export const KNIGHT_DASH_COL = 9;
 
 export interface KnightCell {
   col: number;
@@ -37,13 +36,16 @@ export interface KnightCell {
 }
 
 /**
- * Map a game animation pose onto the four supplied poses. Walk has two drawn
- * contacts, so they are held for two of the eight animation frames each. The
- * dash drawing doubles as the braced attack pose.
+ * Map a game animation pose onto the supplied columns: idle, eight walk
+ * frames, then the dash/attack pose. Idle still plays a four-frame breath at
+ * the runtime level, but all four frames share the single idle drawing.
  */
 export function knightCell(state: AnimState, frame: number): KnightCell {
-  if (state === 'walk') return { col: 1 + (Math.floor(frame / 2) % 2), row: 0 };
-  if (state === 'attack' || state === 'dash') return { col: 3, row: 0 };
+  if (state === 'walk') {
+    const count = KNIGHT_WALK_LAST - KNIGHT_WALK_FIRST + 1;
+    return { col: KNIGHT_WALK_FIRST + (Math.floor(frame) % count), row: 0 };
+  }
+  if (state === 'attack' || state === 'dash') return { col: KNIGHT_DASH_COL, row: 0 };
   return { col: 0, row: 0 };
 }
 
@@ -58,52 +60,20 @@ export function knightFrame(dir: Dir, state: AnimState, frame: number): KnightCe
   return { col: knightCell(state, frame).col, row: knightRow(dir) };
 }
 
-/** Side walk is the one animation taken from the baked eight-frame rig. */
-export function knightUsesSideWalk(dir: Dir, state: AnimState): boolean {
-  return dir === 'side' && state === 'walk';
-}
-
-/** Wrap a walk frame onto the eight rig cells. */
-export function knightSideWalkFrame(frame: number): number {
-  return ((frame % KNIGHT_SIDE_FRAMES) + KNIGHT_SIDE_FRAMES) % KNIGHT_SIDE_FRAMES;
-}
-
 /**
  * Draw one 48-unit knight frame from a cell of the sheet. The caller has
  * already scaled the context to the render density, so the destination is the
  * logical 48 px figure and the source cell is downsampled to match.
- *
- * `sideSheet` is the baked side walk strip. When it is present the side walk
- * frames come from it; otherwise the two-contact side walk on the main sheet
- * is used, so a missing strip degrades instead of throwing.
  */
 export function drawKnightBitmap(
   ctx: CanvasRenderingContext2D,
   sheet: CanvasImageSource,
-  sideSheet: CanvasImageSource | undefined,
   grid: number,
   dir: Dir,
   state: AnimState,
   frame: number,
   cloth: number,
 ): void {
-  if (sideSheet && knightUsesSideWalk(dir, state)) {
-    const cell = knightSideWalkFrame(frame);
-    ctx.drawImage(
-      sideSheet,
-      cell * KNIGHT_SIDE_CELL_PX,
-      0,
-      KNIGHT_SIDE_CELL_PX,
-      KNIGHT_SIDE_CELL_PX,
-      0,
-      0,
-      grid,
-      grid,
-    );
-    remapCloth(ctx, cloth);
-    return;
-  }
-
   const { col, row } = knightFrame(dir, state, frame);
   ctx.drawImage(
     sheet,

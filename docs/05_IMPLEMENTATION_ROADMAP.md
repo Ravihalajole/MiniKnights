@@ -1311,17 +1311,19 @@ gameplay still use the 960×540 design units.
   textures are forged at 2× and world sprites display at `ART_INV` (0.5).
   Render textures for the arena, dungeon rooms and wall shadows are also baked
   at 2×.
-- **Knight:** `client/public/art/knight-sheet.png` is a 1152×864, 4×3 grid of
-  288×288 cells (`idle · walk A · walk B · dash` × `front · side · back`).
-  `art/player/bitmap.ts` slices a cell into the 48-unit frame, maps eight walk
-  frames onto the two drawn contacts and recolours the saturated blue armour
-  band to the suit colour while preserving steel, the red crest, leather and
-  the outline. Hats are disabled for the knight; the great helm is part of the
-  bitmap. Chest patterns still overlay.
-- **Asset pipeline:** `art-src/knight-reference.png` is the painted source and
-  `tools/knight-sheet.py` regenerates the committed sheet (crop, harden alpha,
-  scale the tallest pose to 43 logical px, register the soles on the 44-unit
-  ground line). Runtime never reads the reference or needs Python.
+- **Knight:** `client/public/art/knight-sheet.png` is a 2880×864, 10×3 grid of
+  288×288 cells (`idle · walk 1 … walk 8 · dash` × `front · side · back`).
+  `art/player/bitmap.ts` slices a cell into the 48-unit frame, plays eight
+  distinct drawn walk frames in every direction and recolours the saturated
+  blue armour band to the suit colour while preserving steel, the red crest,
+  leather and the outline. Hats are disabled for the knight; the great helm is
+  part of the bitmap. Chest patterns still overlay.
+- **Asset pipeline:** `art-src/knight-1.png` is the generated source and
+  `tools/knight-sheet.py` regenerates the committed sheet (find the ten column
+  and three row bands, harden alpha, scale every pose to 43 logical px and
+  register the soles on the 44-unit ground line; the side row already faces
+  right, matching the runtime flip for leftward aim).
+  Runtime never reads the source or needs Python.
 - **Removed:** `art/player/knight.ts` and `knight-helm.ts`, the procedural
   knight fallback, the unused `PLAYER_WORLD_SCALE`, and the old 72 px sheet.
 - **Memory and boot:** 168 default frames are 96×96 RGBA (~6.2 MB); the profile
@@ -1339,9 +1341,10 @@ gameplay still use the 960×540 design units.
 
 - [x] `npm run verify` (236 tests / 35 files), typecheck clean.
 - [x] `npm run build` (Vite production build) succeeds.
-- [x] `client/test/knightBitmap.test.ts` pins the 4×3 grid, the 288 px cell and
-      the walk contact mapping; `player.test.ts` checks the knight draws the
-      sheet once, ignores hats and that memory stays under 8 MB.
+- [x] `client/test/knightBitmap.test.ts` pins the 10×3 grid, the 288 px cell,
+      the eight walk columns and the dash column; `player.test.ts` checks the
+      knight draws the sheet once, ignores hats and that memory stays under
+      8 MB.
 - [x] `docs/screenshots/player-*.png` regenerated from the real frame code at
       world 48 / UI 32 / portrait 288; the hat sheet covers the three classes
       that still have hats.

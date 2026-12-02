@@ -1,12 +1,7 @@
 import Phaser from 'phaser';
 import { VIEW_H, VIEW_W } from '@shared';
 import { C } from '../art/palette';
-import {
-  KNIGHT_SHEET_KEY,
-  KNIGHT_SHEET_URL,
-  KNIGHT_SIDE_KEY,
-  KNIGHT_SIDE_URL,
-} from '../art/player/bitmap';
+import { KNIGHT_SHEET_KEY, KNIGHT_SHEET_URL } from '../art/player/bitmap';
 import { generateAllTextures, requiredKeys, type AssetAudit } from '../art/textures';
 import { label, textStyle } from '../ui/theme';
 import { centerUiCamera, uiLeft, uiRight } from '../view';
@@ -23,9 +18,6 @@ export class BootScene extends Phaser.Scene {
     // code. Reload only when a previous Boot did not already cache it.
     if (!this.textures.exists(KNIGHT_SHEET_KEY)) {
       this.load.image(KNIGHT_SHEET_KEY, KNIGHT_SHEET_URL);
-    }
-    if (!this.textures.exists(KNIGHT_SIDE_KEY)) {
-      this.load.image(KNIGHT_SIDE_KEY, KNIGHT_SIDE_URL);
     }
   }
 
