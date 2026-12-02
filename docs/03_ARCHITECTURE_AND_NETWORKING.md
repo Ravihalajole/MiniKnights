@@ -168,7 +168,7 @@ MiniKnights/
 │   │   │   ├── ArenaView.ts    # arena tiles, props, live tile repaint
 │   │   │   ├── CameraRig.ts
 │   │   │   ├── Lighting.ts
-│   │   │   ├── Juice.ts        # shake, hit-stop, numbers, casings
+│   │   │   ├── Juice.ts        # hit-stop, numbers, casings, particles
 │   │   │   └── Minimap.ts
 │   │   ├── input/
 │   │   │   ├── InputRouter.ts  # merges touch + kb/m
@@ -315,7 +315,7 @@ code so the menu can rejoin in one tap.
 3. Send input (with last 3 frames for redundancy).
 4. Advance render clock; interpolate remote entities at `serverTime - 100ms`.
 5. Update view sprites, camera look-ahead, lighting RT (20 Hz), minimap (10 Hz).
-6. Draw HUD in `HudScene` (separate camera, no world shake).
+6. Draw HUD in `HudScene` (separate camera, unaffected by world effects).
 
 ### 3.3 Rendering budget
 
@@ -498,7 +498,7 @@ onSnapshot(snap):
 ```
 
 - Dash, reload and swap are **not** predicted for authority; they are predicted visually and
-  confirmed by `YouState`. If rejected (cooldown), the view snaps back with a small shake.
+  confirmed by `YouState`. If rejected (cooldown), the view snaps back with a brief flash.
 - Firing is predicted cosmetically (muzzle flash, recoil, sound) but bullets are spawned by the
   server. Local tracer is drawn immediately; the authoritative bullet replaces it when the
   snapshot arrives (same origin/direction, so no visual pop).

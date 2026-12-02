@@ -72,8 +72,8 @@ and all four scenes render with 155/155 generated textures and no console errors
 - The tile layer is a single 1536×1152 RenderTexture (not chunks) and lighting is a quarter-res
   CanvasTexture lightmap refreshed at 12.5 Hz — identical output on Canvas and WebGL.
 - Skills are listed on the class cards but the SKILL button stays disabled until Phase 4.
-- `?scene=juice` is folded into `?scene=sandbox`; juice is always on and shake/damage numbers are
-  settings toggles.
+- `?scene=juice` is folded into `?scene=sandbox`; juice is always on and damage numbers are a
+  settings toggle. Camera shake was removed in 0.9.0.
 
 ## P2-01 Scaffold
 
@@ -204,7 +204,7 @@ http://127.0.0.1:5173/?scene=sandbox
 - [x] Right-side FIRE (drag to aim), DASH with cooldown ring, SWAP, GRAB (SKILL disabled).
 - [x] WASD + mouse + LMB/Space/Q/R/F/T/1/2; keyboard/mouse ignored on coarse pointers.
 - [x] Landscape enforcement on web + safe-area insets.
-- [x] Settings: mute, volume, shake, damage numbers, auto-fire, low-perf mode, class.
+- [x] Settings: mute, volume, damage numbers, auto-fire, low-perf mode, skill.
 
 **DoD**
 
@@ -219,12 +219,12 @@ npm run dev:client -- --host 0.0.0.0
 
 ## P2-08 Game juice
 
-- [x] `Juice.ts`: trauma shake, hit-stop (sim freeze only), damage numbers, casings, dust,
-      afterimages, hit sparks, screen flash, death burst.
-- [x] Camera kick per weapon, explosion shake.
+- [x] `Juice.ts`: hit-stop (sim freeze only), damage numbers, casings, dust, afterimages,
+      hit sparks, screen flash, death burst.
+- [x] Camera kick per weapon and explosion flash.
 - [x] Floating damage numbers pooled and color-coded.
 - [x] Pickup bob + magnet, low-HP vignette, dash whoosh.
-- [x] Settings toggles for shake and damage numbers.
+- [x] Settings toggle for damage numbers.
 
 **DoD**
 
@@ -232,8 +232,8 @@ npm run dev:client -- --host 0.0.0.0
 http://127.0.0.1:5173/?scene=sandbox
 ```
 
-- [x] A shotgun hit produces flash, shake, hit-stop, damage numbers, casings and sparks.
-- [x] Turning shake off removes camera offset but keeps hit-stop.
+- [x] A shotgun hit produces flash, hit-stop, damage numbers, casings and sparks.
+- [x] Heavy hits keep hit-stop, flash and particles while the camera stays still.
 - [x] No effect drops the sandbox below 55 FPS on the test phone.
 
 ## P2-09 Performance & stability pass

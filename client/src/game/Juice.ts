@@ -40,7 +40,6 @@ export class Juice {
   private casings: Casing[] = [];
   private numbers: NumberFx[] = [];
   private hitStopMs = 0;
-  private shakeScale = 1;
   private showNumbers = true;
   private particleScale = 1;
   private casingsOn = true;
@@ -49,7 +48,6 @@ export class Juice {
     this.scene = scene;
     this.cam = cam;
     const settings = loadSettings();
-    this.shakeScale = settings.shake;
     this.showNumbers = settings.damageNumbers;
     const quality = qualityConfig();
     this.particleScale = quality.particleScale;
@@ -86,11 +84,6 @@ export class Juice {
 
   hitStop(ms: number): void {
     this.hitStopMs = Math.min(160, Math.max(this.hitStopMs, ms));
-  }
-
-  shake(power: number): void {
-    if (this.shakeScale <= 0) return;
-    this.cam.shake(90, Math.min(0.018, power * 0.01 * this.shakeScale));
   }
 
   flash(color: number = 0xffffff, alpha = 0.25, ms = 70): void {

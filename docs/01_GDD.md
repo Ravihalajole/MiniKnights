@@ -265,7 +265,7 @@ spawn, no sealed player, no crate blocking a door).
 
 A 3×3-tile stone golem with a glowing ribcage core. Arena is a 32×24 room with 4 pillars.
 
-- **Phase 1 (100–66%):** Slow chase. **Ground Slam** (telegraph 0.9 s, 140 px, 25 dmg, screenshake)
+- **Phase 1 (100–66%):** Slow chase. **Ground Slam** (telegraph 0.9 s, 140 px, 25 dmg)
   and **Pillar Throw** (rips a pillar out, throws it, 20 dmg, leaves rubble cover).
 - **Phase 2 (66–33%):** Adds **Summon** (2 Chargers + 1 Archer) every 12 s and a rotating
   **Laser Sweep** (1.4 s telegraph, 360° over 3 s, 15 dmg/tick). Core opens for 4 s after each
@@ -282,11 +282,11 @@ A 3×3-tile stone golem with a glowing ribcage core. Arena is a 32×24 room with
 
 | Effect | Spec |
 |---|---|
-| Screen shake | Trauma 0–1, decays 2.2/s, offset = trauma² × 6 px, rotation ±0.4°. Gunshot +0.06, hit +0.12, explosion +0.45, boss slam +0.6 |
 | Hit-stop | Freeze simulation (not rendering) for 35 ms on kill, 90 ms on shotgun hit, 140 ms on boss phase change. Capped at 1 per 120 ms |
 | Damage numbers | Pooled bitmap text, rise 28 px over 0.7 s, scale punch 1.4→1.0 in 80 ms; crits gold and 1.3× size |
 | Shell casings | 1 per shot (max 2 for shotguns), 0.8 s life, bounce once, spin, fade |
 | Muzzle flash | Additive radial sprite 60 ms + point light 70 ms |
+| Screen shake | None. The camera is fixed; heavy hits use hit-stop, flash and particles instead |
 | Hit spark | 5–8 particles along impact normal, 0.25 s, white→weapon color |
 | Blood/impact | Team-colored pixel burst (no red gore; keeps it toy-like), 6 particles |
 | Dash | 120 ms stretch/squash, 4 afterimages at 30 ms, dust puff both ends, whoosh SFX |
@@ -323,7 +323,7 @@ projectile trails capped at 6 px. When >50 projectiles, trails disable automatic
 ### 9.3 Accessibility
 
 - Colorblind-safe team palette (blue/orange/green/purple, plus distinct outline shapes).
-- Screen-shake intensity slider (0–100%), damage-number toggle, auto-fire toggle.
+- Damage-number toggle, auto-fire toggle and mute/volume.
 - Minimum touch target 44×44 dp; UI scales with a single `uiScale` derived from screen height.
 - No flashing above 3 Hz; slow-mo effects can be disabled.
 

@@ -301,13 +301,11 @@ export class NetGameScene extends Phaser.Scene {
         this.slowUntil = this.time.now + 1200;
         this.rig.focusZoom(1.35, 1500);
         this.juice.flash(C.white, 0.55, 450);
-        this.juice.shake(18);
       }
       if (e[0] === EV.Slowmo && !this.coop) {
         this.slowUntil = this.time.now + 1200;
         this.rig.focusZoom(1.35, 1500);
         this.juice.flash(C.white, 0.5, 380);
-        this.juice.shake(14);
         // Pitch-shifted stinger sells the time drop.
         Sfx.play('round_stinger', { pitch: 0.5 });
         Sfx.play('explosion', { pitch: 0.4, volume: 0.5 });

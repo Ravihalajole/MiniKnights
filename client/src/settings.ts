@@ -3,7 +3,6 @@ import type { ControlKey, ControlOffsets } from './input/controlLayout';
 export interface Settings {
   muted: boolean;
   volume: number;
-  shake: number;
   damageNumbers: boolean;
   autoFire: boolean;
   lowPerf: boolean;
@@ -27,7 +26,6 @@ const CONTROL_KEYS: ControlKey[] = ['fire', 'dash', 'swap', 'use'];
 const DEFAULTS: Settings = {
   muted: false,
   volume: 0.8,
-  shake: 1,
   damageNumbers: true,
   autoFire: false,
   lowPerf: false,

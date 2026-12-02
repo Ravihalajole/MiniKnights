@@ -331,7 +331,6 @@ if still < 45 → disable darkness layer, keep additive glows (low-perf mode).
 - Hit flash: white tint on sprite for 60 ms.
 - Damage vignette: 12% red screen edge for 150 ms (toggleable).
 - Slow-mo: desaturate 15% + white vignette + 1.35× zoom.
-- Screen shake: camera offset + tiny rotation (see GDD §8).
 - Heat shimmer near lava: 3 px sine offset on a 64 px strip (WebGL only, off on low-perf).
 
 ---
@@ -478,7 +477,7 @@ Derived without new recipes: `mimic` = `ui_error` + `explosion` pitched down; `b
 - [ ] Every cosmetic slot stacks correctly on the base body.
 - [ ] Every weapon has a distinct muzzle flash color and sound.
 - [ ] Lighting: torches flicker, projectiles glow, explosions light the room, lava glows.
-- [ ] Damage numbers, casings, dust and shake are visible but do not obscure combat.
+- [ ] Damage numbers, casings and dust are visible but do not obscure combat; the camera stays fixed.
 - [ ] 26 SFX trigger from a debug panel with no clicks, pops or silence.
 - [ ] Audio unlocks on first tap on Android; mute persists across reload.
 - [ ] No network requests for art/audio (DevTools check).

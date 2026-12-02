@@ -129,7 +129,6 @@ export class ArenaEntities {
         if (e[3] === 1) Sfx.play('ui_confirm', { pitch: 1.2 });
       } else if (kind === EV.Mimic) {
         juice.burst(e[1], e[2], 18, C.blood, 160, 0.5);
-        juice.shake(7);
         Sfx.play('crit_kill', { pitch: 1.15 });
       } else if (kind === EV.CrateBreak && e[3] === 1) {
         juice.burst(e[1], e[2], 10, C.gold, 120, 0.4);
@@ -158,11 +157,9 @@ export class ArenaEntities {
           this.scene.tweens.add({ targets: chip, alpha: 0, duration: 350, delay: 650 });
         } else {
           juice.dust(x, y, 6);
-          juice.shake(2);
         }
       } else if (kind === EV.Pulse) {
         juice.flash(C.ember, 0.16, 90);
-        juice.shake(4);
       } else if (kind === EV.Shove) {
         juice.dust(e[1], e[2], 5);
       } else if (kind === EV.Perk && e[4] === 1) {
@@ -170,7 +167,6 @@ export class ArenaEntities {
       } else if (kind === EV.Explosion && e[3] > 40) {
         juice.burst(e[1], e[2], 16, C.ember, 200, 0.5);
         juice.ring(e[1], e[2], C.ember, 1.6);
-        if (e[3] > 60) juice.shake(8);
       }
     }
     void localId;

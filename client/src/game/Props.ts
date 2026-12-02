@@ -125,7 +125,6 @@ export class PropSystem {
     e.dead = true;
     e.hp = 0;
     this.juice.hitStop(40);
-    this.juice.shake(2);
 
     if (e.def.kind === 'crate') {
       e.sprite.setTexture('crate_2');
@@ -154,7 +153,6 @@ export class PropSystem {
       });
       e.shadow?.setVisible(false);
       this.juice.burst(cx, cy, 14, C.stone, 200, 0.5, 'fx_pixel', 4);
-      this.juice.shake(4);
     } else {
       e.respawnAt = this.scene.time.now + 2600;
       this.scene.tweens.add({
@@ -185,7 +183,6 @@ export class PropSystem {
     this.juice.burst(x, y, 18, C.ember, 320, 0.5, 'fx_spark', 3);
     this.juice.burst(x, y, 8, C.silver, 80, 0.7, 'fx_smoke', 2);
     this.juice.ring(x, y, C.ember, 1.8);
-    this.juice.shake(10);
     this.juice.flash(C.ember, 0.35, 90);
     this.juice.hitStop(80);
     this.lighting.pulse(x, y, 240, C.ember, 320);

@@ -112,14 +112,12 @@ export class SandboxScene extends Phaser.Scene {
       onLaser: (def, x, y, angle) => this.onLaser(def, x, y, angle),
       onDash: (x, y, angle) => this.onDash(x, y, angle),
       onDamage: (amount, x, y) => {
-        this.juice.shake(3 + Math.min(6, amount * 0.2));
         this.juice.flash(C.blood, 0.22, 90);
         void x;
         void y;
       },
       onDeath: () => {
         this.deaths++;
-        this.juice.shake(12);
         this.juice.flash(C.blood, 0.4, 140);
         this.rig.punch(0.08);
         Sfx.play('crit_kill', { pitch: 0.8 });
@@ -236,8 +234,8 @@ export class SandboxScene extends Phaser.Scene {
     const angle = angles[0] ?? this.player.aimAngle;
     this.juice.muzzle(x, y, angle, def.glow, def.kind === 'pellet' ? 1.2 : 1);
     this.juice.casing(x, y, angle);
-    // Firing stays visually loud through muzzle flash, casings and sound, but
-    // never moves the camera. Damage and explosions still shake.
+    // Firing stays visually loud through muzzle flash, casings and sound; the
+    // camera stays fixed, and damage and explosions still flash and hit-stop.
     if (def.kind === 'arcane' || def.kind === 'grenade' || def.kind === 'flame' || def.kind === 'laser') {
       this.lighting.pulse(x, y, 90, def.glow, 150);
     }

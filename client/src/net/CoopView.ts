@@ -218,11 +218,9 @@ export class CoopView {
       if (kind === EV.Explosion) {
         juice.ring(e[1], e[2], C.ember, 1.8);
         juice.burst(e[1], e[2], 16, C.ember, 190, 0.5);
-        juice.shake(9);
         Sfx.play('explosion', { pitch: 1 });
       } else if (kind === EV.Spawn) {
         if (e[4] === BOSS.id) {
-          juice.shake(10);
           juice.flash(C.lava, 0.22, 220);
           Sfx.play('explosion', { pitch: 0.5 });
         }
@@ -231,12 +229,10 @@ export class CoopView {
         this.bossDeathAt = this.scene.time.now;
         juice.ring(e[1], e[2], C.lava, 3.2);
         juice.burst(e[1], e[2], 32, C.ember, 260, 0.7);
-        juice.shake(20);
         juice.flash(C.white, 0.5, 320);
         Sfx.play('explosion', { pitch: 0.55 });
       } else if (kind === EV.Slam) {
         juice.ring(e[1], e[2], C.ember, e[3] / 60);
-        juice.shake(14);
         juice.burst(e[1], e[2], 18, C.rust, 220, 0.5);
       } else if (kind === EV.Laser) {
         if (e[4] === 0) juice.ring(e[1], e[2], C.arcane, 1.2);
@@ -245,7 +241,6 @@ export class CoopView {
       } else if (kind === EV.Down) {
         juice.ring(e[1], e[2], C.blood, 1.4);
         juice.burst(e[1], e[2], 10, C.blood, 120, 0.4);
-        if (e[3] === localId) juice.shake(10);
       } else if (kind === EV.Revive) {
         juice.ring(e[1], e[2], C.leaf, 1.6);
         juice.burst(e[1], e[2], 14, C.leaf, 130, 0.5);
@@ -255,12 +250,10 @@ export class CoopView {
       } else if (kind === EV.RoomClear) {
         juice.ring(e[1], e[2], C.leaf, 2.2);
       } else if (kind === EV.BossPhase) {
-        juice.shake(16);
         juice.flash(C.ember, 0.3, 180);
         Sfx.play('explosion', { pitch: 0.8 });
       } else if (kind === EV.ShieldBreak) {
         juice.ring(e[1], e[2], C.ice, 2);
-        juice.shake(12);
       } else if (kind === EV.Victory) {
         juice.flash(C.gold, 0.5, 500);
       } else if (kind === EV.Defeat) {

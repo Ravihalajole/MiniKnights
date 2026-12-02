@@ -82,7 +82,6 @@ export class Loadout {
     this.cooldown = 0.25;
     this.swapTimer = 0.25;
     this.hooks.onSwap(this.def);
-    scene.cameras.main.shake(40, 0.001);
   }
 
   cycleWeapon(scene: Phaser.Scene): void {
@@ -93,7 +92,6 @@ export class Loadout {
     this.reloadTimer = 0;
     this.burstLeft = 0;
     this.hooks.onSwap(next);
-    scene.cameras.main.shake(40, 0.001);
   }
 
   refill(): void {

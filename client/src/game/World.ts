@@ -182,7 +182,6 @@ export class World {
         this.spikeCd = 0.6;
         player.takeDamage(SPIKE_DAMAGE, player.body.x, player.body.y, false);
         Sfx.play('trap', { pan: 0 });
-        this.juice.shake(3);
       }
     } else if (tile === Tile.Pad && this.padCd <= 0) {
       this.padCd = PAD_COOLDOWN;

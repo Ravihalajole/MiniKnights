@@ -138,7 +138,7 @@ over LAN via `ws://<ip>:8080/ws` and load the client from `http://<ip>:8080`.
 | FR-GAME-04 | Weapons MUST implement all stats in `01_GDD.md` §4 and be data-driven from `/shared/weapons.ts`. | Stat table test harness passes for all 14 |
 | FR-GAME-05 | Weapon swap MUST take 0.25 s and cancel reload; reload MUST be interruptible by dash. | Observed state transitions |
 | FR-GAME-06 | Projectiles MUST collide with walls, solid props, players/enemies per faction, and be despawned on lifetime/range expiry. | No projectile passes a wall |
-| FR-GAME-07 | Explosions MUST apply radial falloff damage, knockback, screen shake, and chain-detonate barrels within 90 px. | Barrel chain test destroys 3 barrels |
+| FR-GAME-07 | Explosions MUST apply radial falloff damage, knockback and chain-detonate barrels within 90 px, without moving the camera. | Barrel chain test destroys 3 barrels |
 | FR-GAME-08 | Destructible crates MUST drop health or ammo and play a break effect. | 10/10 crates drop loot |
 | FR-GAME-09 | Spike traps, lava, chasms, bushes, bounce pads, teleporters MUST behave per GDD §6.1. | Per-object test in sandbox |
 | FR-GAME-10 | Downed/revive MUST work in co-op: 20 s bleed-out, 2.5 s hold revive, 50% HP on revive. | Two-client revive test |
@@ -166,7 +166,7 @@ over LAN via `ws://<ip>:8080/ws` and load the client from `http://<ip>:8080`.
 | FR-UI-02 | UI MUST respect safe-area insets and scale with screen height (single `uiScale`). | Notch devices show no clipped HUD |
 | FR-UI-03 | HUD MUST show party HP / scoreboard, mini-map, ammo, dash cooldown, ping, wave or timer. | All elements visible in both modes |
 | FR-UI-04 | Pause MUST be host-controlled in multiplayer with a 3-2-1 resume countdown. | Non-host pause requests notify host |
-| FR-UI-05 | Settings MUST include shake intensity, damage numbers, auto-fire, mute, and low-perf mode, persisted locally. | Values survive app restart |
+| FR-UI-05 | Settings MUST include damage numbers, auto-fire, mute/volume and low-perf mode, persisted locally. | Values survive app restart |
 | FR-UI-06 | All interactive UI MUST have pressed/hover/disabled states and be operable with mouse and touch. | Manual pass |
 | FR-UI-07 | The profile MUST persist callsign, skill, the seven-slot layered look, XP and lifetime stats on the device, and survive an app restart. | `profile.test.ts`; relaunch check |
 | FR-UI-08 | Avatar cosmetics MUST unlock by profile level, and a locked item MUST never be equipped from a tampered save. | Look packing/unlock tests |
@@ -226,7 +226,7 @@ over LAN via `ws://<ip>:8080/ws` and load the client from `http://<ip>:8080`.
 | NFR-UX-01 | New player reaches gameplay in ≤45 s from app open (host or join). |
 | NFR-UX-02 | All text ≥14 px at 720p logical scale, contrast ratio ≥4.5:1 on HUD backgrounds. |
 | NFR-UX-03 | Colorblind-safe palette plus shape-coded team outlines; no information conveyed by color alone. |
-| NFR-UX-04 | Screen shake, slow-mo, and damage numbers individually disableable. |
+| NFR-UX-04 | Slow-mo and damage numbers are individually disableable; the camera never shakes. |
 | NFR-UX-05 | Touch targets ≥44×44 dp with ≥8 dp spacing. |
 
 ### 4.5 Maintainability (NFR-MNT)

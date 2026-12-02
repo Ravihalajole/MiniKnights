@@ -212,7 +212,6 @@ export class NetView {
         Sfx.play('hit', { pitch: 1.1 });
         if (amount > 0) juice.damageNumber(e[1], e[2] - 8, Math.round(amount), victim === localId ? C.blood : C.bone);
         if (victim === localId) {
-          juice.shake(4);
           juice.flash(C.blood, 0.2, 80);
           buzz(16, 90);
         }
@@ -221,7 +220,6 @@ export class NetView {
         juice.burst(e[1], e[2], 14, C.blood, 150, 0.5);
         Sfx.play('crit_kill', { pitch: 0.9 });
         if (e[4] === localId) {
-          juice.shake(12);
           juice.flash(C.blood, 0.38, 140);
         }
       } else if (kind === EV.Respawn) {
