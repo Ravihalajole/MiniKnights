@@ -56,7 +56,7 @@ export function createHttpHandler(manager: Manager): (req: IncomingMessage, res:
     }
 
     if (url.pathname === '/api/rooms') {
-      send(res, 200, JSON.stringify(manager.stats()), MIME['.json']!);
+      send(res, 200, JSON.stringify({ rooms: manager.discoveryRooms() }), MIME['.json']!);
       return;
     }
 

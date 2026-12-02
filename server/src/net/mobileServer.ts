@@ -70,6 +70,10 @@ export async function startMobileServer(options: MobileServerOptions = {}): Prom
       });
       return;
     }
+    if (url.pathname === '/api/rooms') {
+      json(res, 200, { rooms: manager.discoveryRooms() });
+      return;
+    }
     if (url.pathname === '/health') {
       const stats = manager.stats();
       json(res, 200, {

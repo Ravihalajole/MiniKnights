@@ -1,31 +1,35 @@
 # MiniKnights
 
-A LAN multiplayer 2D action game for Android and the browser. One authoritative
-Node process runs the match — inside the Android app when a phone hosts, or on a
-computer when one is available. Phones join over Wi-Fi or a hotspot with a
-four-letter room code. Every player controls the same smooth chibi base body;
-its outfit, headwear, face, back gear, held item and trail are layered on top
-procedurally at boot. FX and UI are generated the same way; all audio is
-synthesized with Web Audio, and the home screen uses one painted backdrop
-(`client/public/art/menu-hall.jpg`).
+A LAN multiplayer 2D action game for Android phones. One phone hosts the
+authoritative Node server inside the app; every other phone on the same Wi-Fi or
+hotspot taps the host's room from the **ROOMS NEARBY** list. There is no PC
+server, room code or address to type. Every player controls the same smooth
+chibi base body; its outfit, headwear, face, back gear, held item and trail are
+layered on top procedurally at boot. FX and UI are generated the same way; all
+audio is synthesized with Web Audio, and the home screen uses one painted
+backdrop (`client/public/art/menu-hall.jpg`).
 
 - **PvP arena** — first to 5 rounds, perk draft between rounds, crates, hazards,
   sudden death, dash knockback and a slow-motion final kill.
 - **Co-op dungeon** — seeded floors, elites, bosses, revives and shrines.
 - **One body, many looks** — seven cosmetic slots, 107 cosmetics (39 skins and 39 faces) and four skill loadouts.
-- **Player profile** — callsign, skill loadout, XP levels, lifetime stats and recent match
+- **Player profile** — name, skill loadout, XP levels, lifetime stats and recent match
   history. The separate inventory previews every skin, face and accessory, and only equips
   when you press the equip button. Your look is shown in the lobby and in matches.
 
-## Quick start
+## Quick start (development)
+
+The shipped product is the Android app; these commands are the browser dev
+harness used while working on the game.
 
 ```bash
 npm ci
 npm run dev          # server on :8080 + Vite with HMR
 ```
 
-Open `http://localhost:5173` on the host, or `http://<lan-ip>:8080` from a phone
-after `npm run build && npm start`.
+Open `http://localhost:5173` in a desktop browser for development. To try the
+phone-host flow, build the web client and open `http://<lan-ip>:8080` from a
+phone after `npm run build && npm start`; the app build itself embeds the server.
 
 | Command | Purpose |
 |---|---|
@@ -50,8 +54,8 @@ docs/      GDD, SRS, architecture, art/audio spec, roadmap
 
 ## Testing
 
-`npm run verify` runs TypeScript in strict mode and the Vitest suite (232 tests,
-34 files): protocol fuzzing, dungeon/arena map validation, collision, weapons,
+`npm run verify` runs TypeScript in strict mode and the full Vitest suite:
+protocol fuzzing, dungeon/arena map validation, collision, weapons,
 perk matrix, co-op and PvP match flow, room lifecycle, host migration,
 reconnect, layered look packing and unlocks, skill stat lines, base-character
 drawing, profile persistence/XP, quality tiers and snapshot budgets.
@@ -63,11 +67,10 @@ time, bandwidth, drops and memory.
 
 See **[README_ANDROID_BUILD.md](README_ANDROID_BUILD.md)**. The short version:
 push to GitHub, download the `miniknights-debug-apk` artifact from the Android
-APK workflow, and install it on the phones. One phone taps **CREATE ROOM** on the
-Host screen; other Android phones open **JOIN LAN** and pick the room from the
-automatic **ROOMS NEARBY** list. The lobby also shows a QR link, and the menu
-keeps a one-tap **REJOIN** button for rooms already played. A PC can host
-instead with `npm start`.
+APK workflow, and install it on the phones. One phone taps **HOST** and creates a
+room; other Android phones open **JOIN** and tap the room from the automatic
+**ROOMS NEARBY** list. There are no room codes, addresses or PC hosting steps —
+one phone is the server.
 
 ## Docs
 

@@ -348,8 +348,8 @@ Server ignores unknown fields. All numbers must be finite and within documented 
 type Mode = 'coop' | 'pvp';
 
 type C2S =
-  | { t: 'hello';   v: 4; name: string; look?: number; skill?: number; token?: string }
-  | { t: 'create';  mode: Mode; maxPlayers: number; mapId?: string }
+  | { t: 'hello';   v: 5; name: string; look?: number; skill?: number; token?: string }
+  | { t: 'create';  mode: Mode; mapId?: string }
   | { t: 'join';    code: string }
   | { t: 'profile'; name?: string; look?: number; skill?: number }  // lobby edits
   | { t: 'ready';   ready: boolean }
@@ -378,7 +378,7 @@ type C2S =
 
 ```ts
 type S2C =
-  | { t: 'welcome'; v: 4; playerId: number; token: string; tickRate: 30; snapRate: 15; serverTime: number; name: string }
+  | { t: 'welcome'; v: 5; playerId: number; token: string; tickRate: 30; snapRate: 15; serverTime: number; name: string }
   | { t: 'room';    room: RoomView; youId: number }
   | { t: 'start';   match: MatchStart }
   | { t: 'snap';    tick: number; ack: number; time: number; you: YouState; ents: Ent[]; ev: Ev[];
@@ -394,7 +394,7 @@ type S2C =
 ```ts
 interface RoomView {
   code: string; mode: Mode; hostId: number; state: 'lobby'|'playing'|'results';
-  mapId: string; maxPlayers: number; players: LobbyPlayer[];
+  mapId: string; players: LobbyPlayer[];
   arenaId?: string;                                // PvP: current vote (host tie-break)
   votes?: { playerId: number; arenaId: string }[]; // PvP: every ballot
 }
@@ -665,8 +665,6 @@ uses `console.warn/error` with a `[MK]` prefix and an in-game debug overlay (3-f
 | `TICK_RATE` | 30 | env/shared |
 | `SNAP_RATE` | 15 | shared |
 | `INTERP_DELAY_MS` | 100 | shared |
-| `MAX_PLAYERS_COOP` | 4 | shared |
-| `MAX_PLAYERS_PVP` | 6 | shared |
 | `ROOM_IDLE_TIMEOUT_MS` | 60000 | server |
 | `RECONNECT_WINDOW_MS` | 20000 | shared |
 | `MAX_MSG_PER_SEC` | 120 | server |

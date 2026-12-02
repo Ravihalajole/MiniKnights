@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
 import { DASH_COOLDOWN, VIEW_H, VIEW_W, WEAPONS, getSkill } from '@shared';
 import { C, css } from '../art/palette';
-import { ART_INV } from '../art/pixel';
 import { PLAYER_UI_SCALE, ensurePlayerLook, playerKey } from '../art/sprites';
 import { Minimap } from '../game/Minimap';
 import { TouchControls } from '../input/TouchControls';
@@ -14,7 +13,6 @@ export class HudScene extends Phaser.Scene {
   private sandbox!: SandboxScene;
   private hpBar!: Phaser.GameObjects.Graphics;
   private hpText!: Phaser.GameObjects.Text;
-  private nameText!: Phaser.GameObjects.Text;
   private weaponText!: Phaser.GameObjects.Text;
   private ammoText!: Phaser.GameObjects.Text;
   private slotTexts: Phaser.GameObjects.Text[] = [];
@@ -26,9 +24,6 @@ export class HudScene extends Phaser.Scene {
   private flash!: Phaser.GameObjects.Rectangle;
   private deathText!: Phaser.GameObjects.Text;
   private counterText!: Phaser.GameObjects.Text;
-  private fpsText!: Phaser.GameObjects.Text;
-  private crosshair!: Phaser.GameObjects.Image;
-  private debug = false;
   private lastHp = 1;
   private lastAmmo = -1;
   private lastWeapon = '';
@@ -48,7 +43,6 @@ export class HudScene extends Phaser.Scene {
     centerUiCamera(this.cameras.main);
     const skill = getSkill(this.sandbox.skill);
     const look = this.sandbox.look;
-    const coarse = navigator.maxTouchPoints > 0;
 
     panel(this, 18, 16, 262, 70, C.ink, 0.86);
     ensurePlayerLook(this, look);
@@ -56,7 +50,7 @@ export class HudScene extends Phaser.Scene {
       .image(46, 50, playerKey('down', 'idle', 0, look))
       .setScale(1.45 * PLAYER_UI_SCALE)
       .setDepth(2);
-    this.nameText = label(this, 78, 24, skill.name.toUpperCase(), {
+    label(this, 78, 24, skill.name.toUpperCase(), {
       size: 13,
       color: C.gold,
       bold: true,
@@ -75,11 +69,8 @@ export class HudScene extends Phaser.Scene {
     }
 
     this.counterText = label(this, VIEW_W - 162, 150, '', { size: 9, color: C.silver });
-    this.fpsText = label(this, 18, 112, '', { size: 10, color: C.leaf }).setVisible(false);
 
-    const hint = coarse
-      ? touchHint('DASH / SWAP / GRAB')
-      : 'WASD MOVE · MOUSE AIM · LMB FIRE · SPACE DASH · Q SWAP · R RELOAD · T CYCLE · F GRAB · ESC MENU';
+    const hint = touchHint('DASH / SWAP / GRAB');
     const hintText = label(this, VIEW_W / 2, VIEW_H - 14, hint, {
       size: 9,
       color: C.silver,
@@ -111,33 +102,16 @@ export class HudScene extends Phaser.Scene {
       .setDepth(910)
       .setVisible(false);
 
-    this.crosshair = this.add
-      .image(0, 0, 'fx_ring')
-      .setScale(0.2 * ART_INV)
-      .setAlpha(0.5)
-      .setDepth(920)
-      .setVisible(!coarse);
-
     this.touch = new TouchControls(this);
     this.touch.setEnabled('use', true);
 
     const menu = this.add
-      .text(22, 94, '‹ MENU  [ESC]', textStyle({ size: 10, color: C.silver }))
+      .text(22, 94, '‹ MENU', textStyle({ size: 10, color: C.silver }))
       .setDepth(950)
       .setInteractive({ useHandCursor: true });
     menu.on('pointerdown', () => this.sandbox.exitToMenu());
     menu.on('pointerover', () => menu.setColor(css(C.gold)));
     menu.on('pointerout', () => menu.setColor(css(C.silver)));
-
-    const kb = this.input.keyboard;
-    if (kb) {
-      kb.on('keydown', (event: KeyboardEvent) => {
-        if (event.key === '`') {
-          this.debug = !this.debug;
-          this.fpsText.setVisible(this.debug);
-        }
-      });
-    }
 
     this.lastHp = this.sandbox.player.hp;
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.touch.destroy());
@@ -228,17 +202,5 @@ export class HudScene extends Phaser.Scene {
     }
 
     this.touch.setDashRatio(1 - dashReady);
-    if (this.debug) {
-      const fps = this.game.loop.actualFps;
-      this.fpsText.setText(
-        `FPS ${fps.toFixed(0)}  PROJ ${sandbox.projectileCount}  POS ${p.body.x.toFixed(0)},${p.body.y.toFixed(0)}  DASH ${(p.body.dashCd * 1000).toFixed(0)}ms`,
-      );
-    }
-
-    if (this.crosshair.visible) {
-      const pointer = this.input.activePointer;
-      const world = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
-      this.crosshair.setPosition(world.x, world.y);
-    }
   }
 }

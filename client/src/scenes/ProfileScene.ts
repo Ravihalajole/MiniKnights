@@ -1,11 +1,11 @@
 import Phaser from 'phaser';
 import { SKILLS, VIEW_H, VIEW_W, levelInfo, sanitizeSkill, skillStats } from '@shared';
 import { C, css } from '../art/palette';
-import { FRAMES, PLAYER_TEX, paintPlayerPreview } from '../art/sprites';
+import { FRAMES, paintPlayerPreview } from '../art/sprites';
 import { Sfx } from '../audio/sfx';
 import { HtmlField } from '../net/HtmlField';
 import { session } from '../net/Session';
-import { loadProfile, profileLevel, saveProfile, type MatchRecord } from '../profile';
+import { loadProfile, sanitizeProfileName, saveProfile, type MatchRecord } from '../profile';
 import { iconButton } from '../ui/icons';
 import { button, label, panel } from '../ui/theme';
 import { centerUiCamera, uiWidth } from '../view';
@@ -17,19 +17,17 @@ const RIGHT_W = 572;
 const PREVIEW_SCALE = 0.92;
 
 /**
- * Player identity screen: animated character preview, callsign, skill loadout,
+ * Player identity screen: animated character preview, name, skill loadout,
  * lifetime stats and recent match history. Cosmetics live in the inventory.
  */
 export class ProfileScene extends Phaser.Scene {
   private from = 'Menu';
   private look = 0;
   private skill = 0;
-  private level = 1;
   private nameField!: HtmlField;
   private previewSprite!: Phaser.GameObjects.Image;
   private previewKeys: string[] = [];
   private previewFrame = 0;
-  private previewTimer: Phaser.Time.TimerEvent | null = null;
   private notice!: Phaser.GameObjects.Text;
   private noticeUntil = 0;
   private skillObjects: Phaser.GameObjects.GameObject[] = [];
@@ -44,7 +42,6 @@ export class ProfileScene extends Phaser.Scene {
     const selfInRoom = session.net.room?.players.find((p) => p.id === session.net.playerId);
     this.skill = this.from === 'Lobby' && selfInRoom ? selfInRoom.skill : saved.skill;
     this.look = saved.look;
-    this.level = profileLevel();
     this.previewKeys = [];
     this.previewFrame = 0;
     this.noticeUntil = 0;
@@ -81,9 +78,6 @@ export class ProfileScene extends Phaser.Scene {
 
     this.notice = label(this, RIGHT_X, 496, '', { size: 9, color: C.ember, bold: true });
 
-    this.input.keyboard?.on('keydown-ESC', () => this.close());
-    this.input.keyboard?.on('keydown-BACKSPACE', () => this.close());
-    this.input.keyboard?.on('keydown-ENTER', () => this.close());
     this.events.on(Phaser.Scenes.Events.RESUME, this.onResume, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.events.off(Phaser.Scenes.Events.RESUME, this.onResume, this);
@@ -126,7 +120,7 @@ export class ProfileScene extends Phaser.Scene {
       .setScale(PREVIEW_SCALE)
       .setDepth(2);
     this.refreshPreview();
-    this.previewTimer = this.time.addEvent({
+    this.time.addEvent({
       delay: 460,
       loop: true,
       callback: () => {
@@ -137,7 +131,6 @@ export class ProfileScene extends Phaser.Scene {
     });
 
     const info = levelInfo(loadProfile().stats.xp);
-    this.level = info.level;
     label(this, LEFT_X + 22, 386, `LEVEL ${info.level}`, {
       size: 16,
       color: C.ice,
@@ -166,9 +159,10 @@ export class ProfileScene extends Phaser.Scene {
   }
 
   private drawIdentity(): void {
-    label(this, RIGHT_X, 92, 'CALLSIGN', { size: 9, color: C.steel, letterSpacing: 1 });
+    label(this, RIGHT_X, 92, 'NAME', { size: 9, color: C.steel, letterSpacing: 1 });
     this.nameField = new HtmlField(this, RIGHT_X, 110, 300, 38, {
-      maxLength: 12,
+      // 24 UTF-16 units leaves room for 12 emoji; save trims to 12 code points.
+      maxLength: 24,
       placeholder: 'Your name',
     });
     this.nameField.value = loadProfile().name;
@@ -176,7 +170,7 @@ export class ProfileScene extends Phaser.Scene {
 
     button(this, RIGHT_X + RIGHT_W - 150, 110, 150, 38, 'SAVE NAME', () => {
       this.commitName();
-      this.warn('CALLSIGN SAVED');
+      this.warn('NAME SAVED');
     }, C.gold);
   }
 
@@ -312,7 +306,13 @@ export class ProfileScene extends Phaser.Scene {
   }
 
   private commitName(): void {
-    saveProfile({ name: this.nameField.value });
+    const next = sanitizeProfileName(this.nameField.value);
+    if (!next) {
+      this.nameField.value = loadProfile().name;
+      this.warn('NAME CANNOT BE EMPTY');
+      return;
+    }
+    saveProfile({ name: next });
   }
 
   private setSkill(index: number): void {

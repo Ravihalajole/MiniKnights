@@ -48,9 +48,7 @@ export class Loadout {
     this.cooldown = Math.max(0, this.cooldown - dt);
     this.swapTimer = Math.max(0, this.swapTimer - dt);
 
-    if (input.slotPressed !== null && input.slotPressed !== this.active) this.swapTo(input.slotPressed, scene);
-    else if (input.swapPressed) this.swapTo(this.active === 0 ? 1 : 0, scene);
-    else if (input.cycleWeaponPressed) this.cycleWeapon(scene);
+    if (input.swapPressed) this.swapTo(this.active === 0 ? 1 : 0, scene);
 
     if (this.reloadTimer > 0) {
       this.reloadTimer -= dt;
@@ -82,16 +80,6 @@ export class Loadout {
     this.cooldown = 0.25;
     this.swapTimer = 0.25;
     this.hooks.onSwap(this.def);
-  }
-
-  cycleWeapon(scene: Phaser.Scene): void {
-    const idx = WEAPON_LIST.findIndex((w) => w.id === this.slots[0].id);
-    const next = WEAPON_LIST[(idx + 1) % WEAPON_LIST.length] as WeaponDef;
-    this.slots[0] = { id: next.id, ammo: next.mag, reserve: RESERVE };
-    this.active = 0;
-    this.reloadTimer = 0;
-    this.burstLeft = 0;
-    this.hooks.onSwap(next);
   }
 
   refill(): void {

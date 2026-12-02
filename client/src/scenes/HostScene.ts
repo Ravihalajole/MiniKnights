@@ -1,21 +1,12 @@
 import Phaser from 'phaser';
-import { MAX_PLAYERS_PVP, VIEW_H, VIEW_W, decodeLook, type Mode } from '@shared';
-import { C, css } from '../art/palette';
+import { VIEW_H, VIEW_W, roomName, type Mode } from '@shared';
+import { C } from '../art/palette';
 import { Sfx } from '../audio/sfx';
-import { loadProfile } from '../profile';
-import {
-  applyHostAddress,
-  defaultName,
-  loadHostAddress,
-  loadPlayerName,
-  needsServerAddress,
-  savePlayerName,
-} from '../net/NetClient';
-import { guestHint, isLoopbackAddress, phoneHostAddress } from '../net/phonehost';
-import { phoneHostSupported, startPhoneHost } from '../native';
-import { HtmlField } from '../net/HtmlField';
+import { loadProfile, sanitizeProfileName } from '../profile';
 import { session } from '../net/Session';
-import { drawIcon, iconButton, type IconName } from '../ui/icons';
+import { phoneHostAddress } from '../net/phonehost';
+import { phoneHostSupported, startPhoneHost } from '../native';
+import { drawIcon, iconButton, type IconButton } from '../ui/icons';
 import { button, label, panel } from '../ui/theme';
 import { centerUiCamera, uiWidth } from '../view';
 
@@ -28,40 +19,39 @@ const BODY_H = 332;
 const PAD = 24;
 
 /**
- * Host setup. A live room summary on the left, one short form on the right and
- * a single create button, matching the inventory screen's layout.
+ * Host setup. Pick a mode, see the room name and create it. The embedded phone
+ * server starts automatically; there are no addresses, codes or slot limits.
  */
 export class HostScene extends Phaser.Scene {
+  private from = '';
   private skill = 0;
-  private look = 0;
-  private maxPlayers = 6;
+  private name = '';
   private mode: Mode = 'coop';
-  private nameField!: HtmlField;
-  private addressField: HtmlField | null = null;
-  private needsServer = false;
-  private phoneHosting = false;
-  private lanLine = '';
   private busy = false;
+  private hosting = false;
   private error!: Phaser.GameObjects.Text;
-  private summaryObjects: Phaser.GameObjects.GameObject[] = [];
-  private modeObjects: Phaser.GameObjects.GameObject[] = [];
-  private slotObjects: Phaser.GameObjects.GameObject[] = [];
-  private serverObjects: Phaser.GameObjects.GameObject[] = [];
+  private createBtn!: { text: Phaser.GameObjects.Text };
+  private summary: Phaser.GameObjects.GameObject[] = [];
+  private coopBtn!: IconButton;
+  private pvpBtn!: IconButton;
 
   constructor() {
     super('Host');
   }
 
-  create(): void {
+  create(data: { from?: string } = {}): void {
     this.cameras.main.setBackgroundColor(C.void);
     centerUiCamera(this.cameras.main);
+    this.scene.bringToTop();
+    this.from = data.from ?? '';
+    if (this.from && this.scene.isActive(this.from)) this.scene.pause(this.from);
+
     this.busy = false;
-    this.phoneHosting = false;
-    this.skill = loadProfile().skill;
-    this.look = loadProfile().look;
-    this.maxPlayers = 6;
+    this.hosting = false;
     this.mode = 'coop';
-    this.needsServer = needsServerAddress();
+    const profile = loadProfile();
+    this.skill = profile.skill;
+    this.name = sanitizeProfileName(profile.name);
 
     this.add.rectangle(VIEW_W / 2, VIEW_H / 2, uiWidth(), VIEW_H, C.void, 0.94).setInteractive();
     panel(this, 20, 14, 920, 512, C.ink, 0.98);
@@ -77,28 +67,67 @@ export class HostScene extends Phaser.Scene {
       color: C.steel,
       letterSpacing: 2,
     });
-    iconButton(this, VIEW_W - 44 - 46, 26, 46, 46, 'close', () => this.back(), {
+    iconButton(this, VIEW_W - 44 - 46, 26, 46, 46, 'close', () => this.close(), {
       accent: C.silver,
       iconSize: 20,
     });
 
-    this.drawSummaryCard();
-    this.drawForm();
+    panel(this, CARD_X, BODY_Y, CARD_W, BODY_H, C.slate, 0.4);
+    panel(this, FORM_X, BODY_Y, FORM_W, BODY_H, C.slate, 0.28);
 
-    this.error = label(this, CARD_X, 438, '', { size: 10, color: C.ember, bold: true }).setWordWrapWidth(
-      CARD_W,
+    label(this, FORM_X + PAD, BODY_Y + 14, 'MODE', { size: 9, color: C.steel, letterSpacing: 2 });
+    const tileW = (FORM_W - PAD * 2 - 12) / 2;
+    this.coopBtn = iconButton(this, FORM_X + PAD, BODY_Y + 34, tileW, 88, 'user', () => this.setMode('coop'), {
+      accent: C.leaf,
+      label: 'CO-OP',
+      sub: 'TEAM UP · FLOORS',
+      iconSize: 30,
+      size: 14,
+      active: true,
+    });
+    this.pvpBtn = iconButton(
+      this,
+      FORM_X + PAD + tileW + 12,
+      BODY_Y + 34,
+      tileW,
+      88,
+      'swords',
+      () => this.setMode('pvp'),
+      {
+        accent: C.ember,
+        label: 'PVP',
+        sub: 'FREE-FOR-ALL',
+        iconSize: 30,
+        size: 14,
+      },
     );
-    button(this, CARD_X, 476, CARD_W, 44, 'CREATE ROOM', () => void this.createRoom(), C.gold);
 
-    this.input.keyboard?.on('keydown-ESC', () => this.back());
-    this.input.keyboard?.on('keydown-ENTER', () => {
-      if (document.activeElement === this.nameField.el) return;
-      if (this.addressField && document.activeElement === this.addressField.el) return;
-      void this.createRoom();
+    label(this, FORM_X + PAD, BODY_Y + 148, 'ROOM NAME', { size: 9, color: C.steel, letterSpacing: 2 });
+    label(this, FORM_X + PAD, BODY_Y + 168, roomName(this.name), {
+      size: 18,
+      color: C.bone,
+      bold: true,
+    });
+    label(this, FORM_X + PAD, BODY_Y + 198, 'FRIENDS ON THE SAME WI-FI WILL SEE IT IN JOIN.', {
+      size: 8,
+      color: C.steel,
+      letterSpacing: 1,
+    });
+    label(this, FORM_X + PAD, BODY_Y + 222, 'NO CODES · NO ADDRESSES · NO SLOT LIMIT', {
+      size: 8,
+      color: C.steel,
+      letterSpacing: 1,
     });
 
-    if (!this.needsServer) void this.fetchLanAddress();
-    this.refresh();
+    this.error = label(this, FORM_X + PAD, BODY_Y + 258, '', {
+      size: 9,
+      color: C.ember,
+      bold: true,
+    }).setWordWrapWidth(FORM_W - PAD * 2);
+
+    this.createBtn = button(this, CARD_X, 476, 896, 44, 'CREATE ROOM', () => void this.createRoom(), C.gold);
+
+    this.refreshSummary();
     this.cameras.main.fadeIn(180, 11, 14, 20);
     Sfx.play('ui_click');
   }
@@ -107,353 +136,128 @@ export class HostScene extends Phaser.Scene {
   // Layout
   // -------------------------------------------------------------------------
 
-  private drawSummaryCard(): void {
-    panel(this, CARD_X, BODY_Y, CARD_W, BODY_H, C.slate, 0.4);
-    label(this, CARD_X + 20, BODY_Y + 14, 'YOUR ROOM', {
-      size: 9,
-      color: C.steel,
-      letterSpacing: 2,
-    });
-  }
-
-  private drawForm(): void {
-    panel(this, FORM_X, BODY_Y, FORM_W, BODY_H, C.slate, 0.28);
-
-    label(this, FORM_X + PAD, BODY_Y + 14, 'MODE', {
-      size: 9,
-      color: C.steel,
-      letterSpacing: 2,
-    });
-    label(this, FORM_X + PAD, BODY_Y + 106, 'PLAYER SLOTS', {
-      size: 9,
-      color: C.steel,
-      letterSpacing: 2,
-    });
-    label(this, FORM_X + PAD, BODY_Y + 168, 'CALLSIGN', {
-      size: 9,
-      color: C.steel,
-      letterSpacing: 2,
-    });
-
-    this.nameField = new HtmlField(this, FORM_X + PAD, BODY_Y + 186, FORM_W - PAD * 2, 34, {
-      maxLength: 12,
-      placeholder: 'Your name',
-    });
-    this.nameField.value = loadPlayerName() || defaultName(decodeLook(this.look).skin);
-
-    if (this.needsServer) {
-      this.addressField = new HtmlField(this, FORM_X + PAD, BODY_Y + 250, FORM_W - PAD * 2 - 148, 32, {
-        maxLength: 40,
-        placeholder: '192.168.1.20:8080',
-      });
-      this.addressField.value = loadHostAddress();
-    }
-  }
-
-  /** The left card mirrors the current mode, player count and server state. */
-  private refresh(): void {
-    this.clear(this.summaryObjects);
-    this.clear(this.modeObjects);
-    this.clear(this.slotObjects);
-    this.refreshServerRow();
+  private refreshSummary(): void {
+    for (const obj of this.summary) obj.destroy();
+    this.summary = [];
 
     const coop = this.mode === 'coop';
     const accent = coop ? C.leaf : C.ember;
-    const icon: IconName = coop ? 'user' : 'swords';
-    const name = coop ? 'CO-OP DUNGEON' : 'PVP ARENA';
+    const title = coop ? 'CO-OP DUNGEON' : 'PVP ARENA';
+    const icon = coop ? 'user' : 'swords';
 
-    const glow = this.add
-      .image(CARD_X + CARD_W / 2, BODY_Y + 86, 'fx_glow')
-      .setTint(accent)
-      .setScale(2.0, 1.5)
-      .setAlpha(0.12)
-      .setBlendMode(Phaser.BlendModes.ADD);
+    this.summary.push(
+      label(this, CARD_X + 20, BODY_Y + 14, 'YOUR ROOM', {
+        size: 9,
+        color: C.steel,
+        letterSpacing: 2,
+      }),
+      label(this, CARD_X + 20, BODY_Y + 34, roomName(this.name), {
+        size: 20,
+        color: C.bone,
+        bold: true,
+      }).setWordWrapWidth(CARD_W - 40),
+    );
+
     const glyph = this.add.graphics();
-    drawIcon(glyph, icon, CARD_X + CARD_W / 2, BODY_Y + 82, 46, accent);
-    const title = label(this, CARD_X + CARD_W / 2, BODY_Y + 118, name, {
-      size: 17,
-      color: accent,
-      bold: true,
-      align: 'center',
-      letterSpacing: 1,
-    }).setOrigin(0.5);
-    const sub = label(
-      this,
-      CARD_X + CARD_W / 2,
-      BODY_Y + 144,
-      `${this.maxPlayers} PLAYERS · ${coop ? 'TEAM UP' : 'FREE-FOR-ALL'}`,
-      { size: 9, color: C.steel, align: 'center', letterSpacing: 1 },
-    ).setOrigin(0.5);
-    this.summaryObjects.push(glow, glyph, title, sub);
+    drawIcon(glyph, icon, CARD_X + 42, BODY_Y + 112, 34, accent);
+    this.summary.push(
+      glyph,
+      label(this, CARD_X + 74, BODY_Y + 96, title, {
+        size: 15,
+        color: accent,
+        bold: true,
+        letterSpacing: 1,
+      }),
+      label(this, CARD_X + 74, BODY_Y + 118, coop ? 'TEAM UP · FLOORS' : 'FREE-FOR-ALL', {
+        size: 8,
+        color: C.steel,
+        letterSpacing: 1,
+      }),
+    );
 
     const divider = this.add.graphics();
     divider.lineStyle(1, C.steel, 0.25);
-    divider.lineBetween(CARD_X + 20, BODY_Y + 166, CARD_X + CARD_W - 20, BODY_Y + 166);
-    this.summaryObjects.push(divider);
+    divider.lineBetween(CARD_X + 20, BODY_Y + 154, CARD_X + CARD_W - 20, BODY_Y + 154);
+    this.summary.push(divider);
 
-    const serverTitle = this.needsServer ? 'SERVER' : 'ARENA SERVER';
-    const serverState = this.needsServer
-      ? this.phoneHosting
-        ? 'RUNNING ON THIS PHONE'
-        : 'START IT WHEN YOU CREATE'
-      : 'RUNNING ON THIS DEVICE';
-    const serverColor = this.needsServer && !this.phoneHosting ? C.ember : C.leaf;
-    this.summaryObjects.push(
-      label(this, CARD_X + 20, BODY_Y + 180, serverTitle, {
-        size: 8,
-        color: C.steel,
-        letterSpacing: 1,
-      }),
-      label(this, CARD_X + 20, BODY_Y + 196, serverState, {
+    this.summary.push(
+      label(this, CARD_X + 20, BODY_Y + 170, 'SERVER', { size: 8, color: C.steel, letterSpacing: 1 }),
+      label(this, CARD_X + 20, BODY_Y + 186, this.serverLine(), {
         size: 10,
-        color: serverColor,
+        color: C.leaf,
         bold: true,
       }),
-    );
-    const addressText = this.needsServer
-      ? this.phoneHosting
-        ? this.lanLine || 'THIS PHONE'
-        : 'TAP CREATE ROOM TO START IT'
-      : this.lanLine || 'CHECKING THE WI-FI ADDRESS…';
-    this.summaryObjects.push(
-      label(this, CARD_X + 20, BODY_Y + 214, addressText, {
+      label(this, CARD_X + 20, BODY_Y + 212, 'PLAYERS JOIN AS THEY ARRIVE', {
         size: 8,
         color: C.steel,
-      }).setWordWrapWidth(CARD_W - 40),
-    );
-
-    this.summaryObjects.push(
-      label(this, CARD_X + 20, BODY_Y + 258, 'THE ROOM CODE AND QR APPEAR IN THE LOBBY', {
+        letterSpacing: 1,
+      }),
+      label(this, CARD_X + 20, BODY_Y + 234, 'THE ROOM LIST UPDATES FOR EVERYONE ON THIS WI-FI.', {
         size: 8,
         color: C.steel,
         letterSpacing: 1,
       }).setWordWrapWidth(CARD_W - 40),
     );
-
-    // Mode tiles.
-    const tileW = (FORM_W - PAD * 2 - 12) / 2;
-    this.modeTile(FORM_X + PAD, BODY_Y + 32, tileW, 60, 'coop', 'CO-OP', 'TEAM UP · FLOORS', 'user', C.leaf);
-    this.modeTile(
-      FORM_X + PAD + tileW + 12,
-      BODY_Y + 32,
-      tileW,
-      60,
-      'pvp',
-      'PVP',
-      'FIRST TO 5 ROUNDS',
-      'swords',
-      C.ember,
-    );
-
-    // Player slots.
-    const gap = 7;
-    const slotW = (FORM_W - PAD * 2 - gap * (MAX_PLAYERS_PVP - 2)) / (MAX_PLAYERS_PVP - 1);
-    for (let n = 2; n <= MAX_PLAYERS_PVP; n += 1) {
-      const x = FORM_X + PAD + (n - 2) * (slotW + gap);
-      const on = n === this.maxPlayers;
-      const g = this.add.graphics();
-      g.fillStyle(on ? C.ink : C.void, on ? 1 : 0.55);
-      g.fillStyle(C.gold, on ? 0.2 : 0.05);
-      g.fillRoundedRect(x + 1.5, BODY_Y + 125.5, slotW, 30, 8);
-      g.lineStyle(on ? 2 : 1.2, on ? C.gold : C.steel, on ? 1 : 0.4);
-      g.strokeRoundedRect(x + 0.75, BODY_Y + 124.75, slotW - 1.5, 30 - 1.5, 8);
-      const t = label(this, x + slotW / 2, BODY_Y + 140, `${n}`, {
-        size: 13,
-        color: on ? C.gold : C.silver,
-        bold: true,
-        align: 'center',
-      }).setOrigin(0.5);
-      const zone = this.add
-        .zone(x, BODY_Y + 124, slotW, 30)
-        .setOrigin(0, 0)
-        .setInteractive({ useHandCursor: true });
-      zone.on('pointerdown', () => this.setSlots(n));
-      this.slotObjects.push(g, t, zone);
-    }
   }
 
-  private modeTile(
-    x: number,
-    y: number,
-    w: number,
-    h: number,
-    id: Mode,
-    name: string,
-    sub: string,
-    icon: IconName,
-    accent: number,
-  ): void {
-    const on = this.mode === id;
-    const g = this.add.graphics();
-    g.fillStyle(on ? C.ink : C.void, on ? 1 : 0.5);
-    g.fillStyle(accent, on ? 0.16 : 0.05);
-    g.fillRoundedRect(x + 2, y + 2, w - 4, h - 4, 8);
-    g.lineStyle(on ? 2 : 1.2, on ? accent : C.steel, on ? 1 : 0.45);
-    g.strokeRoundedRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5, 10);
-    const ig = this.add.graphics();
-    drawIcon(ig, icon, x + 32, y + h / 2, 26, on ? accent : C.steel);
-    const t = label(this, x + 58, y + 11, name, {
-      size: 13,
-      color: on ? accent : C.bone,
-      bold: true,
-      letterSpacing: 1,
-    });
-    const s = label(this, x + 58, y + 32, sub, {
-      size: 8,
-      color: on ? C.silver : C.steel,
-      letterSpacing: 1,
-    });
-    const zone = this.add.zone(x, y, w, h).setOrigin(0, 0).setInteractive({ useHandCursor: true });
-    zone.on('pointerdown', () => this.setMode(id));
-    this.modeObjects.push(g, ig, t, s, zone);
+  private serverLine(): string {
+    if (!phoneHostSupported()) return 'THIS PAGE';
+    return this.hosting ? 'RUNNING ON THIS PHONE' : 'STARTS WHEN YOU CREATE';
   }
-
-  /** Address field, run-server button and hint. */
-  private refreshServerRow(): void {
-    this.clear(this.serverObjects);
-    const x = FORM_X + PAD;
-    const y = BODY_Y + 230;
-
-    if (this.needsServer) {
-      this.serverObjects.push(
-        label(this, x, y, 'SERVER ADDRESS', { size: 9, color: C.steel, letterSpacing: 2 }),
-        label(this, x, y + 58, this.defaultServerHint(), { size: 8, color: C.steel }).setWordWrapWidth(
-          FORM_W - PAD * 2,
-        ),
-      );
-      if (phoneHostSupported()) {
-        const b = button(
-          this,
-          FORM_X + FORM_W - PAD - 136,
-          y + 20,
-          136,
-          32,
-          this.phoneHosting ? 'SERVER ON' : 'RUN SERVER',
-          () => void this.ensurePhoneServer(),
-          this.phoneHosting ? C.leaf : C.gold,
-        );
-        this.serverObjects.push(b.bg, b.text, b.zone);
-      }
-      return;
-    }
-
-    this.serverObjects.push(
-      label(this, x, y, 'ARENA SERVER', { size: 9, color: C.steel, letterSpacing: 2 }),
-      label(this, x, y + 20, 'THIS PAGE', { size: 11, color: C.leaf, bold: true }),
-      label(this, x + 96, y + 21, '·  NO ADDRESS NEEDED', { size: 8, color: C.steel, letterSpacing: 1 }),
-    );
-  }
-
-  // -------------------------------------------------------------------------
-  // State
-  // -------------------------------------------------------------------------
 
   private setMode(mode: Mode): void {
-    if (this.mode === mode) return;
+    if (this.mode === mode || this.busy) return;
     this.mode = mode;
+    this.coopBtn.setActive(mode === 'coop');
+    this.pvpBtn.setActive(mode === 'pvp');
     Sfx.play('ui_click');
-    this.refresh();
+    this.refreshSummary();
   }
 
-  private setSlots(n: number): void {
-    if (this.maxPlayers === n) return;
-    this.maxPlayers = n;
-    Sfx.play('ui_click');
-    this.refresh();
-  }
-
-  private clear(group: Phaser.GameObjects.GameObject[]): void {
-    for (const obj of group) obj.destroy();
-    group.length = 0;
-  }
-
-  private async fetchLanAddress(): Promise<void> {
-    try {
-      const res = await fetch('/api/net', { cache: 'no-store' });
-      const info = (await res.json()) as { port?: number; lan?: string[] };
-      const ip = info.lan?.[0];
-      this.lanLine = ip ? `LAN ${ip}:${info.port ?? 8080}` : 'LAN ADDRESS UNAVAILABLE';
-    } catch {
-      this.lanLine = 'LAN ADDRESS UNAVAILABLE';
-    }
-    if (this.scene.isActive()) this.refresh();
-  }
-
-  private defaultServerHint(): string {
-    return phoneHostSupported()
-      ? 'Leave blank to host on this phone, or type a computer running npm start.'
-      : 'Run npm start on that computer. Remembered for next time.';
-  }
-
-  /**
-   * Boot the authoritative server inside the app, then point this client at it.
-   * Reuses an already-running server, so pressing the button twice is harmless.
-   */
-  private async ensurePhoneServer(): Promise<boolean> {
-    if (this.busy) return false;
-    this.setBusy(true, 'Starting the arena server on this phone…');
-    try {
-      const host = await startPhoneHost();
-      const address = phoneHostAddress(host.port);
-      if (this.addressField) this.addressField.value = address;
-      applyHostAddress(address);
-      this.phoneHosting = true;
-      this.lanLine = guestHint(host.primary, host.port);
-      this.setBusy(false, '');
-      this.refresh();
-      Sfx.play('ui_confirm');
-      return true;
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      console.warn('[MK] phone host failed', err);
-      this.setBusy(false, message);
-      Sfx.play('ui_error');
-      return false;
-    }
-  }
+  // -------------------------------------------------------------------------
+  // Actions
+  // -------------------------------------------------------------------------
 
   private setBusy(on: boolean, text = ''): void {
     this.busy = on;
-    this.error.setColor(css(on ? C.silver : C.ember));
     this.error.setText(text);
-    if (on) {
-      this.nameField.el.blur();
-      this.addressField?.el.blur();
-    }
+    this.createBtn.text.setText(on ? 'CREATING…' : 'CREATE ROOM');
   }
 
   private async createRoom(): Promise<void> {
     if (this.busy) return;
-    const name = this.nameField.value.slice(0, 12);
-    if (name.length < 1) {
-      this.setBusy(false, 'ENTER A CALLSIGN FIRST');
+    if (!this.name) {
+      this.setBusy(false, 'SET A NAME IN YOUR PROFILE FIRST');
       Sfx.play('ui_error');
       return;
     }
-    if (this.needsServer) {
-      const typed = (this.addressField?.value ?? '').trim();
-      // Blank or loopback means "host here": boot the embedded server first.
-      if ((!typed || isLoopbackAddress(typed)) && !this.phoneHosting) {
-        const started = await this.ensurePhoneServer();
-        if (!started) return;
-      }
-      const address = applyHostAddress(this.addressField?.value ?? '');
-      if (!address) {
-        this.setBusy(false, 'ENTER THE SERVER ADDRESS, E.G. 192.168.1.20:8080');
+
+    this.setBusy(true, phoneHostSupported() ? 'Starting the server on this phone…' : 'Opening the room…');
+    let server = '';
+    if (phoneHostSupported()) {
+      try {
+        const host = await startPhoneHost();
+        server = phoneHostAddress(host.port);
+        this.hosting = true;
+        this.refreshSummary();
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        console.warn('[MK] phone host failed', err);
+        this.setBusy(false, message);
         Sfx.play('ui_error');
         return;
       }
-    } else {
-      // Served by the host itself: connect back to this origin.
-      applyHostAddress('');
     }
-    savePlayerName(name);
+
     this.setBusy(true, 'Opening the room…');
     try {
-      await session.host(name, this.skill, this.maxPlayers, this.mode);
+      await session.host(this.name, this.skill, this.mode, server);
       Sfx.play('ui_confirm');
       this.cameras.main.fadeOut(160, 11, 14, 20);
-      this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('Lobby'));
+      this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+        if (this.from && this.scene.isPaused(this.from)) this.scene.stop(this.from);
+        this.scene.start('Lobby');
+      });
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       console.warn('[MK] host failed', err);
@@ -462,16 +266,21 @@ export class HostScene extends Phaser.Scene {
     }
   }
 
-  private back(): void {
+  private close(): void {
     if (this.busy) return;
     Sfx.play('ui_click');
     session.leave();
-    this.scene.start('Menu');
+    if (this.from && this.scene.isPaused(this.from)) {
+      this.scene.resume(this.from);
+      this.scene.stop();
+    } else {
+      this.scene.start('Menu');
+    }
   }
 
   /** Android back gesture: never trap the player on this screen. */
   handleBack(): boolean {
-    this.back();
+    this.close();
     return true;
   }
 }

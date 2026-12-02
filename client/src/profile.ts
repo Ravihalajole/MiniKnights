@@ -78,14 +78,15 @@ export function emptyProfile(): Profile {
   return { name: '', look: 0, skill: 0, stats: { ...EMPTY_STATS }, history: [] };
 }
 
-/** Trim, strip control characters and cap the callsign at the server limit. */
+/** Trim, strip control characters and cap the player name at the server limit. */
 export function sanitizeProfileName(value: unknown): string {
   if (typeof value !== 'string') return '';
-  return value
+  const cleaned = value
     .replace(/[\u0000-\u001f\u007f]/g, '')
     .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, MAX_NAME_LENGTH);
+    .trim();
+  // Code-point slicing keeps emoji and other surrogate pairs intact.
+  return [...cleaned].slice(0, MAX_NAME_LENGTH).join('');
 }
 
 function cleanStat(value: unknown): number {
@@ -158,7 +159,7 @@ export function loadProfile(): Profile {
   } catch (err) {
     console.warn('[MK] profile read failed', err);
   }
-  // Migrate the pre-profile callsign so existing players keep their name.
+  // Migrate the pre-profile name so existing players keep it.
   let legacy = '';
   try {
     legacy = sanitizeProfileName(localStorage.getItem(LEGACY_NAME_KEY) ?? '');

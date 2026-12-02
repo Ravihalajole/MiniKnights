@@ -61,7 +61,7 @@ export class CoopHudScene extends Phaser.Scene {
     this.hpText = label(this, 278, 22, '', { size: 9, color: C.bone, align: 'right' }).setOrigin(1, 0);
     this.hpBar = this.add.graphics();
     panel(this, 18, 100, 200, 30, C.ink, 0.7);
-    label(this, 32, 108, `ROOM ${this.gameScene.roomCode}`, { size: 10, color: C.gold, letterSpacing: 1 });
+    label(this, 32, 108, this.gameScene.roomLabel, { size: 10, color: C.gold, letterSpacing: 1 });
     panel(this, VIEW_W - 198, 448, 180, 66, C.ink, 0.8);
     this.weaponText = label(this, VIEW_W - 186, 456, 'PISTOL', { size: 10, color: C.steel, letterSpacing: 1 });
     this.ammoText = label(this, VIEW_W - 30, 452, '', { size: 24, color: C.bone, align: 'right', bold: true }).setOrigin(1, 0);
@@ -120,15 +120,9 @@ export class CoopHudScene extends Phaser.Scene {
 
     this.touch = new TouchControls(this);
     this.touch.setIcon('use', 'icon_grab', 'Interact');
-    const coarse = navigator.maxTouchPoints > 0;
-     label(this, VIEW_W / 2, VIEW_H - 12, coarse ? touchHint('GRAB: INTERACT') : 'WASD MOVE · MOUSE AIM · LMB FIRE · SPACE DASH · F INTERACT · Q SWAP · ESC LEAVE', {
+    label(this, VIEW_W / 2, VIEW_H - 12, touchHint('GRAB: INTERACT'), {
       size: 9, color: C.silver, align: 'center',
     }).setOrigin(0.5, 1).setAlpha(0.7);
-
-    this.input.keyboard?.on('keydown-ESC', () => {
-      if (this.overlay) return;
-      this.gameScene.exitToMenu();
-    });
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.overlay?.destroy();

@@ -1,7 +1,6 @@
 import {
   BTN,
   ENT,
-  MAX_PLAYERS_PVP,
   PROTOCOL_VERSION,
   makeEnt,
   parseClientMessage,
@@ -112,7 +111,7 @@ describe('protocol guards', () => {
       else if (shape === 1) frame = { t: values[Math.floor(rand() * values.length)] };
       else if (shape === 2) frame = { t: 'input', seq: rand() * 1e12, mx: rand() * 10 - 5, my: rand() * 10 - 5, ax: rand() * 10 - 5, ay: rand() * 10 - 5, btn: rand() * 1e6, dt: rand() * 10 };
       else if (shape === 3) frame = { t: 'hello', v: rand() * 4, name: rand().toString(36), look: rand() > 0.5 ? 0 : 0xfffffff, token: rand() > 0.8 ? 12345 : 'abc' };
-      else frame = { t: 'create', mode: rand() > 0.5 ? 'pvp' : 'x', maxPlayers: rand() * 10 };
+      else frame = { t: 'create', mode: rand() > 0.5 ? 'pvp' : 'x' };
       expect(() => parseClientMessage(frame)).not.toThrow();
     }
   });
@@ -122,7 +121,7 @@ describe('protocol guards', () => {
     for (let i = 1; i <= 6; i++) {
       ents.push(makeEnt(i, ENT.Player, 200 + i * 40, 300, 150, -30, 1.234, 100, 140, 1, 17, i - 1));
     }
-    for (let i = 0; i < MAX_PLAYERS_PVP * 12 + 2; i++) {
+    for (let i = 0; i < 6 * 12 + 2; i++) {
       ents.push(makeEnt(1000 + i, ENT.Bullet, 500.5 + i * 3, 200.2, 620, 0, 0.5, 0, 0, 0, 0, 1));
     }
     const snap = {

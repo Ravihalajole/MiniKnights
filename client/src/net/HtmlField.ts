@@ -8,6 +8,8 @@ export interface FieldOpts {
   upper?: boolean;
   placeholder?: string;
   align?: 'left' | 'center';
+  /** Design-space font size; defaults to roughly half the field height. */
+  fontSize?: number;
 }
 
 /**
@@ -21,6 +23,7 @@ export class HtmlField {
   private y: number;
   private w: number;
   private h: number;
+  private fontSize: number;
   private onResize = (): void => this.place();
 
   constructor(scene: Phaser.Scene, x: number, y: number, w: number, h: number, opts: FieldOpts = {}) {
@@ -29,6 +32,7 @@ export class HtmlField {
     this.y = y;
     this.w = w;
     this.h = h;
+    this.fontSize = opts.fontSize ?? h * 0.52;
     const el = document.createElement('input');
     el.type = 'text';
     el.autocomplete = 'off';
@@ -79,7 +83,7 @@ export class HtmlField {
     this.el.style.top = `${rect.top + this.y * sy}px`;
     this.el.style.width = `${this.w * sx}px`;
     this.el.style.height = `${this.h * sy}px`;
-    this.el.style.fontSize = `${Math.max(12, this.h * sy * 0.52)}px`;
+    this.el.style.fontSize = `${Math.max(12, this.fontSize * sy)}px`;
   }
 
   get value(): string {

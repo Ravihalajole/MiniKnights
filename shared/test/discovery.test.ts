@@ -2,7 +2,17 @@ import {
   DISCOVERY_VERSION,
   broadcastAddress,
   parseDiscoveryBeacon,
+  roomName,
 } from '../src/discovery';
+
+describe('room display names', () => {
+  it('derives the host name and falls back for an empty one', () => {
+    expect(roomName('Ace')).toBe("Ace's Room");
+    expect(roomName('  Sir Knight  ')).toBe("Sir Knight's Room");
+    expect(roomName('')).toBe('Room');
+    expect(roomName('   ')).toBe('Room');
+  });
+});
 
 describe('LAN discovery beacons', () => {
   it('reads a valid room list', () => {
@@ -12,8 +22,8 @@ describe('LAN discovery beacons', () => {
         v: DISCOVERY_VERSION,
         port: 8080,
         rooms: [
-          { code: 'abcd', mode: 'coop', players: 2, maxPlayers: 4, hostName: '  Sir Knight  ' },
-          { code: 'WXYZ', mode: 'pvp', players: 9, maxPlayers: 6, hostName: '' },
+          { code: 'abcd', mode: 'coop', players: 2, hostName: '  Sir Knight  ' },
+          { code: 'WXYZ', mode: 'pvp', players: 9, hostName: '' },
         ],
       }),
     ).toEqual({
@@ -21,8 +31,8 @@ describe('LAN discovery beacons', () => {
       v: DISCOVERY_VERSION,
       port: 8080,
       rooms: [
-        { code: 'ABCD', mode: 'coop', players: 2, maxPlayers: 4, hostName: 'Sir Knight' },
-        { code: 'WXYZ', mode: 'pvp', players: 6, maxPlayers: 6, hostName: '' },
+        { code: 'ABCD', mode: 'coop', players: 2, hostName: 'Sir Knight' },
+        { code: 'WXYZ', mode: 'pvp', players: 9, hostName: '' },
       ],
     });
   });
@@ -37,9 +47,9 @@ describe('LAN discovery beacons', () => {
         v: 1,
         port: 8080,
         rooms: [
-          { code: 'BAD', mode: 'coop', players: 1, maxPlayers: 4 },
-          { code: 'ABCD', mode: 'solo', players: 1, maxPlayers: 4 },
-          { code: 'EFGH', mode: 'pvp', players: 1, maxPlayers: 1 },
+          { code: 'BAD', mode: 'coop', players: 1 },
+          { code: 'ABCD', mode: 'solo', players: 1 },
+          { code: 'EF0H', mode: 'pvp', players: 1 },
         ],
       }),
     ).toBeNull();

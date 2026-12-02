@@ -52,16 +52,21 @@ export class Juice {
     const quality = qualityConfig();
     this.particleScale = quality.particleScale;
     this.casingsOn = quality.casings;
+    // Low quality also allocates a smaller pool, so a phone does not pay for
+    // particles, casings or damage numbers it will never draw.
+    const particleCount = Math.max(32, Math.ceil(MAX_PARTICLES * this.particleScale));
+    const casingCount = quality.casings ? 64 : 0;
+    const numberCount = this.showNumbers ? MAX_DAMAGE_NUMBERS : 0;
 
-    for (let i = 0; i < MAX_PARTICLES; i++) {
+    for (let i = 0; i < particleCount; i++) {
       const img = scene.add.image(0, 0, 'fx_pixel').setScale(ART_INV).setVisible(false).setDepth(815);
       this.particles.push({ img, vx: 0, vy: 0, life: 0, maxLife: 1, gravity: 0, drag: 0, spin: 0, active: false });
     }
-    for (let i = 0; i < 64; i++) {
+    for (let i = 0; i < casingCount; i++) {
       const img = scene.add.image(0, 0, 'fx_casing').setScale(ART_INV).setVisible(false).setDepth(25);
       this.casings.push({ img, vx: 0, vy: 0, rot: 0, life: 0, active: false });
     }
-    for (let i = 0; i < MAX_DAMAGE_NUMBERS; i++) {
+    for (let i = 0; i < numberCount; i++) {
       const text = scene.add
         .text(0, 0, '', {
           fontFamily: 'monospace',

@@ -1,6 +1,5 @@
 import { createServer } from 'node:http';
-import { encodeQr } from '@shared';
-import { config, lanAddresses, primaryLan } from './config';
+import { config, lanAddresses } from './config';
 import { createHttpHandler } from './http';
 import { Manager } from './net/manager';
 import { attachGameSocket } from './net/socket';
@@ -12,28 +11,8 @@ const httpServer = createServer(createHttpHandler(manager));
 const socket = attachGameSocket(httpServer, manager);
 const discovery = startRoomDiscovery(() => ({ port: config.port, rooms: manager.discoveryRooms() }));
 
-function qrAscii(text: string): string[] {
-  try {
-    const qr = encodeQr(text);
-    const rows: string[] = [];
-    const quiet = 2;
-    for (let y = -quiet; y < qr.size + quiet; y++) {
-      let line = '';
-      for (let x = -quiet; x < qr.size + quiet; x++) {
-        const dark = y >= 0 && x >= 0 && y < qr.size && x < qr.size && qr.modules[y]?.[x];
-        line += dark ? '██' : '  ';
-      }
-      rows.push(line);
-    }
-    return rows;
-  } catch {
-    return [];
-  }
-}
-
 httpServer.listen(config.port, config.host, () => {
   const lan = lanAddresses();
-  const primary = primaryLan();
   console.log('');
   console.log('  ╔══════════════════════════════════════════════╗');
   console.log('  ║   MINIKNIGHTS · authoritative LAN server      ║');
@@ -44,12 +23,6 @@ httpServer.listen(config.port, config.host, () => {
   console.log(`  health  http://127.0.0.1:${config.port}/health`);
   console.log(`  websocket ws://<host>:${config.port}/ws  ·  ${config.tickRate} Hz sim`);
   console.log('');
-  if (primary) {
-    const url = `http://${primary}:${config.port}`;
-    console.log(`  Scan to open the lobby on a phone (${url}):`);
-    for (const row of qrAscii(url)) console.log('   ' + row);
-    console.log('');
-  }
 });
 
 httpServer.on('error', (err) => {

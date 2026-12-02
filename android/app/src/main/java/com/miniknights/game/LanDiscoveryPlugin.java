@@ -87,7 +87,6 @@ public class LanDiscoveryPlugin extends Plugin {
             row.put("port", room.port);
             row.put("mode", room.mode);
             row.put("players", room.players);
-            row.put("maxPlayers", room.maxPlayers);
             row.put("hostName", room.hostName);
             out.put(row);
         }
@@ -170,14 +169,11 @@ public class LanDiscoveryPlugin extends Plugin {
                 if (!code.matches(CODE_PATTERN)) continue;
                 String mode = row.optString("mode", "");
                 if (!"coop".equals(mode) && !"pvp".equals(mode)) continue;
-                int max = row.optInt("maxPlayers", 0);
-                if (max < 2 || max > 8) continue;
-                int players = Math.max(0, Math.min(max, row.optInt("players", 0)));
+                int players = Math.max(0, Math.min(99, row.optInt("players", 0)));
                 String name = row.optString("hostName", "").trim();
-                if (name.length() > 12) name = name.substring(0, 12);
                 rooms.put(
                     host + ":" + port + ":" + code,
-                    new Room(code, host, port, mode, players, max, name, now)
+                    new Room(code, host, port, mode, players, name, now)
                 );
             }
         } catch (Exception err) {
@@ -232,17 +228,15 @@ public class LanDiscoveryPlugin extends Plugin {
         final int port;
         final String mode;
         final int players;
-        final int maxPlayers;
         final String hostName;
         final long seenAt;
 
-        Room(String code, String host, int port, String mode, int players, int maxPlayers, String hostName, long seenAt) {
+        Room(String code, String host, int port, String mode, int players, String hostName, long seenAt) {
             this.code = code;
             this.host = host;
             this.port = port;
             this.mode = mode;
             this.players = players;
-            this.maxPlayers = maxPlayers;
             this.hostName = hostName;
             this.seenAt = seenAt;
         }

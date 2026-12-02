@@ -27,6 +27,7 @@ export class NetView {
   private lookById = new Map<number, number>();
   private skillById = new Map<number, number>();
   private names = new Map<number, string>();
+  private seen = new Set<number>();
   private showShadows: boolean;
 
   constructor(scene: Phaser.Scene, match: MatchStart, showShadows = true) {
@@ -53,7 +54,8 @@ export class NetView {
 
   /** `ents` should already contain the predicted local entity. */
   sync(ents: Map<number, Ent>, localId: number, dt: number, revivePct: Map<number, number> = new Map()): void {
-    const seen = new Set<number>();
+    const seen = this.seen;
+    seen.clear();
     for (const [id, e] of ents) {
       if (e[1] === ENT.Player) {
         seen.add(id);

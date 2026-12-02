@@ -43,15 +43,16 @@ class Session {
     });
   }
 
-  async host(name: string, skill: number, maxPlayers: number, mode: Mode = 'pvp'): Promise<void> {
+  async host(name: string, skill: number, mode: Mode, server = ''): Promise<void> {
     if (this.busy) throw new Error('A connection is already opening.');
     this.busy = true;
     this.name = name;
     this.skill = skill;
     try {
-      await this.net.connect(name, loadProfile().look, skill);
+      await this.net.connect(name, loadProfile().look, skill, server);
       const room = this.waitForRoom();
-      if (!this.net.send({ t: 'create', mode, maxPlayers, mapId: mode === 'coop' ? 'dungeon' : 'foundry' })) {
+      // The room grows as friends join; there is no slot picker or capacity cap.
+      if (!this.net.send({ t: 'create', mode, mapId: mode === 'coop' ? 'dungeon' : 'foundry' })) {
         throw new Error('The socket closed before the room was created.');
       }
       await room;
@@ -63,13 +64,13 @@ class Session {
     }
   }
 
-  async join(name: string, skill: number, code: string): Promise<void> {
+  async join(name: string, skill: number, code: string, server = ''): Promise<void> {
     if (this.busy) throw new Error('A connection is already opening.');
     this.busy = true;
     this.name = name;
     this.skill = skill;
     try {
-      await this.net.connect(name, loadProfile().look, skill);
+      await this.net.connect(name, loadProfile().look, skill, server);
       const room = this.waitForRoom();
       if (!this.net.send({ t: 'join', code })) {
         throw new Error('The socket closed before the join was sent.');

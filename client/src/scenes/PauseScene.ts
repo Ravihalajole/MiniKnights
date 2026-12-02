@@ -60,9 +60,6 @@ export class PauseScene extends Phaser.Scene {
       C.blood,
     );
 
-    this.input.keyboard?.on('keydown-ESC', () => this.resume());
-    this.input.keyboard?.on('keydown-BACKSPACE', () => this.resume());
-
     Sfx.play('ui_click');
   }
 

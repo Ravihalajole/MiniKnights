@@ -1,16 +1,14 @@
 import Phaser from 'phaser';
 import { GAME_VERSION, VIEW_H, VIEW_W, levelInfo } from '@shared';
-import { C, css } from '../art/palette';
+import { C } from '../art/palette';
 import { paintLookThumb } from '../art/sprites';
 import { ART_INV } from '../art/pixel';
 import { Sfx } from '../audio/sfx';
 import { loadProfile } from '../profile';
-import { onJoinTarget, takePendingJoin } from '../net/deepLinks';
-import { recentHosts } from '../net/NetClient';
-import type { JoinTarget } from '../net/joinLink';
+import { currentQuality } from '../quality';
 import { exitApp } from '../native';
 import { coverRect } from '../ui/backdrop';
-import { drawIcon, iconButton } from '../ui/icons';
+import { iconButton } from '../ui/icons';
 import { label, panel } from '../ui/theme';
 import { centerUiCamera, uiLeft, uiRight, uiWidth } from '../view';
 
@@ -19,16 +17,13 @@ const ART_W = 2000;
 const ART_H = 1116;
 
 /**
- * Minimal home screen: one primary Play tile, host/join and rejoin, a profile
- * chip and a labelled inventory action. Everything else lives in the separate
- * screens.
+ * Minimal home screen: one primary Play tile, host/join, a profile chip and a
+ * labelled inventory action. Everything else lives in the separate screens.
  */
 export class MenuScene extends Phaser.Scene {
   private chipPortrait?: Phaser.GameObjects.Image;
   private chipName?: Phaser.GameObjects.Text;
   private chipLevel?: Phaser.GameObjects.Text;
-  private rejoinButton?: Phaser.GameObjects.Container;
-  private offJoinLink: (() => void) | null = null;
 
   constructor() {
     super('Menu');
@@ -46,51 +41,16 @@ export class MenuScene extends Phaser.Scene {
     this.drawTopBar();
     this.drawActions();
 
-    const kb = this.input.keyboard;
-    if (kb) {
-      kb.on('keydown-ENTER', () => this.start());
-      kb.on('keydown-SPACE', () => this.start());
-      kb.on('keydown-P', () => this.openProfile());
-      kb.on('keydown-I', () => this.openInventory());
-      kb.on('keydown-ESC', () => this.openSettings());
-      kb.on('keydown-H', () => this.openNet('Host'));
-      kb.on('keydown-J', () => this.openNet('Join'));
-      kb.on('keydown-R', () => this.rejoin());
-    }
-
     this.refreshChip();
     this.events.on(Phaser.Scenes.Events.RESUME, this.onResume, this);
-    this.offJoinLink = onJoinTarget(() => this.consumeJoinLink());
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.events.off(Phaser.Scenes.Events.RESUME, this.onResume, this);
-      this.offJoinLink?.();
-      this.offJoinLink = null;
     });
-    this.consumeJoinLink();
     this.cameras.main.fadeIn(220, 11, 14, 20);
   }
 
   private onResume(): void {
     this.refreshChip();
-    this.consumeJoinLink();
-  }
-
-  /** Leave the link queued while the menu is paused behind another screen. */
-  private consumeJoinLink(): void {
-    if (!this.scene.isActive()) return;
-    const target = takePendingJoin();
-    if (target) this.time.delayedCall(0, () => this.openJoinTarget(target));
-  }
-
-  private rejoin(): void {
-    const last = recentHosts().find((r) => r.host);
-    if (last) this.openJoinTarget({ code: last.code, host: last.host });
-  }
-
-  private openJoinTarget(target: JoinTarget): void {
-    if (!this.scene.isActive()) return;
-    Sfx.play('ui_click');
-    this.scene.start('Join', { code: target.code, host: target.host, auto: true });
   }
 
   /** The chip may have changed while another screen was open. */
@@ -100,7 +60,6 @@ export class MenuScene extends Phaser.Scene {
     this.chipPortrait?.setTexture(paintLookThumb(this, profile.look));
     this.chipName?.setText(profile.name || 'KNIGHT');
     this.chipLevel?.setText(`LV ${info.level}`);
-    this.refreshRejoin();
   }
 
   /** Android back on the root screen closes the app. */
@@ -126,7 +85,8 @@ export class MenuScene extends Phaser.Scene {
       wash.fillRect(uiLeft(), 0, uiWidth(), VIEW_H);
     }
 
-    for (let i = 0; i < 16; i++) {
+    const emberCount = currentQuality() === 'low' ? 8 : 16;
+    for (let i = 0; i < emberCount; i++) {
       const x = uiLeft() + Math.random() * uiWidth();
       const s = 1 + Math.random() * 1.4;
       const ember = this.add
@@ -162,7 +122,7 @@ export class MenuScene extends Phaser.Scene {
     });
     label(this, 30, 52, `v${GAME_VERSION}`, { size: 9, color: C.steel, letterSpacing: 2 });
 
-    // Player chip: portrait + callsign + level, opens the profile.
+    // Player chip: portrait + name + level, opens the profile.
     const chipX = 28;
     const chipY = 74;
     const chipW = 224;
@@ -231,49 +191,10 @@ export class MenuScene extends Phaser.Scene {
     iconButton(this, x + half + 12, 268, half, 86, 'join', () => this.openNet('Join'), {
       accent: C.leaf,
       label: 'JOIN',
-      sub: 'ENTER CODE',
+      sub: 'SEE ROOMS',
       iconSize: 28,
       size: 14,
     });
-
-    // Rejoin is rebuilt whenever the menu resumes so it reflects recents.
-    this.rejoinButton = this.add.container(0, 0);
-  }
-
-  private refreshRejoin(): void {
-    if (!this.rejoinButton) return;
-    this.rejoinButton.removeAll(true);
-    const last = recentHosts().find((r) => r.host);
-    if (!last) return;
-    const x = 600;
-    const w = 336;
-    const y = 368;
-    const bg = this.add.graphics();
-    bg.fillStyle(C.void, 0.35);
-    bg.fillRoundedRect(x + 2, y + 3, w, 54, 14);
-    bg.fillStyle(C.ink, 0.94);
-    bg.fillRoundedRect(x, y, w, 54, 14);
-    bg.fillStyle(C.leaf, 0.12);
-    bg.fillRoundedRect(x + 3, y + 3, w - 6, 48, 11);
-    bg.lineStyle(1.5, C.leaf, 0.7);
-    bg.strokeRoundedRect(x + 0.75, y + 0.75, w - 1.5, 52.5, 14);
-    const icon = this.add.graphics();
-    drawIcon(icon, 'refresh', x + 30, y + 27, 22, C.leaf);
-    const text = label(this, x + 54, y + 14, `REJOIN ${last.code}`, {
-      size: 13,
-      color: C.bone,
-      bold: true,
-      letterSpacing: 1,
-    });
-    const sub = label(this, x + 54, y + 31, last.host, { size: 8, color: C.steel });
-    const zone = this.add
-      .zone(x, y, w, 54)
-      .setOrigin(0, 0)
-      .setInteractive({ useHandCursor: true });
-    zone.on('pointerdown', () => this.openJoinTarget({ code: last.code, host: last.host }));
-    zone.on('pointerover', () => text.setColor(css(C.leaf)));
-    zone.on('pointerout', () => text.setColor(css(C.bone)));
-    this.rejoinButton.add([bg, icon, text, sub, zone]);
   }
 
   private openSettings(): void {
@@ -295,8 +216,9 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private openNet(key: 'Host' | 'Join'): void {
+    if (this.scene.isActive(key)) return;
     Sfx.play('ui_click');
-    this.scene.start(key);
+    this.scene.launch(key, { from: 'Menu' });
   }
 
   private start(): void {

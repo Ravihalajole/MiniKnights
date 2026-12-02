@@ -1,10 +1,4 @@
-import { SKINS } from '@shared';
-import { isNative } from '../native';
-import { loadProfile, saveProfile } from '../profile';
-import { normalizeHost } from './address';
 import {
-  isCode,
-  normalizeCode,
   PROTOCOL_VERSION,
   type C2S,
   type MatchStart,
@@ -15,125 +9,20 @@ import {
 export type Snapshot = Extract<S2C, { t: 'snap' }>;
 export type NetStatus = 'idle' | 'connecting' | 'open' | 'reconnecting' | 'closed' | 'failed';
 
-const RECENT_KEY = 'mk.recent.v1';
-const HOST_KEY = 'mk.host.v1';
 const RECONNECT_MS = 20_000;
 
-export interface RecentHost {
-  code: string;
-  /** Remembered `host:port`; empty for browser-hosted rooms and old entries. */
-  host: string;
-  at: number;
-}
-
-export function loadPlayerName(): string {
-  return loadProfile().name;
-}
-
-export function savePlayerName(name: string): void {
-  saveProfile({ name });
-}
-
-export function loadHostAddress(): string {
-  try {
-    return localStorage.getItem(HOST_KEY) ?? '';
-  } catch {
-    return '';
-  }
-}
-
-export function saveHostAddress(address: string): void {
-  try {
-    if (address) localStorage.setItem(HOST_KEY, address);
-    else localStorage.removeItem(HOST_KEY);
-  } catch {
-    /* ignore */
-  }
-}
-
 /**
- * The APK (and any file:// build) has no game server of its own, so it must be
- * told which machine to talk to. A browser served by the server, or by the Vite
- * dev proxy, already has the right origin.
+ * WebSocket URL for this page or for a discovered phone host (`host:port`).
+ * Empty means "the server that served this page".
  */
-export function needsServerAddress(): boolean {
-  return isNative() || !window.location.protocol.startsWith('http');
-}
-
-/**
- * Point the socket at another machine, or clear the override so the page origin
- * is used. Persisted so the next launch does not ask again.
- */
-export function applyHostAddress(raw: string): string {
-  const address = normalizeHost(raw);
-  if (address) window.__MK_HOST__ = address;
-  else delete window.__MK_HOST__;
-  saveHostAddress(address);
-  return address;
-}
-
-export function recentHosts(): RecentHost[] {
-  try {
-    const raw = localStorage.getItem(RECENT_KEY);
-    if (!raw) return [];
-    const list = JSON.parse(raw) as unknown;
-    if (!Array.isArray(list)) return [];
-    const out: RecentHost[] = [];
-    for (const item of list) {
-      if (!item || typeof item !== 'object') continue;
-      const row = item as { code?: unknown; host?: unknown; at?: unknown };
-      const code = normalizeCode(typeof row.code === 'string' ? row.code : '');
-      if (!isCode(code)) continue;
-      out.push({
-        code,
-        host: normalizeHost(typeof row.host === 'string' ? row.host : ''),
-        at: Number(row.at) || 0,
-      });
-    }
-    return out.slice(0, 4);
-  } catch {
-    return [];
-  }
-}
-
-/** Where this client is currently connected, for the rejoin list. */
-function currentHost(): string {
-  const override = window.__MK_HOST__;
-  if (override) return normalizeHost(override);
-  const saved = loadHostAddress();
-  if (saved) return saved;
-  return window.location.protocol.startsWith('http') ? window.location.host : '';
-}
-
-function rememberHost(code: string, host: string): void {
-  try {
-    const all = recentHosts();
-    const previous = all.find((h) => h.code === code);
-    const list = all.filter((h) => h.code !== code);
-    list.unshift({ code, host: normalizeHost(host) || previous?.host || '', at: Date.now() });
-    localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 4)));
-  } catch {
-    /* ignore */
-  }
-}
-
-export function defaultName(skin = 0): string {
-  const saved = loadPlayerName();
-  if (saved) return saved;
-  const suffix = Math.floor(Math.random() * 90) + 10;
-  const name = SKINS[skin]?.name ?? SKINS[0]!.name;
-  return `${name}-${suffix}`;
-}
-
-export function wsUrl(): string {
-  const override = window.__MK_HOST__;
-  if (override) {
-    const base = override.includes('://') ? override : `http://${override}`;
+export function wsUrl(server = ''): string {
+  if (server) {
+    const base = server.includes('://') ? server : `http://${server}`;
     try {
       const u = new URL(base);
       return `${u.protocol === 'https:' ? 'wss:' : 'ws:'}//${u.host}/ws`;
     } catch {
-      /* fall through */
+      /* fall through to the page origin */
     }
   }
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -160,6 +49,7 @@ export class NetClient {
   lastError = '';
 
   private ws: WebSocket | null = null;
+  private server = '';
   private listeners = new Set<(msg: S2C) => void>();
   private statusListeners = new Set<(status: NetStatus) => void>();
   private manualClose = false;
@@ -187,10 +77,11 @@ export class NetClient {
     for (const fn of this.statusListeners) fn(status);
   }
 
-  connect(name: string, look = 0, skill = 0): Promise<void> {
+  connect(name: string, look = 0, skill = 0, server = ''): Promise<void> {
     this.name = name;
     this.look = look;
     this.skill = skill;
+    this.server = server;
     this.manualClose = false;
     this.token = '';
     this.playerId = 0;
@@ -221,7 +112,7 @@ export class NetClient {
       this.pending = { resolve: settle, reject: fail };
       let ws: WebSocket;
       try {
-        ws = new WebSocket(wsUrl());
+        ws = new WebSocket(wsUrl(this.server));
       } catch (err) {
         fail(err instanceof Error ? err : new Error(String(err)));
         return;
@@ -231,7 +122,7 @@ export class NetClient {
       // menu spinning forever.
       handshake = window.setTimeout(() => {
         if (settled) return;
-        fail(new Error('The host did not answer. Check the address and Wi-Fi.'));
+        fail(new Error('The host did not answer. Make sure both phones are on the same Wi-Fi.'));
         try {
           ws.close();
         } catch {
@@ -255,7 +146,7 @@ export class NetClient {
       };
       ws.onerror = () => {
         if (this.status === 'connecting') {
-          fail(new Error('Could not reach the host. Check the address and Wi-Fi.'));
+          fail(new Error('Could not reach the host. Make sure both phones are on the same Wi-Fi.'));
         }
       };
       ws.onclose = () => {
@@ -279,7 +170,7 @@ export class NetClient {
       this.token = msg.token;
       if (msg.playerId > 0) this.playerId = msg.playerId;
       else if (this.status === 'reconnecting') {
-        this.lastError = 'The reconnect window closed. Join again with the room code.';
+        this.lastError = 'The reconnect window closed. Join the room again.';
         this.setStatus('failed');
         this.close();
         return;
@@ -290,7 +181,6 @@ export class NetClient {
     } else if (msg.t === 'room') {
       this.room = msg.room;
       if (msg.youId > 0) this.playerId = msg.youId;
-      rememberHost(msg.room.code, currentHost());
     } else if (msg.t === 'start') {
       this.match = msg.match;
       this.snaps = [];

@@ -3,6 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { RENDER_SCALE, VIEW_H } from '@shared';
 import { chooseGameWidth } from './view';
 import { BootScene } from './scenes/BootScene';
+import { NameScene } from './scenes/NameScene';
 import { MenuScene } from './scenes/MenuScene';
 import { SandboxScene } from './scenes/SandboxScene';
 import { HudScene } from './scenes/HudScene';
@@ -59,6 +60,7 @@ export function createGame(parent: string): Phaser.Game {
     audio: { noAudio: true },
     scene: [
       BootScene,
+      NameScene,
       MenuScene,
       SandboxScene,
       HudScene,

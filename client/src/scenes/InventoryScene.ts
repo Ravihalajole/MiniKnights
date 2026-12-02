@@ -99,8 +99,6 @@ export class InventoryScene extends Phaser.Scene {
 
     this.notice = label(this, RIGHT_X, 76, '', { size: 9, color: C.ember, bold: true });
 
-    this.input.keyboard?.on('keydown-ESC', () => this.close());
-    this.input.keyboard?.on('keydown-BACKSPACE', () => this.close());
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       for (const key of this.previewKeys) this.textures.remove(key);
       this.previewKeys = [];

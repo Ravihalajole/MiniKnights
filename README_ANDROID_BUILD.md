@@ -28,26 +28,26 @@ instead, which is handy for bigger screens and debugging.
   from `tools/brand.ts`.
 
 The embedded server is the same `server/src` code as `npm start`, bundled to
-`client/dist/nodejs/index.js` by `npm run build:mobile`. One source of truth,
-two ways to run it.
+`client/dist/nodejs/index.js` by `npm run build:mobile`. One source of truth;
+`npm start` remains only as a development harness.
 
-## Hosting, three ways
+## Hosting: one phone, no extra hardware
 
 | Who hosts | Guests do |
 |---|---|
-| **This phone** (no extra hardware) | Join screen → server address `192.168.x.x:8080` + the 4-letter code. |
-| A computer on the same Wi-Fi | `npm start`, then join with that computer's address. |
-| A browser tab on the host computer | Open `http://<pc-ip>:8080`, play in the browser. |
+| **One Android phone** | Open **JOIN** and tap the room in **ROOMS NEARBY**. No address, no code. |
 
 ### Hosting on the phone
 
-1. Open **HOST A LAN GAME**.
-2. Either tap **RUN SERVER**, or leave the address field blank and tap
-   **CREATE ROOM** — the app boots the server for you.
-3. The screen shows `Guests: 192.168.x.x:8080`. Read that address and the room
-   code out to the other players, or use **COPY ADDRESS** in the lobby.
-4. Keep the app open while you host. Android freezes backgrounded processes, so
+1. Open **HOST**.
+2. Pick **CO-OP** or **PVP** and tap **CREATE ROOM**. The app boots the embedded
+   server for you; there is no address field or server button.
+3. Keep the app open while you host. Android freezes backgrounded processes, so
    the match would stall if you switch away.
+
+The room is named after your profile (`Ace's Room`) and appears automatically on
+every other phone on the same Wi-Fi or hotspot. There is no slot limit and no
+room code to read out.
 
 The first start takes a second or two (the Node runtime boots). After that the
 server stays up for the rest of the app session, so hosting again is instant.
@@ -115,20 +115,12 @@ finds an executable `esbuild` elsewhere instead of failing.
 
 1. Turn on the hotspot on the phone that will host, or put every phone on the
    same Wi-Fi.
-2. Open MiniKnights on the host → **HOST A LAN GAME** → **RUN SERVER** (or just
-   leave the address blank) → **CREATE ROOM**.
-3. On the other phones → **JOIN** → the address shown on the host
-   (`192.168.x.x:8080`) and the four-letter room code.
+2. Open MiniKnights on the host → **HOST** → pick a mode → **CREATE ROOM**.
+3. On the other phones → **JOIN** → tap the host's room in **ROOMS NEARBY**.
 4. Everyone readies up and the match starts.
 
-If a PC hosts instead:
-
-```bash
-npm start          # listens on 0.0.0.0:8080
-```
-
-Note the LAN address printed at boot (`http://192.168.x.x:8080`) and type it on
-the Join screen. The address is remembered for next time.
+There is no address field, room code or PC server step. The host phone runs the
+authoritative server in the app; guests only need to be on the same network.
 
 > The app allows cleartext HTTP/WS because the host is a private LAN address.
 > It never contacts the public internet.
@@ -151,11 +143,11 @@ encoder lives in `tools/png.ts`.
 | `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | The installed build used another key. Uninstall the old app, then install again. |
 | `INSTALL_FAILED_NO_MATCHING_ABIS` | This build ships `arm64-v8a` only (it embeds Node). Every phone from the last several years is arm64; a 32-bit-only device is not supported. |
 | App opens to a black screen | Check `adb logcat` for WebGL errors. Phaser falls back to Canvas automatically; compare with `?renderer=canvas` in Chrome on the same phone to isolate the renderer. |
-| "Could not reach the host" after CREATE ROOM | Tap **RUN SERVER** first, or clear the address field so the app hosts on this phone. If you meant to use a computer, check `npm start` is running and the address is `ip:8080`. |
+| "Could not reach the host" after CREATE ROOM | Make sure both phones are on the same Wi-Fi or hotspot, then tap **REFRESH LIST** on the Join screen. The host must keep MiniKnights in the foreground. |
 | "The phone server did not start in time" | Builds before 0.6.1 waited for a bridge message name the plugin never delivers. Install 0.6.1+; if it still happens, port 8080 is taken or the runtime failed to boot — restart the app and check `adb logcat`. |
 | Hosting stops when I switch apps | Expected: Android freezes background processes. Keep the game in the foreground while hosting. |
 | Guests cannot reach the hosting phone | Same Wi-Fi/hotspot, and "client isolation"/"AP isolation" must be off on the hotspot. Some carriers block phone-to-phone traffic on their hotspots. |
-| "No room with that code" | The code is case-insensitive but must be four letters; confirm the host is still running. |
+| The host's room never appears | Both phones must be on the same Wi-Fi/hotspot, "client isolation"/"AP isolation" must be off, and the host must stay in the foreground so its UDP beacon keeps broadcasting. |
 | Connects in Chrome but not in the APK | Phone and host are on different subnets, or the host firewall blocks TCP 8080. Disable client isolation on the router/hotspot. |
 | "Your game is a different version" | Rebuild the APK and reload the browser tab; client and server must be the same commit. |
 | Screen dims mid-match | Keep-awake needs the app in the foreground; check battery saver is not killing the app. |

@@ -1,17 +1,31 @@
 import Phaser from 'phaser';
-import { KeyboardMouse, type KeyFrame } from './KeyboardMouse';
 import { consumeTouchEdges, tickTouchAim, touchState } from './TouchControls';
 import { chooseAim } from './touchAim';
 
-export interface InputFrame extends KeyFrame {
-  skillPressed: boolean;
+export interface InputState {
+  moveX: number;
+  moveY: number;
+  aimAngle: number;
+  aimActive: boolean;
+  firing: boolean;
+  firePressed: boolean;
+  dashPressed: boolean;
+  swapPressed: boolean;
+  reloadPressed: boolean;
+  interactPressed: boolean;
+  interact: boolean;
+}
+
+export interface InputFrame extends InputState {
   /** 0 = normal camera look-ahead, 1 = aim pad pushed to its limit. */
   aimLook: number;
 }
 
-/** Merges keyboard/mouse and touch into one frame consumed by the player. */
+/**
+ * Turns the on-screen touch controls into one frame consumed by the player.
+ * The game is phone-only: there is no keyboard or mouse path to merge.
+ */
 export class InputRouter {
-  private kb: KeyboardMouse;
   private scene: Phaser.Scene;
   private frame: InputFrame = {
     moveX: 0,
@@ -25,51 +39,32 @@ export class InputRouter {
     reloadPressed: false,
     interactPressed: false,
     interact: false,
-    cycleWeaponPressed: false,
-    slotPressed: null,
-    skillPressed: false,
     aimLook: 0,
   };
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
-    this.kb = new KeyboardMouse(scene);
   }
 
-  read(playerX: number, playerY: number, camera: Phaser.Cameras.Scene2D.Camera): InputFrame {
+  read(_playerX: number, _playerY: number, _camera: Phaser.Cameras.Scene2D.Camera): InputFrame {
     tickTouchAim(this.scene.time.now);
-    const kb = this.kb.read(playerX, playerY, camera);
     const f = this.frame;
 
-    f.moveX = kb.moveX + touchState.moveX;
-    f.moveY = kb.moveY + touchState.moveY;
-    const len = Math.hypot(f.moveX, f.moveY);
-    if (len > 1) {
-      f.moveX /= len;
-      f.moveY /= len;
-    }
+    f.moveX = touchState.moveX;
+    f.moveY = touchState.moveY;
 
-    const aim = chooseAim(
-      touchState.aimActive,
-      touchState.aimAngle,
-      touchState.aimLook,
-      kb.aimActive,
-      kb.aimAngle,
-    );
+    const aim = chooseAim(touchState.aimActive, touchState.aimAngle, touchState.aimLook, false, 0);
     f.aimAngle = aim.angle;
     f.aimActive = aim.active;
     f.aimLook = aim.look;
 
-    f.firing = kb.firing || touchState.firing;
-    f.firePressed = kb.firePressed || touchState.firePressed;
-    f.dashPressed = kb.dashPressed || touchState.dashPressed;
-    f.swapPressed = kb.swapPressed || touchState.swapPressed;
-    f.reloadPressed = kb.reloadPressed || touchState.reloadPressed;
-    f.interactPressed = kb.interactPressed || touchState.interactPressed;
-    f.interact = kb.interact || touchState.interact;
-    f.cycleWeaponPressed = kb.cycleWeaponPressed || touchState.cycleWeaponPressed;
-    f.slotPressed = kb.slotPressed ?? touchState.slotPressed;
-    f.skillPressed = false;
+    f.firing = touchState.firing;
+    f.firePressed = touchState.firePressed;
+    f.dashPressed = touchState.dashPressed;
+    f.swapPressed = touchState.swapPressed;
+    f.reloadPressed = touchState.reloadPressed;
+    f.interactPressed = touchState.interactPressed;
+    f.interact = touchState.interact;
 
     consumeTouchEdges();
     return f;

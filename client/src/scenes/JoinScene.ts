@@ -1,30 +1,18 @@
 import Phaser from 'phaser';
-import { VIEW_H, VIEW_W, decodeLook, getSkin, isCode, normalizeCode } from '@shared';
+import { VIEW_H, VIEW_W, roomName } from '@shared';
 import { C, css } from '../art/palette';
+import { paintLookThumb } from '../art/sprites';
 import { Sfx } from '../audio/sfx';
-import { HtmlField } from '../net/HtmlField';
+import { loadProfile, sanitizeProfileName } from '../profile';
+import { session } from '../net/Session';
 import {
-  applyHostAddress,
-  defaultName,
-  loadHostAddress,
-  loadPlayerName,
-  needsServerAddress,
-  recentHosts,
-  savePlayerName,
-} from '../net/NetClient';
-import { loadProfile } from '../profile';
-import { normalizeHost } from '../net/address';
-import { onJoinTarget, takePendingJoin } from '../net/deepLinks';
-import {
-  discoveredRooms,
   discoverySupported,
+  listRooms,
   startDiscovery,
   stopDiscovery,
-  type DiscoveredRoom,
-} from '../net/discovery';
-import { parseJoinLink, type JoinTarget } from '../net/joinLink';
-import { session } from '../net/Session';
-import { iconButton } from '../ui/icons';
+  type RoomListing,
+} from '../net/rooms';
+import { drawIcon, iconButton } from '../ui/icons';
 import { button, label, panel } from '../ui/theme';
 import { centerUiCamera, uiWidth } from '../view';
 
@@ -34,63 +22,48 @@ const FORM_X = 372;
 const FORM_W = 556;
 const BODY_Y = 92;
 const BODY_H = 332;
-const PAD = 24;
-const ROW_X = FORM_X + PAD;
-const ROW_W = FORM_W - PAD * 2;
+const ROW_Y = 136;
+const ROW_H = 56;
+const ROW_GAP = 6;
 
 /**
- * Join setup. One big room-code field on the left, callsign and nearby rooms on
- * the right, and a single join button. Tapping a room only fills the form so
- * the player always confirms the join themselves.
+ * Join setup. One tap on a nearby room joins it. There are no codes, names
+ * or server addresses: the host phone advertises itself on the same Wi-Fi.
  */
 export class JoinScene extends Phaser.Scene {
+  private from = '';
   private skill = 0;
+  private name = '';
   private look = 0;
-  private codeField!: HtmlField;
-  private nameField!: HtmlField;
-  private addressField: HtmlField | null = null;
-  private error!: Phaser.GameObjects.Text;
   private busy = false;
-  private autoCode = '';
-  private autoHost = '';
-  private showServer = false;
-  private offJoinLink: (() => void) | null = null;
-  private roomRows: Phaser.GameObjects.GameObject[] = [];
-  private recentObjects: Phaser.GameObjects.GameObject[] = [];
-  private roomStatus!: Phaser.GameObjects.Text;
-  private roomSig = '';
-  private lastRooms: DiscoveredRoom[] = [];
-  private selectedCode = '';
-  private discoveryReady = false;
-  private discoveryFailed = false;
-  private roomsBusy = false;
+  private fetching = false;
+  private rooms: RoomListing[] = [];
+  private rowObjects: Phaser.GameObjects.GameObject[] = [];
+  private sig = '';
+  private notice!: Phaser.GameObjects.Text;
+  private status!: Phaser.GameObjects.Text;
+  private refreshBtn!: { text: Phaser.GameObjects.Text };
 
   constructor() {
     super('Join');
   }
 
-  create(data: { code?: string; host?: string; auto?: boolean } = {}): void {
+  create(data: { from?: string } = {}): void {
     this.cameras.main.setBackgroundColor(C.void);
     centerUiCamera(this.cameras.main);
-    this.busy = false;
-    this.roomRows = [];
-    this.recentObjects = [];
-    this.lastRooms = [];
-    this.selectedCode = '';
-    this.roomSig = '';
-    this.discoveryReady = false;
-    this.discoveryFailed = false;
-    this.roomsBusy = false;
-    this.skill = loadProfile().skill;
-    this.look = loadProfile().look;
+    this.scene.bringToTop();
+    this.from = data.from ?? '';
+    if (this.from && this.scene.isActive(this.from)) this.scene.pause(this.from);
 
-    const params = new URLSearchParams(window.location.search);
-    const queued = data.code || data.host ? null : takePendingJoin();
-    const fromLink = normalizeCode(data.code ?? queued?.code ?? params.get('room') ?? '');
-    this.autoCode = isCode(fromLink) ? fromLink : '';
-    this.autoHost = data.host ?? queued?.host ?? params.get('host') ?? '';
-    const auto = Boolean(data.auto || queued || params.has('room'));
-    this.showServer = needsServerAddress() || this.autoHost !== '';
+    this.busy = false;
+    this.fetching = false;
+    this.rooms = [];
+    this.rowObjects = [];
+    this.sig = '';
+    const profile = loadProfile();
+    this.skill = profile.skill;
+    this.look = profile.look;
+    this.name = sanitizeProfileName(profile.name);
 
     this.add.rectangle(VIEW_W / 2, VIEW_H / 2, uiWidth(), VIEW_H, C.void, 0.94).setInteractive();
     panel(this, 20, 14, 920, 512, C.ink, 0.98);
@@ -101,54 +74,44 @@ export class JoinScene extends Phaser.Scene {
       bold: true,
       letterSpacing: 5,
     });
-    label(this, 44, 60, 'ENTER THE FOUR-LETTER CODE FROM THE HOST', {
+    label(this, 44, 60, 'PICK A FRIEND’S ROOM ON THIS WI-FI', {
       size: 9,
       color: C.steel,
       letterSpacing: 2,
     });
-    iconButton(this, VIEW_W - 44 - 46, 26, 46, 46, 'close', () => this.back(), {
+    iconButton(this, VIEW_W - 44 - 46, 26, 46, 46, 'close', () => this.close(), {
       accent: C.silver,
       iconSize: 20,
     });
 
-    this.drawCodeCard();
-    this.drawForm();
-    this.drawRecents();
-
-    this.error = label(this, CARD_X, 438, '', { size: 10, color: C.ember, bold: true }).setWordWrapWidth(
-      CARD_W,
-    );
-    button(this, CARD_X, 476, CARD_W, 44, 'JOIN ROOM', () => void this.join(), C.ice);
-
-    this.offJoinLink = onJoinTarget((target) => {
-      if (!this.scene.isActive() || this.busy) return;
-      takePendingJoin();
-      this.applyJoinTarget(target, true);
+    this.drawIdentity();
+    panel(this, FORM_X, BODY_Y, FORM_W, BODY_H, C.slate, 0.28);
+    label(this, FORM_X + 24, BODY_Y + 14, 'ROOMS NEARBY', {
+      size: 9,
+      color: C.steel,
+      letterSpacing: 2,
     });
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      this.offJoinLink?.();
-      this.offJoinLink = null;
-      void stopDiscovery();
-    });
+    this.status = label(this, FORM_X + FORM_W - 24, BODY_Y + 14, 'SCANNING', {
+      size: 8,
+      color: C.gold,
+      align: 'right',
+      letterSpacing: 1,
+    }).setOrigin(1, 0);
 
-    const kb = this.input.keyboard;
-    if (kb) {
-      kb.on('keydown-ESC', () => this.back());
-      kb.on('keydown-ENTER', () => {
-        if (document.activeElement === this.codeField.el || document.activeElement === this.nameField.el) {
-          (document.activeElement as HTMLElement).blur();
-          return;
-        }
-        void this.join();
-      });
-    }
+    this.notice = label(this, FORM_X + 24, 438, '', {
+      size: 9,
+      color: C.ember,
+      bold: true,
+    }).setWordWrapWidth(FORM_W - 48);
 
-    this.buildRoomBrowser();
-    if (this.autoCode && auto) {
-      this.time.delayedCall(500, () => {
-        if (!this.busy && this.scene.isActive()) void this.join();
-      });
-    }
+    this.refreshBtn = button(this, FORM_X, 476, FORM_W, 44, 'REFRESH LIST', () => void this.refresh(true), C.ice);
+
+    this.drawRows();
+    if (discoverySupported()) void startDiscovery();
+    this.refresh(true);
+    this.time.addEvent({ delay: 1800, loop: true, callback: () => void this.refresh() });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => void stopDiscovery());
+
     this.cameras.main.fadeIn(180, 11, 14, 20);
     Sfx.play('ui_click');
   }
@@ -157,402 +120,214 @@ export class JoinScene extends Phaser.Scene {
   // Layout
   // -------------------------------------------------------------------------
 
-  private drawCodeCard(): void {
+  private drawIdentity(): void {
     panel(this, CARD_X, BODY_Y, CARD_W, BODY_H, C.slate, 0.4);
-    label(this, CARD_X + CARD_W / 2, BODY_Y + 16, 'ROOM CODE', {
+    label(this, CARD_X + 20, BODY_Y + 14, 'YOUR KNIGHT', {
       size: 9,
       color: C.steel,
-      align: 'center',
       letterSpacing: 2,
+    });
+
+    const portrait = this.add.graphics();
+    portrait.fillStyle(C.void, 0.7);
+    portrait.fillCircle(CARD_X + CARD_W / 2, BODY_Y + 104, 66);
+    portrait.lineStyle(1.5, C.ice, 0.45);
+    portrait.strokeCircle(CARD_X + CARD_W / 2, BODY_Y + 104, 66);
+    this.add
+      .image(CARD_X + CARD_W / 2, BODY_Y + 110, paintLookThumb(this, this.look))
+      .setDisplaySize(108, 108);
+
+    label(this, CARD_X + CARD_W / 2, BODY_Y + 186, this.name || 'KNIGHT', {
+      size: 20,
+      color: C.bone,
+      bold: true,
+      align: 'center',
     }).setOrigin(0.5);
 
-    this.codeField = new HtmlField(this, CARD_X + 20, BODY_Y + 38, CARD_W - 40, 80, {
-      maxLength: 4,
-      upper: true,
-      align: 'center',
-      placeholder: 'ABCD',
-    });
-    this.codeField.value = this.autoCode;
+    const divider = this.add.graphics();
+    divider.lineStyle(1, C.steel, 0.25);
+    divider.lineBetween(CARD_X + 20, BODY_Y + 220, CARD_X + CARD_W - 20, BODY_Y + 220);
 
-    label(this, CARD_X + CARD_W / 2, BODY_Y + 126, 'FOUR LETTERS · ASK THE HOST', {
-      size: 8,
-      color: C.steel,
-      align: 'center',
-      letterSpacing: 1,
-    }).setOrigin(0.5);
-
-    button(this, CARD_X + 20, BODY_Y + 148, CARD_W - 40, 32, 'PASTE JOIN LINK', () => void this.pasteLink(), C.ice);
-
-    label(this, CARD_X + 20, BODY_Y + 194, 'RECENT', { size: 8, color: C.steel, letterSpacing: 1 });
-
-    const look = getSkin(decodeLook(this.look).skin);
-    label(this, CARD_X + 20, BODY_Y + 252, `LOOK · ${look.name.toUpperCase()}`, {
-      size: 9,
-      color: C.gold,
+    label(this, CARD_X + 20, BODY_Y + 236, 'NO CODES', {
+      size: 12,
+      color: C.leaf,
+      bold: true,
       letterSpacing: 1,
     });
-    label(this, CARD_X + 20, BODY_Y + 268, 'CHANGE IT IN THE INVENTORY', {
+    label(this, CARD_X + 20, BODY_Y + 256, 'ROOMS APPEAR HERE WHEN A FRIEND HOSTS.', {
       size: 8,
       color: C.steel,
       letterSpacing: 1,
-    });
-  }
-
-  private drawForm(): void {
-    panel(this, FORM_X, BODY_Y, FORM_W, BODY_H, C.slate, 0.28);
-
-    label(this, ROW_X, BODY_Y + 14, 'CALLSIGN', { size: 9, color: C.steel, letterSpacing: 2 });
-    this.nameField = new HtmlField(this, ROW_X, BODY_Y + 32, ROW_W, 34, {
-      maxLength: 12,
-      placeholder: 'Your name',
-    });
-    this.nameField.value = loadPlayerName() || defaultName(decodeLook(this.look).skin);
-
-    if (this.showServer) {
-      label(this, ROW_X, BODY_Y + 78, 'SERVER ADDRESS', {
-        size: 9,
-        color: C.steel,
-        letterSpacing: 2,
-      });
-      this.addressField = new HtmlField(this, ROW_X, BODY_Y + 96, ROW_W, 32, {
-        maxLength: 40,
-        placeholder: '192.168.1.20:8080',
-      });
-      this.addressField.value = this.autoHost || window.__MK_HOST__ || loadHostAddress();
-      label(this, ROW_X, BODY_Y + 132, 'ASK THE HOST IF YOU ARE NOT ON THE SAME PAGE', {
-        size: 8,
-        color: C.steel,
-        letterSpacing: 1,
-      });
-    } else {
-      label(this, ROW_X, BODY_Y + 78, 'ARENA SERVER', { size: 9, color: C.steel, letterSpacing: 2 });
-      label(this, ROW_X, BODY_Y + 96, 'THIS PAGE', { size: 11, color: C.leaf, bold: true });
-      label(this, ROW_X + 92, BODY_Y + 97, '·  NO ADDRESS NEEDED', { size: 8, color: C.steel, letterSpacing: 1 });
-    }
-  }
-
-  private drawRecents(): void {
-    for (const obj of this.recentObjects) obj.destroy();
-    this.recentObjects = [];
-    const recents = recentHosts().slice(0, 4);
-    if (recents.length === 0) {
-      this.recentObjects.push(
-        label(this, CARD_X + 20, BODY_Y + 212, 'NO RECENT ROOMS', { size: 8, color: C.steel }),
-      );
-      return;
-    }
-    const gap = 6;
-    const w = (CARD_W - 40 - gap * (recents.length - 1)) / recents.length;
-    recents.forEach((r, i) => {
-      const x = CARD_X + 20 + i * (w + gap);
-      const y = BODY_Y + 210;
-      const on = r.code === this.selectedCode;
-      const g = this.add.graphics();
-      g.fillStyle(on ? C.ink : C.void, on ? 1 : 0.55);
-      g.fillStyle(C.ice, on ? 0.18 : 0.05);
-      g.fillRoundedRect(x + 1.5, y + 1.5, w, 26, 7);
-      g.lineStyle(on ? 1.8 : 1, on ? C.ice : C.steel, on ? 1 : 0.4);
-      g.strokeRoundedRect(x + 0.5, y + 0.5, w - 1, 25, 7);
-      const t = label(this, x + w / 2, y + 13, r.code, {
-        size: 10,
-        color: on ? C.ice : C.silver,
-        bold: true,
-        align: 'center',
-        letterSpacing: 1,
-      }).setOrigin(0.5);
-      const zone = this.add
-        .zone(x, y, w, 26)
-        .setOrigin(0, 0)
-        .setInteractive({ useHandCursor: true });
-      zone.on('pointerdown', () => this.pickRoom(r.code, r.host));
-      this.recentObjects.push(g, t, zone);
-    });
-  }
-
-  // -------------------------------------------------------------------------
-  // Room browser
-  // -------------------------------------------------------------------------
-
-  private buildRoomBrowser(): void {
-    label(this, ROW_X, BODY_Y + 154, 'ROOMS NEARBY', { size: 9, color: C.steel, letterSpacing: 2 });
-    const supported = discoverySupported();
-    this.roomStatus = label(this, FORM_X + FORM_W - PAD, BODY_Y + 154, supported ? 'SCANNING' : 'APP ONLY', {
+    }).setWordWrapWidth(CARD_W - 40);
+    label(this, CARD_X + 20, BODY_Y + 286, 'TAP A ROOM TO JOIN. THE HOST STARTS THE MATCH.', {
       size: 8,
-      color: supported ? C.gold : C.steel,
-      align: 'right',
+      color: C.steel,
       letterSpacing: 1,
-    }).setOrigin(1, 0);
-
-    if (!supported) {
-      this.drawRoomRows(
-        [],
-        'THE ROOM LIST IS IN THE ANDROID APP',
-        'Use the code above, or tap PASTE JOIN LINK.',
-      );
-      return;
-    }
-
-    void startDiscovery().then((ok) => {
-      this.discoveryReady = ok;
-      this.discoveryFailed = !ok;
-      if (!this.scene.isActive()) return;
-      if (ok) return;
-      this.roomStatus.setText('OFF').setColor(css(C.blood));
-      this.drawRoomRows(
-        [],
-        'ROOM LIST UNAVAILABLE',
-        'Use the code above, or tap PASTE JOIN LINK.',
-      );
-    });
-    this.time.addEvent({ delay: 1000, loop: true, callback: () => void this.refreshRooms() });
-    void this.refreshRooms();
+    }).setWordWrapWidth(CARD_W - 40);
+    divider.setDepth(0);
   }
 
-  private async refreshRooms(): Promise<void> {
-    if (!this.scene.isActive() || this.roomsBusy || this.discoveryFailed) return;
-    this.roomsBusy = true;
-    try {
-      const rooms = await discoveredRooms();
-      if (!this.scene.isActive() || this.discoveryFailed) return;
-      if (!this.discoveryReady && rooms.length === 0) return;
-      const sorted = rooms
-        .slice()
-        .sort((a, b) => b.players - a.players || a.code.localeCompare(b.code));
-      this.roomStatus.setText(sorted.length > 0 ? `${sorted.length} OPEN` : 'SCANNING');
-      this.roomStatus.setColor(css(sorted.length > 0 ? C.leaf : C.gold));
-      const sig = sorted
-        .map((r) => `${r.code}:${r.host}:${r.port}:${r.players}:${r.mode}`)
-        .join('|');
-      if (sig === this.roomSig) return;
-      this.roomSig = sig;
-      this.lastRooms = sorted;
-      this.drawRoomRows(sorted);
-    } finally {
-      this.roomsBusy = false;
-    }
-  }
+  private drawRows(): void {
+    for (const obj of this.rowObjects) obj.destroy();
+    this.rowObjects = [];
 
-  private drawRoomRows(rooms: DiscoveredRoom[], emptyTitle = '', emptyBody = ''): void {
-    for (const obj of this.roomRows) obj.destroy();
-    this.roomRows = [];
-    if (rooms.length === 0) {
-      this.roomRows.push(
-        label(this, ROW_X + ROW_W / 2, BODY_Y + 210, emptyTitle || 'LOOKING FOR ROOMS…', {
-          size: 10,
+    if (this.rooms.length === 0) {
+      this.rowObjects.push(
+        label(this, FORM_X + FORM_W / 2, BODY_Y + 128, 'LOOKING FOR ROOMS…', {
+          size: 12,
           color: C.bone,
-          align: 'center',
           bold: true,
-        })
-          .setOrigin(0.5)
-          .setWordWrapWidth(ROW_W - 20),
-        label(this, ROW_X + ROW_W / 2, BODY_Y + 238, emptyBody || 'Same Wi-Fi or hotspot. Ask the host to create a room.', {
-          size: 8,
-          color: C.silver,
-          align: 'center',
-        })
-          .setOrigin(0.5)
-          .setWordWrapWidth(ROW_W - 40),
-      );
-      return;
-    }
-    rooms.slice(0, 3).forEach((room, i) => this.drawRoomRow(room, i));
-    if (rooms.length > 3) {
-      this.roomRows.push(
-        label(this, ROW_X + ROW_W / 2, BODY_Y + 316, `+${rooms.length - 3} MORE`, {
-          size: 8,
-          color: C.steel,
           align: 'center',
           letterSpacing: 1,
         }).setOrigin(0.5),
+        label(
+          this,
+          FORM_X + FORM_W / 2,
+          BODY_Y + 156,
+          'Ask a friend to press HOST on the same Wi-Fi or hotspot.',
+          { size: 9, color: C.silver, align: 'center' },
+        )
+          .setOrigin(0.5)
+          .setWordWrapWidth(FORM_W - 80),
       );
+      return;
     }
+
+    this.rooms.slice(0, 4).forEach((room, i) => this.drawRow(room, i));
   }
 
-  private drawRoomRow(room: DiscoveredRoom, index: number): void {
-    const x = ROW_X;
-    const y = BODY_Y + 176 + index * 46;
-    const w = ROW_W;
-    const h = 42;
+  private drawRow(room: RoomListing, index: number): void {
+    const x = FORM_X + 24;
+    const y = ROW_Y + index * (ROW_H + ROW_GAP);
+    const w = FORM_W - 48;
+    const h = ROW_H;
     const accent = room.mode === 'coop' ? C.leaf : C.ember;
-    const on = room.code === this.selectedCode;
+
     const bg = this.add.graphics();
-    bg.fillStyle(on ? C.ink : C.void, on ? 1 : 0.55);
-    bg.fillStyle(accent, on ? 0.16 : 0.05);
-    bg.fillRoundedRect(x + 1.5, y + 1.5, w - 3, h - 3, 8);
-    bg.lineStyle(on ? 2 : 1.2, on ? accent : C.steel, on ? 1 : 0.4);
-    bg.strokeRoundedRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5, 9);
+    bg.fillStyle(C.void, 0.55);
+    bg.fillStyle(accent, 0.05);
+    bg.fillRoundedRect(x + 1.5, y + 1.5, w - 3, h - 3, 9);
+    bg.lineStyle(1.2, C.steel, 0.4);
+    bg.strokeRoundedRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5, 10);
 
-    const code = label(this, x + 12, y + 5, room.code, {
-      size: 16,
-      color: on ? accent : C.bone,
+    const icon = this.add.graphics();
+    drawIcon(icon, room.mode === 'coop' ? 'user' : 'swords', x + 30, y + h / 2, 24, accent);
+
+    const title = label(this, x + 56, y + 8, roomName(room.hostName), {
+      size: 14,
+      color: C.bone,
       bold: true,
-      letterSpacing: 2,
     });
-    const mode = label(this, x + 100, y + 8, room.mode === 'coop' ? 'CO-OP' : 'PVP', {
-      size: 8,
-      color: accent,
-      bold: true,
-      letterSpacing: 1,
-    });
-    const count = label(this, x + w - 12, y + 7, `${room.players}/${room.maxPlayers}`, {
-      size: 9,
-      color: room.players >= room.maxPlayers ? C.blood : C.leaf,
-      align: 'right',
-    }).setOrigin(1, 0);
-    const name = (room.hostName || 'KNIGHT').slice(0, 12);
-    const meta = label(this, x + 12, y + 25, `HOST · ${name}`, {
-      size: 8,
-      color: C.silver,
-    });
+    const meta = label(
+      this,
+      x + 56,
+      y + 29,
+      `${room.mode === 'coop' ? 'CO-OP' : 'PVP'} · ${room.players} PLAYING`,
+      { size: 8, color: accent, letterSpacing: 1 },
+    );
+    const chevron = this.add.graphics();
+    drawIcon(chevron, 'right', x + w - 24, y + h / 2, 16, C.steel);
+
     const zone = this.add.zone(x, y, w, h).setOrigin(0, 0).setInteractive({ useHandCursor: true });
-    zone.on('pointerdown', () => this.pickRoom(room.code, `${room.host}:${room.port}`));
-    this.roomRows.push(bg, code, mode, count, meta, zone);
-  }
-
-  // -------------------------------------------------------------------------
-  // Actions
-  // -------------------------------------------------------------------------
-
-  /** Fill the form from a recent room or the nearby list; never join silently. */
-  private pickRoom(code: string, host: string): void {
-    if (this.busy) return;
-    this.codeField.value = code;
-    this.autoCode = code;
-    if (host) {
-      this.autoHost = host;
-      if (this.addressField) this.addressField.value = host;
-      else applyHostAddress(host);
-    }
-    this.selectedCode = code;
-    this.notice(`ROOM ${code} SELECTED — TAP JOIN`, C.ice);
-    Sfx.play('ui_click');
-    this.drawRecents();
-    if (this.lastRooms.length > 0) this.drawRoomRows(this.lastRooms);
-  }
-
-  private notice(text: string, color: number): void {
-    this.error.setColor(css(color));
-    this.error.setText(text);
-  }
-
-  /** A QR/deep link can arrive while this screen is already open. */
-  private applyJoinTarget(target: JoinTarget, auto: boolean): void {
-    if (!this.scene.isActive() || this.busy) return;
-    this.autoCode = target.code;
-    this.autoHost = target.host;
-    this.codeField.value = target.code;
-    if (target.host) {
-      if (this.addressField) this.addressField.value = target.host;
-      else applyHostAddress(target.host);
-    }
-    this.selectedCode = target.code;
-    this.notice(`JOINING ${target.code}…`, C.ice);
-    Sfx.play('ui_click');
-    this.drawRecents();
-    if (!auto) return;
-    this.time.delayedCall(200, () => {
-      if (!this.busy && this.scene.isActive()) void this.join();
+    zone.on('pointerover', () => {
+      bg.clear();
+      bg.fillStyle(C.void, 0.55);
+      bg.fillStyle(accent, 0.14);
+      bg.fillRoundedRect(x + 1.5, y + 1.5, w - 3, h - 3, 9);
+      bg.lineStyle(2, accent, 0.9);
+      bg.strokeRoundedRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5, 10);
+      title.setColor(css(accent));
     });
+    zone.on('pointerout', () => {
+      bg.clear();
+      bg.fillStyle(C.void, 0.55);
+      bg.fillStyle(accent, 0.05);
+      bg.fillRoundedRect(x + 1.5, y + 1.5, w - 3, h - 3, 9);
+      bg.lineStyle(1.2, C.steel, 0.4);
+      bg.strokeRoundedRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5, 10);
+      title.setColor(css(C.bone));
+    });
+    zone.on('pointerdown', () => void this.joinRoom(room));
+
+    this.rowObjects.push(bg, icon, title, meta, chevron, zone);
   }
 
-  /** Paste a join link, address or room code from a chat message. */
-  private async pasteLink(): Promise<void> {
-    if (this.busy) return;
-    let text = '';
+  // -------------------------------------------------------------------------
+  // Rooms
+  // -------------------------------------------------------------------------
+
+  private async refresh(force = false): Promise<void> {
+    if (!this.scene.isActive() || this.fetching || this.busy) return;
+    this.fetching = true;
     try {
-      text = await navigator.clipboard.readText();
-    } catch (err) {
-      console.warn('[MK] clipboard read blocked', err);
-      this.notice('CLIPBOARD BLOCKED — TYPE THE ROOM CODE', C.blood);
-      Sfx.play('ui_error');
-      return;
-    }
-    const target = parseJoinLink(text);
-    if (target) {
-      this.applyJoinTarget(target, true);
-      return;
-    }
-    const code = normalizeCode(text);
-    if (isCode(code)) {
-      this.codeField.value = code;
-      this.autoCode = code;
-      this.selectedCode = code;
-      this.notice(`ROOM ${code} FILLED — TAP JOIN`, C.silver);
-      Sfx.play('ui_click');
-      this.drawRecents();
-      return;
-    }
-    const host = normalizeHost(text);
-    if (host) {
-      this.autoHost = host;
-      if (this.addressField) this.addressField.value = host;
-      else applyHostAddress(host);
-      this.notice(`ADDRESS ${host} FILLED`, C.silver);
-      Sfx.play('ui_click');
-      return;
-    }
-    this.notice('NO JOIN LINK OR ROOM CODE IN THE CLIPBOARD', C.blood);
-    Sfx.play('ui_error');
-  }
-
-  private setBusy(on: boolean, text = ''): void {
-    this.busy = on;
-    this.error.setColor(css(on ? C.silver : C.ember));
-    this.error.setText(text);
-    if (on) {
-      this.codeField.el.blur();
-      this.nameField.el.blur();
-      this.addressField?.el.blur();
+      const rooms = await listRooms();
+      if (!this.scene.isActive()) return;
+      rooms.sort((a, b) => b.players - a.players || a.hostName.localeCompare(b.hostName));
+      const sig = rooms
+        .map((r) => `${r.code}:${r.host}:${r.port}:${r.players}:${r.mode}`)
+        .join('|');
+      this.status.setText(rooms.length > 0 ? `${rooms.length} OPEN` : 'SCANNING');
+      this.status.setColor(css(rooms.length > 0 ? C.leaf : C.gold));
+      if (!force && sig === this.sig) return;
+      this.sig = sig;
+      this.rooms = rooms;
+      this.drawRows();
+    } finally {
+      this.fetching = false;
     }
   }
 
-  private async join(): Promise<void> {
+  private async joinRoom(room: RoomListing): Promise<void> {
     if (this.busy) return;
-    const code = normalizeCode(this.codeField.value);
-    if (!isCode(code)) {
-      this.setBusy(false, 'A ROOM CODE IS FOUR LETTERS, LIKE ABCD');
+    if (!this.name) {
+      this.notice.setText('SET A NAME IN YOUR PROFILE FIRST');
+      this.notice.setColor(css(C.ember));
       Sfx.play('ui_error');
       return;
     }
-    const name = this.nameField.value.slice(0, 12);
-    if (name.length < 1) {
-      this.setBusy(false, 'ENTER A CALLSIGN FIRST');
-      Sfx.play('ui_error');
-      return;
-    }
-    this.codeField.value = code;
-    const typed = this.addressField ? this.addressField.value : this.autoHost;
-    const address = applyHostAddress(typed);
-    if (needsServerAddress() && !address) {
-      this.setBusy(false, 'ENTER THE SERVER ADDRESS, E.G. 192.168.1.20:8080');
-      Sfx.play('ui_error');
-      return;
-    }
-    savePlayerName(name);
-    this.setBusy(true, 'Knocking on the door…');
+
+    this.busy = true;
+    this.refreshBtn.text.setText('JOINING…');
+    this.notice.setText(`JOINING ${roomName(room.hostName).toUpperCase()}…`);
+    this.notice.setColor(css(C.ice));
+    Sfx.play('ui_click');
+
+    const server = room.host ? `${room.host}:${room.port}` : '';
     try {
-      await session.join(name, this.skill, code);
+      await session.join(this.name, this.skill, room.code, server);
       Sfx.play('ui_confirm');
       this.cameras.main.fadeOut(160, 11, 14, 20);
-      this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('Lobby'));
+      this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+        if (this.from && this.scene.isPaused(this.from)) this.scene.stop(this.from);
+        this.scene.start('Lobby');
+      });
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       console.warn('[MK] join failed', err);
-      this.setBusy(false, message);
+      this.busy = false;
+      this.refreshBtn.text.setText('REFRESH LIST');
+      this.notice.setText(message);
+      this.notice.setColor(css(C.ember));
       Sfx.play('ui_error');
+      void this.refresh(true);
     }
   }
 
-  private back(): void {
+  private close(): void {
     if (this.busy) return;
     Sfx.play('ui_click');
     session.leave();
-    this.scene.start('Menu');
+    if (this.from && this.scene.isPaused(this.from)) {
+      this.scene.resume(this.from);
+      this.scene.stop();
+    } else {
+      this.scene.start('Menu');
+    }
   }
 
-  /** Android back gesture: return to the menu without leaving the app. */
+  /** Android back gesture: return to the screen underneath. */
   handleBack(): boolean {
-    this.back();
+    this.close();
     return true;
   }
 }

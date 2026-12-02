@@ -23,7 +23,7 @@ import { Projectiles } from '../game/Projectiles';
 import { World } from '../game/World';
 import { InputRouter } from '../input/InputRouter';
 import { qualityConfig } from '../quality';
-import { loadSettings, saveSettings } from '../settings';
+import { loadSettings } from '../settings';
 import { loadProfile } from '../profile';
 import type { PlayerHooks } from '../game/Player';
 
@@ -149,16 +149,6 @@ export class SandboxScene extends Phaser.Scene {
     this.scene.launch('Hud');
     this.scene.bringToTop('Hud');
 
-    const kb = this.input.keyboard;
-    if (kb) {
-      kb.on('keydown-ESC', () => this.leave());
-      kb.on('keydown-M', () => {
-        const next = !loadSettings().muted;
-        saveSettings({ muted: next });
-        Sfx.setMuted(next);
-        Sfx.play('ui_click');
-      });
-    }
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.lighting.destroy();
       this.world.destroy();
@@ -226,7 +216,7 @@ export class SandboxScene extends Phaser.Scene {
       this.player.aimAngle,
       frame.aimLook,
     );
-    this.lighting.update(time, this.player.body.x, this.player.body.y);
+    this.lighting.update(time, this.player.body.x, this.player.body.y, this.cameras.main);
   }
 
   private onShot(def: WeaponDef, x: number, y: number, angles: number[]): void {

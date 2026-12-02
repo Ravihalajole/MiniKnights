@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { VIEW_H, VIEW_W } from '@shared';
+import { VIEW_W } from '@shared';
 import { C } from '../art/palette';
 import type { TouchIconKey } from '../art/icons';
 import { loadSettings } from '../settings';
@@ -26,8 +26,6 @@ export const touchState = {
   reloadPressed: false,
   interactPressed: false,
   interact: false,
-  cycleWeaponPressed: false,
-  slotPressed: null as number | null,
   active: false,
 };
 
@@ -37,8 +35,6 @@ export function consumeTouchEdges(): void {
   touchState.swapPressed = false;
   touchState.reloadPressed = false;
   touchState.interactPressed = false;
-  touchState.cycleWeaponPressed = false;
-  touchState.slotPressed = null;
 }
 
 interface Button {

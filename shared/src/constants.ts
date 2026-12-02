@@ -76,7 +76,5 @@ export const CAM_DEADZONE_W = 96;
 export const CAM_DEADZONE_H = 64;
 
 /** Networking (Phase 3) */
-export const MAX_PLAYERS_COOP = 4;
-export const MAX_PLAYERS_PVP = 6;
 export const RECONNECT_WINDOW_MS = 20_000;
 export const INPUT_REDUNDANCY = 3;

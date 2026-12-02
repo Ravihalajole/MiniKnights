@@ -15,8 +15,13 @@ export interface DiscoveryRoom {
   code: string;
   mode: Mode;
   players: number;
-  maxPlayers: number;
   hostName: string;
+}
+
+/** Display name for a player-hosted room, e.g. "Ace's Room". */
+export function roomName(hostName: string): string {
+  const name = hostName.trim();
+  return name ? `${name}'s Room` : 'Room';
 }
 
 export interface DiscoveryBeacon {
@@ -49,13 +54,10 @@ export function parseDiscoveryBeacon(raw: unknown): DiscoveryBeacon | null {
     const row = item as Record<string, unknown>;
     const code = normalizeCode(typeof row['code'] === 'string' ? row['code'] : '');
     if (!isCode(code) || !isMode(row['mode'])) continue;
-    const maxRaw = typeof row['maxPlayers'] === 'number' ? row['maxPlayers'] : Number(row['maxPlayers']);
-    if (!Number.isInteger(maxRaw) || maxRaw < 2 || maxRaw > 8) continue;
-    const maxPlayers = maxRaw;
-    const players = intIn(row['players'], 0, maxPlayers, 0);
+    const players = intIn(row['players'], 0, 99, 0);
     const hostName =
-      typeof row['hostName'] === 'string' ? row['hostName'].trim().slice(0, 12) : '';
-    rooms.push({ code, mode: row['mode'], players, maxPlayers, hostName });
+      typeof row['hostName'] === 'string' ? [...row['hostName'].trim()].slice(0, 12).join('') : '';
+    rooms.push({ code, mode: row['mode'], players, hostName });
   }
   return rooms.length > 0 ? { t: 'mk-rooms', v: DISCOVERY_VERSION, port, rooms } : null;
 }

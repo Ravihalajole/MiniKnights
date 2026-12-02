@@ -310,7 +310,7 @@ async function main(): Promise<void> {
   await Promise.all(bots.map((b) => b.hello()));
 
   const host = bots[0]!;
-  host.send({ t: 'create', mode: args.mode, maxPlayers: args.bots });
+  host.send({ t: 'create', mode: args.mode });
   const created = await host.wait((m) => m['t'] === 'room');
   const code = String((created['room'] as { code: string }).code);
   console.log(`[bots] room ${code}`);

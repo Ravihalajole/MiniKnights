@@ -84,8 +84,6 @@ export class ControlsEditScene extends Phaser.Scene {
     for (const slot of start) this.createHandle(slot);
     this.redraw();
 
-    this.input.keyboard?.on('keydown-ESC', () => this.close());
-    this.input.keyboard?.on('keydown-BACKSPACE', () => this.close());
     Sfx.play('ui_click');
   }
 

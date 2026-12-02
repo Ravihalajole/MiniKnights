@@ -161,7 +161,7 @@ export class Manager {
     }
     const code = this.makeCode();
     const token = session.token;
-    const room = new Room(code, msg.mode, msg.maxPlayers, {
+    const room = new Room(code, msg.mode, {
       conn,
       name: hello.name,
       look: hello.look,
@@ -186,7 +186,7 @@ export class Manager {
     session.room = room;
     session.player = player;
     this.tokens.set(token, { code, playerId: player.id, expires: Date.now() + config.reconnectWindowMs });
-    logger.info('room-create', { room: code, mode: msg.mode, max: msg.maxPlayers, rooms: this.rooms.size });
+    logger.info('room-create', { room: code, mode: msg.mode, rooms: this.rooms.size });
     room.syncTo(player);
     room.broadcastRoom();
   }

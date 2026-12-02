@@ -6,9 +6,8 @@
 import { isValidLook, SKINS } from './character';
 import { sanitizeSkill } from './skills';
 import { WEAPONS } from './weapons';
-import { MAX_PLAYERS_PVP } from './constants';
 
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 5;
 export const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const CODE_LENGTH = 4;
 export const MAX_NAME_LENGTH = 12;
@@ -115,7 +114,6 @@ export interface RoomView {
   hostId: number;
   state: RoomState;
   mapId: string;
-  maxPlayers: number;
   players: LobbyPlayer[];
   /** PvP lobby: current arena vote (host tie-break) and every ballot. */
   arenaId?: string;
@@ -261,7 +259,7 @@ export interface PvpState {
 
 export type C2S =
   | { t: 'hello'; v: number; name: string; look?: number; skill?: number; token?: string }
-  | { t: 'create'; mode: Mode; maxPlayers: number; mapId?: string }
+  | { t: 'create'; mode: Mode; mapId?: string }
   | { t: 'join'; code: string }
   | { t: 'profile'; name?: string; look?: number; skill?: number }
   | { t: 'ready'; ready: boolean }
@@ -292,7 +290,7 @@ export const ERROR_TEXT: Record<string, string> = {
   UNKNOWN_MESSAGE: 'The server did not understand that request.',
   UNKNOWN_TYPE: 'The server did not understand that request.',
   VERSION: 'Your game is a different version than the host. Reload the page.',
-  NO_ROOM: 'No room with that code. Check the four letters and try again.',
+  NO_ROOM: 'That room is no longer open. Pick another room from the list.',
   ROOM_FULL: 'That room is full.',
   IN_PROGRESS: 'That match already started. Ask the host to return to the lobby.',
   NOT_HOST: 'Only the host can do that.',
@@ -301,7 +299,7 @@ export const ERROR_TEXT: Record<string, string> = {
   NOT_IN_ROOM: 'You are not in a room any more.',
   RATE_LIMIT: 'Too many messages were sent. Slow down.',
   TOO_LARGE: 'That message was too large.',
-  RECONNECT_EXPIRED: 'The reconnect window closed. Join again with the code.',
+  RECONNECT_EXPIRED: 'The reconnect window closed. Join the room again.',
   INTERNAL: 'The server hit an unexpected error.',
 };
 
@@ -314,9 +312,10 @@ export function sanitizeName(raw: unknown): string | null {
   const cleaned = raw
     .replace(/[\u0000-\u001f\u007f]/g, '')
     .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, MAX_NAME_LENGTH);
-  return cleaned.length >= 1 ? cleaned : null;
+    .trim();
+  // Slice by code point so an emoji or other surrogate pair is never split.
+  const capped = [...cleaned].slice(0, MAX_NAME_LENGTH).join('');
+  return capped.length >= 1 ? capped : null;
 }
 
 export function fallbackName(seed: number): string {
@@ -387,12 +386,10 @@ export function parseClientMessage(raw: unknown): ParseResult {
     }
     case 'create': {
       if (!isMode(obj['mode'])) return bad('BAD_FIELD');
-      const maxPlayers = intIn(obj['maxPlayers'], 2, MAX_PLAYERS_PVP);
-      if (maxPlayers === null) return bad('BAD_FIELD');
       const mapId = obj['mapId'];
       const expected = obj['mode'] === 'coop' ? 'dungeon' : 'foundry';
       if (mapId !== undefined && mapId !== expected) return bad('BAD_FIELD');
-      return { ok: true, msg: { t: 'create', mode: obj['mode'], maxPlayers, mapId: expected } };
+      return { ok: true, msg: { t: 'create', mode: obj['mode'], mapId: expected } };
     }
     case 'join': {
       const code = typeof obj['code'] === 'string' ? normalizeCode(obj['code']) : '';
@@ -455,7 +452,7 @@ export function parseClientMessage(raw: unknown): ParseResult {
       return { ok: true, msg: { t: 'ping', ts: obj['ts'] } };
     }
     case 'kick': {
-      const playerId = intIn(obj['playerId'], 1, MAX_PLAYERS_PVP);
+      const playerId = intIn(obj['playerId'], 1, 0x7fffffff);
       if (playerId === null) return bad('BAD_FIELD');
       return { ok: true, msg: { t: 'kick', playerId } };
     }

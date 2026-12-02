@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
 import { VIEW_H, VIEW_W, getSkill } from '@shared';
 import { C, css } from '../art/palette';
-import { ART_INV } from '../art/pixel';
 import { PLAYER_UI_SCALE, ensurePlayerLook, playerKey } from '../art/sprites';
 import { TouchControls } from '../input/TouchControls';
 import { session } from '../net/Session';
@@ -10,7 +9,7 @@ import { touchHint } from '../ui/hints';
 import type { NetGameScene } from './NetGameScene';
 import { centerUiCamera, uiWidth } from '../view';
 
-/** Overlay for the authoritative match: vitals, score, ping, touch and debug. */
+/** Overlay for the authoritative match: vitals, score, ping and touch controls. */
 export class NetHudScene extends Phaser.Scene {
   protected gameScene!: NetGameScene;
   private hpBar!: Phaser.GameObjects.Graphics;
@@ -22,18 +21,15 @@ export class NetHudScene extends Phaser.Scene {
   private scoreText!: Phaser.GameObjects.Text;
   private pingText!: Phaser.GameObjects.Text;
   private pingBars!: Phaser.GameObjects.Graphics;
-  private codeText!: Phaser.GameObjects.Text;
+  private roomText!: Phaser.GameObjects.Text;
   private deathText!: Phaser.GameObjects.Text;
   private deathSub!: Phaser.GameObjects.Text;
   private flash!: Phaser.GameObjects.Rectangle;
-  private crosshair!: Phaser.GameObjects.Image;
   private feedTexts: Phaser.GameObjects.Text[] = [];
-  private debugText!: Phaser.GameObjects.Text;
   private statusText!: Phaser.GameObjects.Text;
   private touch!: TouchControls;
   private weaponName!: Phaser.GameObjects.Text;
-  private ammoX = VIEW_W - 168;
-  private debug = false;
+  private ammoX = 420;
   private lastHp = -1;
   private lastFeed = '';
 
@@ -50,7 +46,6 @@ export class NetHudScene extends Phaser.Scene {
     centerUiCamera(this.cameras.main);
     const skill = getSkill(this.gameScene.skill);
     const look = this.gameScene.look;
-    const coarse = navigator.maxTouchPoints > 0;
 
     panel(this, 18, 16, 274, 74, C.ink, 0.86);
     ensurePlayerLook(this, look);
@@ -66,14 +61,14 @@ export class NetHudScene extends Phaser.Scene {
     this.dashBar = this.add.graphics();
 
     panel(this, 18, 100, 200, 30, C.ink, 0.7);
-    this.codeText = label(this, 32, 108, '', { size: 10, color: C.gold, letterSpacing: 1 });
+    this.roomText = label(this, 32, 108, '', { size: 10, color: C.gold, letterSpacing: 1 });
     this.scoreText = label(this, 206, 108, '', { size: 10, color: C.bone, align: 'right' }).setOrigin(1, 0);
 
     panel(this, VIEW_W - 168, 16, 150, 30, C.ink, 0.7);
     this.pingBars = this.add.graphics().setDepth(2);
     this.pingText = label(this, VIEW_W - 34, 24, '', { size: 10, color: C.leaf, align: 'right' }).setOrigin(1, 0);
 
-    this.ammoX = coarse ? 420 : VIEW_W - 198;
+    this.ammoX = 420;
     panel(this, this.ammoX, 448, 180, 66, C.ink, 0.8);
     this.ammoText = label(this, this.ammoX + 168, 452, '', {
       size: 24,
@@ -117,16 +112,7 @@ export class NetHudScene extends Phaser.Scene {
       .rectangle(VIEW_W / 2, VIEW_H / 2, uiWidth(), VIEW_H, C.blood, 1)
       .setDepth(895)
       .setAlpha(0);
-    this.crosshair = this.add
-      .image(0, 0, 'fx_ring')
-      .setScale(0.2 * ART_INV)
-      .setAlpha(0.5)
-      .setDepth(920)
-      .setVisible(!coarse);
 
-    this.debugText = label(this, 18, 140, '', { size: 9, color: C.leaf })
-      .setDepth(960)
-      .setVisible(false);
     this.statusText = label(this, VIEW_W / 2, 96, '', {
       size: 11,
       color: C.gold,
@@ -138,15 +124,13 @@ export class NetHudScene extends Phaser.Scene {
       .setDepth(945)
       .setVisible(false);
 
-    const hint = coarse
-      ? touchHint('DASH / RELOAD')
-      : 'WASD MOVE · MOUSE AIM · LMB FIRE · SPACE DASH · R RELOAD · ESC LEAVE';
+    const hint = touchHint('DASH / RELOAD');
     label(this, VIEW_W / 2, VIEW_H - 12, hint, { size: 9, color: C.silver, align: 'center' })
       .setOrigin(0.5, 1)
       .setAlpha(0.7);
 
     const leave = this.add
-      .text(VIEW_W - 152, 52, coarse ? 'LEAVE MATCH' : 'LEAVE  [ESC]', textStyle({ size: 10, color: C.silver }))
+      .text(VIEW_W - 152, 52, 'LEAVE MATCH', textStyle({ size: 10, color: C.silver }))
       .setDepth(950)
       .setInteractive({ useHandCursor: true });
     leave.on('pointerdown', () => this.gameScene.exitToMenu());
@@ -157,14 +141,6 @@ export class NetHudScene extends Phaser.Scene {
     this.touch.setEnabled('use', true);
     this.touch.setIcon('use', 'icon_reload', 'Reload');
     this.touch.setVisible('swap', false);
-
-    const kb = this.input.keyboard;
-    if (kb) {
-      kb.on('keydown-BACKTICK', () => {
-        this.debug = !this.debug;
-        this.debugText.setVisible(this.debug);
-      });
-    }
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.touch.destroy());
   }
@@ -221,8 +197,8 @@ export class NetHudScene extends Phaser.Scene {
 
     const score = `${you.kills} K  ·  ${you.deaths} D`;
     if (this.scoreText.text !== score) this.scoreText.setText(score);
-    const code = `ROOM ${g.roomCode}`;
-    if (this.codeText.text !== code) this.codeText.setText(code);
+    const room = g.roomLabel;
+    if (this.roomText.text !== room) this.roomText.setText(room);
 
     const bars = net.rtt < 80 ? 3 : net.rtt < 160 ? 2 : 1;
     const pingColor = bars === 3 ? C.leaf : bars === 2 ? C.gold : C.blood;
@@ -278,21 +254,5 @@ export class NetHudScene extends Phaser.Scene {
     }
 
     this.touch.setDashRatio(1 - dashReady);
-    if (this.debug) {
-      this.debugText.setText(
-        [
-          `FPS ${this.game.loop.actualFps.toFixed(0)}  TICK ${net.lastSnap?.tick ?? 0}`,
-          `SNAP ${g.snapCount}  BUF ${g.interpolator.buffered}  ENT ${g.entityCount}`,
-          `RTT ${net.rtt}ms  OFFSET ${net.offset}ms  PRED ${g.predError.toFixed(1)}px`,
-          `POS ${g.predictor.body.x.toFixed(0)},${g.predictor.body.y.toFixed(0)}  HP ${you.hp}`,
-        ].join('\n'),
-      );
-    }
-
-    if (this.crosshair.visible) {
-      const pointer = this.input.activePointer;
-      const world = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
-      this.crosshair.setPosition(world.x, world.y);
-    }
   }
 }

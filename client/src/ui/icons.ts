@@ -13,7 +13,6 @@ export type IconName =
   | 'gear'
   | 'user'
   | 'pack'
-  | 'book'
   | 'host'
   | 'join'
   | 'refresh'
@@ -101,13 +100,6 @@ export function drawIcon(
       stroke(g, 2.1, color, alpha);
       line(g, -3.6, -4.5, -3.6, -7.4);
       line(g, 3.6, -4.5, 3.6, -7.4);
-      break;
-    case 'book':
-      g.fillRoundedRect(-8.5, -8, 17, 16, 2.4);
-      g.fillStyle(C.void, alpha);
-      g.fillRect(-5.6, -5.4, 9.6, 1.8);
-      g.fillRect(-5.6, -1.6, 11.2, 1.8);
-      g.fillRect(-5.6, 2.2, 8, 1.8);
       break;
     case 'host': {
       // Broadcast waves over a dot.

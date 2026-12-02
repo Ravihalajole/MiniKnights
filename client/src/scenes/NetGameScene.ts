@@ -9,6 +9,7 @@ import {
   VIEW_H,
   buildArena,
   buildDungeon,
+  roomName,
   skillStats,
   type ChoiceItem,
   type DungeonFloor,
@@ -74,7 +75,6 @@ export class NetGameScene extends Phaser.Scene {
   snapCount = 0;
   entityCount = 0;
   predError = 0;
-  roomCode = '';
   playerId = 0;
   skill = 0;
   look = 0;
@@ -85,6 +85,7 @@ export class NetGameScene extends Phaser.Scene {
   matePos: { x: number; y: number } | null = null;
   spectatePos: { x: number; y: number } | null = null;
   downedPos = new Map<number, { x: number; y: number }>();
+  private revivePct = new Map<number, number>();
   interactHint = '';
   coop = false;
   private map: MapDef = buildArena('foundry');
@@ -145,7 +146,6 @@ export class NetGameScene extends Phaser.Scene {
     this.match = this.net.match;
     this.bestFloor = this.match?.floor ?? 1;
     this.playerId = this.net.playerId;
-    this.roomCode = this.net.room?.code ?? '----';
     this.you = this.net.lastSnap?.you ?? { ...EMPTY_YOU, id: this.playerId };
     this.run = this.net.lastSnap?.run ?? null;
     this.pvp = this.net.lastSnap?.pvp ?? null;
@@ -228,9 +228,6 @@ export class NetGameScene extends Phaser.Scene {
       if (this.scene.isActive()) this.nativeOff = off;
       else off();
     });
-
-    const kb = this.input.keyboard;
-    if (kb) kb.on('keydown-ESC', () => this.openPause());
 
     this.scene.launch(this.coop ? 'CoopHud' : 'PvpHud');
     this.cameras.main.fadeIn(220, 11, 14, 20);
@@ -480,7 +477,8 @@ export class NetGameScene extends Phaser.Scene {
     local[9] = !this.you.alive ? 3 : b.dashTime > 0 ? 2 : Math.hypot(b.vx, b.vy) > 12 ? 1 : 0;
     ents.set(this.playerId, local);
 
-    const revivePct = new Map<number, number>();
+    const revivePct = this.revivePct;
+    revivePct.clear();
     if (this.coop && this.run) {
       for (const mate of this.run.party) {
         if (mate.downed) revivePct.set(mate.id, mate.reviveProgress);
@@ -514,16 +512,23 @@ export class NetGameScene extends Phaser.Scene {
       this.arena.update(time);
       this.arenaEntities?.sync(ents, dt);
     }
-    this.lighting.update(time, b.x, b.y);
+    this.lighting.update(time, b.x, b.y, this.cameras.main);
     this.ambient.update(dt, time);
     this.juice.update(dt);
 
-    this.feed = this.feed.filter((f) => f.until > this.time.now);
+    if (this.feed.length > 0) this.feed = this.feed.filter((f) => f.until > this.time.now);
     if (this.statusUntil > 0 && this.time.now >= this.statusUntil) this.setStatus('', C.gold, 1);
   }
 
   skillOf(id: number): number {
     return this.netView.skillOf(id);
+  }
+
+  /** The host's room name, e.g. "Ace's Room". Never an invite code. */
+  get roomLabel(): string {
+    const room = this.net?.room;
+    const host = room?.players.find((p) => p.id === room.hostId);
+    return roomName(host?.name ?? '');
   }
 
   choosePerk(index: number): void {
@@ -592,7 +597,7 @@ export class NetGameScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(1001)
       .setWordWrapWidth(520);
-    label(this, w / 2, VIEW_H / 2 + 30, 'PRESS ESC OR TAP TO RETURN', {
+    label(this, w / 2, VIEW_H / 2 + 30, 'TAP TO RETURN', {
       size: 11,
       color: C.silver,
       align: 'center',
@@ -600,7 +605,6 @@ export class NetGameScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(1001);
     this.input.once('pointerdown', () => this.scene.start('Menu'));
-    this.input.keyboard?.once('keydown-ESC', () => this.scene.start('Menu'));
   }
 
   private recordPvp(winnerId: number | null, stats: { id: number; name: string; kills: number; deaths: number }[]): void {

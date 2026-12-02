@@ -82,13 +82,21 @@ export class Connection {
   }
 
   send(payload: unknown): boolean {
+    return this.sendText(JSON.stringify(payload));
+  }
+
+  /**
+   * Send a frame that is already JSON. Snapshot fan-out serialises once per
+   * player anyway, so this avoids stringifying the same object twice.
+   */
+  sendText(text: string): boolean {
     if (this.closed || this.socket.readyState !== WebSocket.OPEN) return false;
     if (this.socket.bufferedAmount > 256 * 1024) {
       this.dropped++;
       return false;
     }
     try {
-      this.socket.send(JSON.stringify(payload));
+      this.socket.send(text);
       return true;
     } catch (err) {
       logger.warn('send-failed', { conn: this.id, err: String(err) });

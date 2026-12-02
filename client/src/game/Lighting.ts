@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
-import { RENDER_SCALE, TILE_SIZE, Tile, type MapDef } from '@shared';
+import { RENDER_SCALE, Tile, VIEW_H, type MapDef } from '@shared';
 import { C } from '../art/palette';
 import { ART_INV } from '../art/pixel';
 import { qualityConfig, type Quality } from '../quality';
+import { gameWidth } from '../view';
 
 interface Light {
   x: number;
@@ -23,12 +24,20 @@ const KEY_PREFIX = 'mk_lightmap_';
 /** Lightmap pixels per world pixel; tracks the render density, still tiny. */
 const SCALE = 0.25 * RENDER_SCALE;
 const DARK = 'rgba(8, 10, 16, 0.72)';
+/** Lowest design zoom the camera can reach (focus punches zoom in, not out). */
+const MIN_DESIGN_ZOOM = 1.3;
+/** Extra coverage so a zoom punch or shake never exposes the map edge. */
+const VIEW_MARGIN = 1.1;
 
 /**
  * Cheap, renderer-agnostic lighting: a low-res darkness canvas erased by radial
  * light gradients. Drawn once per quality-tier interval (80 ms high / 120 ms
  * low), which costs far less than per-frame blend passes and looks the same on
  * Canvas and WebGL.
+ *
+ * The canvas is only as large as the visible viewport and follows the camera,
+ * so a dungeon floor repaints a few hundred thousand pixels instead of the
+ * whole map. That keeps the per-frame cost flat on phones.
  */
 export class Lighting {
   private key: string;
@@ -39,16 +48,23 @@ export class Lighting {
   private pulses: Pulse[] = [];
   private nextUpdate = 0;
   private updateMs: number;
+  private viewW: number;
+  private viewH: number;
+  private originX = Number.NaN;
+  private originY = Number.NaN;
 
   constructor(scene: Phaser.Scene, map: MapDef, quality: Quality = 'high') {
     const cfg = qualityConfig(quality);
     this.updateMs = cfg.lightingMs;
     this.key = `${KEY_PREFIX}${scene.sys.settings.key}`;
+    // Cover the widest the camera can see, not the whole map.
+    this.viewW = Math.ceil((gameWidth() / MIN_DESIGN_ZOOM) * VIEW_MARGIN);
+    this.viewH = Math.ceil((VIEW_H / MIN_DESIGN_ZOOM) * VIEW_MARGIN);
     if (scene.textures.exists(this.key)) scene.textures.remove(this.key);
     const created = scene.textures.createCanvas(
       this.key,
-      Math.ceil(map.width * TILE_SIZE * SCALE),
-      Math.ceil(map.height * TILE_SIZE * SCALE),
+      Math.ceil(this.viewW * SCALE),
+      Math.ceil(this.viewH * SCALE),
     );
     if (!created) throw new Error('[MK] could not create the lightmap canvas texture');
     this.tex = created;
@@ -105,11 +121,23 @@ export class Lighting {
     });
   }
 
-  update(time: number, px: number, py: number): void {
+  update(time: number, px: number, py: number, cam?: Phaser.Cameras.Scene2D.Camera): void {
     if (time < this.nextUpdate) return;
     this.nextUpdate = time + this.updateMs;
     const now = time;
     this.pulses = this.pulses.filter((p) => p.until > now);
+
+    // Keep the lightmap centred on what the camera can see. Falls back to the
+    // player when a scene does not pass a camera.
+    const view = cam?.worldView;
+    const framed = view && view.width > 0 && view.height > 0 ? view : undefined;
+    const ox = framed ? framed.centerX - this.viewW / 2 : px - this.viewW / 2;
+    const oy = framed ? framed.centerY - this.viewH / 2 : py - this.viewH / 2;
+    if (ox !== this.originX || oy !== this.originY) {
+      this.originX = ox;
+      this.originY = oy;
+      this.image.setPosition(ox, oy);
+    }
 
     const ctx = this.ctx;
     ctx.globalCompositeOperation = 'source-over';
@@ -120,13 +148,19 @@ export class Lighting {
 
     for (const l of this.lights) {
       const flicker = 0.94 + Math.sin(time * 0.007 + l.seed) * 0.06;
-      this.cut(l.x, l.y, l.radius * flicker);
+      const radius = l.radius * flicker;
+      const lx = l.x - ox;
+      const ly = l.y - oy;
+      if (lx < -radius || ly < -radius || lx > this.viewW + radius || ly > this.viewH + radius) {
+        continue;
+      }
+      this.cut(lx, ly, radius);
     }
     for (const p of this.pulses) {
       const t = Phaser.Math.Clamp((p.until - now) / 240, 0, 1);
-      this.cut(p.x, p.y, p.radius * (0.7 + 0.3 * t));
+      this.cut(p.x - ox, p.y - oy, p.radius * (0.7 + 0.3 * t));
     }
-    this.cut(px, py, 230);
+    this.cut(px - ox, py - oy, 230);
 
     ctx.globalCompositeOperation = 'source-over';
     this.tex.refresh();

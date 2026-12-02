@@ -1,7 +1,6 @@
 import {
   ARENA_IDS,
   DT,
-  MAX_PLAYERS_PVP,
   RECONNECT_WINDOW_MS,
   buildArena,
   buildDungeon,
@@ -38,7 +37,6 @@ export interface RoomHooks {
 export class Room {
   readonly code: string;
   readonly mode: Mode;
-  readonly maxPlayers: number;
   readonly createdAt = Date.now();
   readonly players = new Map<number, PlayerEnt>();
   hostId = 0;
@@ -56,7 +54,6 @@ export class Room {
   private loopHandle: NodeJS.Timeout | null = null;
   private acc = 0;
   private last = 0;
-  private stepMs = 0;
   private snapBytes = 0;
   private tickTotal = 0;
   private tickMax = 0;
@@ -70,13 +67,11 @@ export class Room {
   constructor(
     code: string,
     mode: Mode,
-    maxPlayers: number,
     host: { conn: Connection; name: string; look: number; skill: number; token: string },
     hooks: RoomHooks,
   ) {
     this.code = code;
     this.mode = mode;
-    this.maxPlayers = Math.max(2, Math.min(MAX_PLAYERS_PVP, maxPlayers));
     this.hooks = hooks;
     if (mode === 'coop') this.mapId = 'dungeon';
     else {
@@ -84,17 +79,14 @@ export class Room {
       if (!check.ok) logger.error('map-invalid', { room: code, errors: check.errors.join(' | ') });
     }
     const player = this.createPlayer(host.conn, host.name, host.look, host.skill);
-    if (player) {
-      player.token = host.token;
-      this.players.set(player.id, player);
-      this.hostId = player.id;
-    }
+    player.token = host.token;
+    this.players.set(player.id, player);
+    this.hostId = player.id;
   }
 
-  private createPlayer(conn: Connection, name: string, look: number, skill: number): PlayerEnt | null {
+  private createPlayer(conn: Connection, name: string, look: number, skill: number): PlayerEnt {
     let id = 1;
-    while (this.players.has(id) && id <= this.maxPlayers) id++;
-    if (id > this.maxPlayers) return null;
+    while (this.players.has(id)) id++;
     const stats = skillStats(skill);
     return {
       id,
@@ -144,9 +136,7 @@ export class Room {
 
   addPlayer(conn: Connection, name: string, token: string, look: number, skill: number): { player?: PlayerEnt; error?: string } {
     if (this.state !== 'lobby') return { error: 'IN_PROGRESS' };
-    if (this.players.size >= this.maxPlayers) return { error: 'ROOM_FULL' };
     const player = this.createPlayer(conn, name, look, skill);
-    if (!player) return { error: 'ROOM_FULL' };
     player.token = token;
     this.players.set(player.id, player);
     logger.info('room-join', { room: this.code, player: player.id, name });
@@ -320,15 +310,16 @@ export class Room {
       this.acc += Math.min(now - this.last, 250);
       this.last = now;
       let steps = 0;
-      const t0 = performance.now();
       while (this.acc >= DT * 1000 && steps < 5) {
         this.tick();
         this.acc -= DT * 1000;
         steps++;
       }
       if (steps === 5) this.acc = 0;
-      this.stepMs = performance.now() - t0;
-      this.loopHandle = setTimeout(frame, 1);
+      // Sleep until the next fixed step instead of waking every millisecond.
+      // This keeps the phone host at 30 Hz instead of a busy 1 kHz loop.
+      const wait = Math.max(1, DT * 1000 - this.acc);
+      this.loopHandle = setTimeout(frame, wait);
     };
     this.loopHandle = setTimeout(frame, 1);
   }
@@ -371,7 +362,6 @@ export class Room {
     }
 
     const ms = performance.now() - t0;
-    this.stepMs = ms;
     this.tickTotal += ms;
     this.tickMax = Math.max(this.tickMax, ms);
     this.tickN++;
@@ -414,10 +404,15 @@ export class Room {
       run: match.runFor(p) ?? undefined,
       pvp: match.pvpFor?.(p) ?? undefined,
     };
-    this.snapBytes = JSON.stringify(snap).length;
+    const text = JSON.stringify(snap);
+    this.snapBytes = text.length;
     this.snapTotal += this.snapBytes;
     this.snapN++;
-    this.send(p, snap);
+    // The frame is already serialised; skip Connection.send's second pass.
+    if (p.conn) {
+      if (p.conn.sendText) p.conn.sendText(text);
+      else p.conn.send(snap);
+    }
   }
 
   roomView(): RoomView {
@@ -440,7 +435,6 @@ export class Room {
       hostId: this.hostId,
       state: this.state === 'disposing' ? 'results' : this.state,
       mapId: this.mapId,
-      maxPlayers: this.maxPlayers,
       players,
       arenaId: this.mode === 'pvp' ? this.mapId : undefined,
       votes: this.mode === 'pvp' ? [...this.votes.entries()].map(([playerId, arenaId]) => ({ playerId, arenaId })) : undefined,
@@ -563,12 +557,11 @@ export class Room {
 
   /** What LAN discovery advertises while this room can still accept players. */
   discoveryView(): DiscoveryRoom | null {
-    if (this.state !== 'lobby' || this.playerCount >= this.maxPlayers) return null;
+    if (this.state !== 'lobby') return null;
     return {
       code: this.code,
       mode: this.mode,
       players: this.playerCount,
-      maxPlayers: this.maxPlayers,
       hostName: this.players.get(this.hostId)?.name ?? '',
     };
   }

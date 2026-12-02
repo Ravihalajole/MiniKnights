@@ -16,11 +16,14 @@ const THEME_TINT: Record<string, number> = {
   frozen: 0xa8d8ff,
 };
 
-/** Lazy per-room tile renderer. Only the room being explored keeps a render texture. */
+/** Lazy per-room tile renderer. Only the rooms near the player keep a render texture. */
 export class DungeonView {
+  /** Rooms kept in memory. Each room RT is a few megabytes, so cap the cache. */
+  private static readonly MAX_LAYERS = 3;
   private scene: Phaser.Scene;
   private floor: DungeonFloor;
   private layers = new Map<number, RoomLayer>();
+  private pending: RoomLayer[] = [];
   private current = -1;
   private doors: Phaser.GameObjects.Graphics;
 
@@ -113,18 +116,46 @@ export class DungeonView {
 
   /** Call every frame with the local room id. */
   update(time: number, roomId: number): void {
+    // Drop rooms evicted on the previous frame. Destroying between frames (and
+    // never the room being drawn) avoids the Canvas renderer's null-frame case.
+    if (this.pending.length > 0) {
+      for (const layer of this.pending) this.dropLayer(layer);
+      this.pending.length = 0;
+    }
     if (roomId !== this.current) {
       this.current = roomId;
       if (!this.layers.has(roomId)) {
         const room = this.floor.rooms[roomId];
-        if (room) this.layers.set(roomId, this.build(room));
+        if (room) {
+          this.layers.set(roomId, this.build(room));
+          this.evict(roomId);
+        }
       }
-      // Keep built rooms cached: a 3×3 floor is at most nine 1024×768
-      // canvases, and destroying one mid-session can leave the Canvas
-      // renderer pointing at a null frame. Everything is freed on shutdown.
     }
-    for (const layer of this.layers.values()) {
-      for (const t of layer.torches) t.img.setTexture(`torch_${Math.floor(time / 190 + t.phase) % 2}`);
+    // Only the room the player is in is on screen; cached rooms keep their last
+    // torch frame until they are entered again.
+    const active = this.layers.get(this.current);
+    if (active) {
+      for (const t of active.torches) {
+        t.img.setTexture(`torch_${Math.floor(time / 190 + t.phase) % 2}`);
+      }
+    }
+  }
+
+  /** Keep the current room plus the most recent ones; queue the rest for drop. */
+  private evict(keepId: number): void {
+    while (this.layers.size > DungeonView.MAX_LAYERS) {
+      let oldest = -1;
+      for (const id of this.layers.keys()) {
+        if (id !== keepId) {
+          oldest = id;
+          break;
+        }
+      }
+      if (oldest < 0) break;
+      const layer = this.layers.get(oldest);
+      this.layers.delete(oldest);
+      if (layer) this.pending.push(layer);
     }
   }
 
@@ -162,7 +193,9 @@ export class DungeonView {
 
   destroy(): void {
     for (const layer of this.layers.values()) this.dropLayer(layer);
+    for (const layer of this.pending) this.dropLayer(layer);
     this.layers.clear();
+    this.pending.length = 0;
     this.doors.destroy();
   }
 }

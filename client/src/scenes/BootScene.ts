@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { VIEW_H, VIEW_W } from '@shared';
 import { C } from '../art/palette';
 import { generateAllTextures, requiredKeys, type AssetAudit } from '../art/textures';
+import { loadProfile } from '../profile';
 import { label, textStyle } from '../ui/theme';
 import { centerUiCamera, uiLeft, uiRight } from '../view';
 
@@ -93,23 +94,15 @@ export class BootScene extends Phaser.Scene {
   private route(): void {
     const params = new URLSearchParams(window.location.search);
     const target = (params.get('scene') ?? 'menu').toLowerCase();
-    const room = params.get('room');
-    if (room) {
-      this.scene.start('Join', { code: room });
+    const known = ['host', 'join', 'lobby', 'profile', 'inventory', 'settings', 'sandbox', 'menu'];
+    const scene = known.includes(target) ? target : 'menu';
+    if (scene !== target) console.warn(`[MK] unknown scene "${target}", opening menu`);
+    const key = scene === 'menu' ? 'Menu' : scene.charAt(0).toUpperCase() + scene.slice(1);
+    if (!loadProfile().name) {
+      this.scene.start('Name', { nextScene: key });
       return;
     }
-    if (target === 'host') this.scene.start('Host');
-    else if (target === 'join') this.scene.start('Join');
-    else if (target === 'lobby') this.scene.start('Lobby');
-    else if (target === 'profile') this.scene.start('Profile');
-    else if (target === 'inventory') this.scene.start('Inventory');
-    else if (target === 'settings') this.scene.start('Settings');
-    else if (target === 'sandbox') this.scene.start('Sandbox');
-    else if (target === 'menu') this.scene.start('Menu');
-    else {
-      console.warn(`[MK] unknown scene "${target}", opening menu`);
-      this.scene.start('Menu');
-    }
+    this.scene.start(key);
   }
 
   private drawError(err: unknown): void {

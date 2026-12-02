@@ -15,7 +15,6 @@ function makeRoom(): { room: Room; host: number; sent: S2C[] } {
   const room = new Room(
     'TEST',
     'pvp',
-    4,
     { conn: fakeConn(sent), name: 'Host', look: encodeLook({ skin: 1 }), skill: 0, token: 't1' },
     { onEmpty: () => {}, onPlayerRemoved: () => {} },
   );
@@ -30,7 +29,6 @@ describe('Room — PvP vote and rematch wiring', () => {
       code: 'TEST',
       mode: 'pvp',
       players: 2,
-      maxPlayers: 4,
       hostName: 'Host',
     });
     for (const p of room.players.values()) room.handle(p, { t: 'ready', ready: true });
@@ -138,6 +136,26 @@ describe('Room — host migration and reconnect', () => {
     const back = room.rebind('t1', fakeConn(sent));
     expect(back?.id).toBe(host);
     expect(room.hostId).toBe(host);
+    room.dispose();
+  });
+});
+
+describe('Room — dynamic player capacity', () => {
+  it('keeps allocating unique ids past the old six-player cap', () => {
+    const sent: S2C[] = [];
+    const room = new Room(
+      'GROW',
+      'coop',
+      { conn: fakeConn(sent), name: 'Host', look: 0, skill: 0, token: 'h' },
+      { onEmpty: () => {}, onPlayerRemoved: () => {} },
+    );
+    for (let i = 0; i < 10; i++) {
+      const result = room.addPlayer(fakeConn(sent), `P${i}`, `t${i}`, 0, 0);
+      expect(result.player).toBeDefined();
+    }
+    expect(room.players.size).toBe(11);
+    expect(new Set(room.players.keys()).size).toBe(11);
+    expect(room.discoveryView()?.players).toBe(11);
     room.dispose();
   });
 });

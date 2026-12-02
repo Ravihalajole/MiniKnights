@@ -69,8 +69,6 @@ export class SettingsScene extends Phaser.Scene {
     this.drawTabs();
     this.drawContent();
 
-    this.input.keyboard?.on('keydown-ESC', () => this.close());
-    this.input.keyboard?.on('keydown-BACKSPACE', () => this.close());
     Sfx.play('ui_click');
   }
 

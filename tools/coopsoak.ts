@@ -150,7 +150,7 @@ async function main(): Promise<number> {
       await b.wait((m) => m.t === 'welcome');
     }
     const host = bots[0]!;
-    host.send({ t: 'create', mode: 'coop', maxPlayers: args.bots });
+    host.send({ t: 'create', mode: 'coop' });
     const created = await host.wait((m) => m.t === 'room');
     const code = (created['room'] as { code: string }).code;
     for (const b of bots.slice(1)) {
