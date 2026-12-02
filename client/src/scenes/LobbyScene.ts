@@ -36,7 +36,6 @@ export class LobbyScene extends Phaser.Scene {
   private leaving = false;
   private starting = false;
   private noticeUntil = 0;
-  private mode = 'pvp';
   private skillRow: Phaser.GameObjects.GameObject[] = [];
   private arenaRow: Phaser.GameObjects.GameObject[] = [];
   private arenaKey = '';
@@ -56,7 +55,6 @@ export class LobbyScene extends Phaser.Scene {
       this.scene.start('Menu');
       return;
     }
-    this.mode = net.room.mode;
 
     const g = this.add.graphics();
     g.fillStyle(0x10141d, 1);
@@ -90,7 +88,7 @@ export class LobbyScene extends Phaser.Scene {
 
     const joinIcon = this.add.graphics();
     drawIcon(joinIcon, 'join', 156, 232, 54, C.leaf);
-    label(this, 156, 280, 'NO CODE NEEDED', {
+    label(this, 156, 280, 'TAP TO JOIN', {
       size: 13,
       color: C.leaf,
       bold: true,
@@ -110,7 +108,7 @@ export class LobbyScene extends Phaser.Scene {
       this,
       156,
       346,
-      'TAP THE ROOM TO JOIN. THE HOST STARTS THE MATCH.',
+      'THE HOST STARTS THE MATCH.',
       { size: 8, color: C.steel, align: 'center' },
     )
       .setOrigin(0.5)
@@ -147,7 +145,6 @@ export class LobbyScene extends Phaser.Scene {
         this.beginMatch();
         return;
       }
-      this.mode = msg.room.mode;
       this.refresh();
     } else if (msg.t === 'start') {
       this.beginMatch();

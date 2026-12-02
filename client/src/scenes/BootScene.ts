@@ -115,7 +115,7 @@ export class BootScene extends Phaser.Scene {
     this.add
       .text(200, 394, `ASSET ERROR\n${message}`.slice(0, 400), textStyle({ size: 11, color: C.blood }))
       .setWordWrapWidth(VIEW_W - 400);
-    label(this, VIEW_W / 2, 470, 'Open the browser console for the full list.', {
+    label(this, VIEW_W / 2, 470, 'Restart the app to try again.', {
       size: 11,
       color: C.silver,
       align: 'center',

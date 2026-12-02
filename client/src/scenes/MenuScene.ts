@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GAME_VERSION, VIEW_H, VIEW_W, levelInfo } from '@shared';
+import { GAME_VERSION, VIEW_H, levelInfo } from '@shared';
 import { C } from '../art/palette';
 import { paintLookThumb } from '../art/sprites';
 import { ART_INV } from '../art/pixel';
@@ -174,8 +174,8 @@ export class MenuScene extends Phaser.Scene {
 
     iconButton(this, x, 132, w, 122, 'swords', () => this.start(), {
       accent: C.gold,
-      label: 'PLAY',
-      sub: 'ONLINE ARENA  ·  CO-OP DUNGEON',
+      label: 'PRACTICE',
+      sub: 'SOLO ARENA  ·  FOUNDRY',
       iconSize: 54,
       size: 30,
     });

@@ -553,8 +553,8 @@ export class NetGameScene extends Phaser.Scene {
     for (const prop of floor.props) {
       if (prop.kind !== 'chest' && prop.kind !== 'shrine') continue;
       if (Math.hypot(x - (prop.x + prop.w / 2), y - (prop.y + prop.h / 2)) > 58) continue;
-      if (prop.kind === 'shrine') return 'HOLD  F  /  INTERACT  FOR A BLESSING';
-      return 'HOLD  F  /  INTERACT  TO OPEN THE CACHE';
+      if (prop.kind === 'shrine') return 'HOLD GRAB FOR A BLESSING';
+      return 'HOLD GRAB TO OPEN THE CACHE';
     }
     return '';
   }

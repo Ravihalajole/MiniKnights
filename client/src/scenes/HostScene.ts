@@ -20,7 +20,7 @@ const PAD = 24;
 
 /**
  * Host setup. Pick a mode, see the room name and create it. The embedded phone
- * server starts automatically; there are no addresses, codes or slot limits.
+ * server starts automatically.
  */
 export class HostScene extends Phaser.Scene {
   private from = '';
@@ -113,13 +113,8 @@ export class HostScene extends Phaser.Scene {
       color: C.steel,
       letterSpacing: 1,
     });
-    label(this, FORM_X + PAD, BODY_Y + 222, 'NO CODES · NO ADDRESSES · NO SLOT LIMIT', {
-      size: 8,
-      color: C.steel,
-      letterSpacing: 1,
-    });
 
-    this.error = label(this, FORM_X + PAD, BODY_Y + 258, '', {
+    this.error = label(this, FORM_X + PAD, BODY_Y + 222, '', {
       size: 9,
       color: C.ember,
       bold: true,
@@ -181,7 +176,7 @@ export class HostScene extends Phaser.Scene {
     this.summary.push(divider);
 
     this.summary.push(
-      label(this, CARD_X + 20, BODY_Y + 170, 'SERVER', { size: 8, color: C.steel, letterSpacing: 1 }),
+      label(this, CARD_X + 20, BODY_Y + 170, 'HOSTING', { size: 8, color: C.steel, letterSpacing: 1 }),
       label(this, CARD_X + 20, BODY_Y + 186, this.serverLine(), {
         size: 10,
         color: C.leaf,
@@ -201,8 +196,7 @@ export class HostScene extends Phaser.Scene {
   }
 
   private serverLine(): string {
-    if (!phoneHostSupported()) return 'THIS PAGE';
-    return this.hosting ? 'RUNNING ON THIS PHONE' : 'STARTS WHEN YOU CREATE';
+    return this.hosting ? 'ON THIS PHONE' : 'STARTS WHEN YOU CREATE';
   }
 
   private setMode(mode: Mode): void {

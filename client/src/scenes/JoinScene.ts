@@ -27,8 +27,8 @@ const ROW_H = 56;
 const ROW_GAP = 6;
 
 /**
- * Join setup. One tap on a nearby room joins it. There are no codes, names
- * or server addresses: the host phone advertises itself on the same Wi-Fi.
+ * Join setup. One tap on a nearby room joins it. The host phone advertises
+ * itself on the same Wi-Fi.
  */
 export class JoinScene extends Phaser.Scene {
   private from = '';
@@ -148,7 +148,7 @@ export class JoinScene extends Phaser.Scene {
     divider.lineStyle(1, C.steel, 0.25);
     divider.lineBetween(CARD_X + 20, BODY_Y + 220, CARD_X + CARD_W - 20, BODY_Y + 220);
 
-    label(this, CARD_X + 20, BODY_Y + 236, 'NO CODES', {
+    label(this, CARD_X + 20, BODY_Y + 236, 'TAP TO JOIN', {
       size: 12,
       color: C.leaf,
       bold: true,
@@ -159,7 +159,7 @@ export class JoinScene extends Phaser.Scene {
       color: C.steel,
       letterSpacing: 1,
     }).setWordWrapWidth(CARD_W - 40);
-    label(this, CARD_X + 20, BODY_Y + 286, 'TAP A ROOM TO JOIN. THE HOST STARTS THE MATCH.', {
+    label(this, CARD_X + 20, BODY_Y + 286, 'THE HOST STARTS THE MATCH.', {
       size: 8,
       color: C.steel,
       letterSpacing: 1,

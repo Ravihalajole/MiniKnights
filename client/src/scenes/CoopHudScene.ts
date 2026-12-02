@@ -219,7 +219,7 @@ export class CoopHudScene extends Phaser.Scene {
       this.downText.setVisible(false);
       this.downSub.setVisible(false);
       if (mate && canHelp) {
-        this.prompt.setVisible(true).setText('HOLD  F  /  INTERACT  TO REVIVE');
+        this.prompt.setVisible(true).setText('HOLD GRAB TO REVIVE');
       } else if (g.interactHint) {
         this.prompt.setVisible(true).setText(g.interactHint);
       }
