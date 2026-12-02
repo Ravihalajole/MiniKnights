@@ -204,38 +204,56 @@ export class SettingsScene extends Phaser.Scene {
     const s = loadSettings();
     label(this, x + 24, y + 18, 'CONTROLS', { size: 18, color: C.gold, bold: true, letterSpacing: 3 });
 
-    this.row(x + 24, y + 54, 'BUTTON SIZE');
-    this.options(x + 250, y + 54, [
+    this.row(x + 24, y + 50, 'BUTTON SIZE');
+    this.options(x + 250, y + 50, [
       { label: 'S', value: 0.85 },
       { label: 'M', value: 1 },
       { label: 'L', value: 1.18 },
     ], s.controlScale, (value) => this.set({ controlScale: value }));
 
-    this.row(x + 24, y + 102, 'OPACITY');
-    this.options(x + 250, y + 102, [
+    this.row(x + 24, y + 92, 'OPACITY');
+    this.options(x + 250, y + 92, [
       { label: 'FAINT', value: 0.6 },
       { label: 'SOFT', value: 0.8 },
       { label: 'SOLID', value: 1 },
     ], s.controlOpacity, (value) => this.set({ controlOpacity: value }));
 
-    this.row(x + 24, y + 150, 'THUMB SIDE');
-    this.options(x + 250, y + 150, [
+    this.row(x + 24, y + 134, 'THUMB SIDE');
+    this.options(x + 250, y + 134, [
       { label: 'RIGHT', value: false },
       { label: 'LEFT', value: true },
     ], s.leftHanded, (value) => this.set({ leftHanded: value }));
 
-    this.row(x + 24, y + 198, 'VIBRATION');
-    this.options(x + 250, y + 198, [
+    this.row(x + 24, y + 176, 'FIRE RADIUS');
+    this.options(x + 250, y + 176, [
+      { label: 'TIGHT', value: 44 },
+      { label: 'SMALL', value: 52 },
+      { label: 'NORMAL', value: 60 },
+      { label: 'WIDE', value: 72 },
+      { label: 'MAX', value: 88 },
+    ], s.fireRadius, (value) => this.set({ fireRadius: value }));
+
+    this.row(x + 24, y + 218, 'AIM ASSIST');
+    this.options(x + 250, y + 218, [
+      { label: 'ON', value: true },
+      { label: 'OFF', value: false },
+    ], s.aimAssist, (value) => this.set({ aimAssist: value }));
+
+    this.row(x + 24, y + 260, 'VIBRATION');
+    this.options(x + 250, y + 260, [
       { label: 'ON', value: true },
       { label: 'OFF', value: false },
     ], s.haptics, (value) => this.set({ haptics: value }));
 
-    button(this, x + 24, y + 246, 220, 40, 'POSITION BUTTONS', () => this.openPositions(), C.ice);
+    button(this, x + 24, y + 302, 220, 40, 'POSITION BUTTONS', () => this.openPositions(), C.ice);
 
-    label(this, x + 24, y + 304, 'TOUCH THE EMPTY SIDE TO AIM · PUSH PAST THE RING TO FIRE.', {
-      size: 9,
-      color: C.steel,
-    }).setWordWrapWidth(w(x) - 48);
+    label(
+      this,
+      x + 24,
+      y + 352,
+      'TOUCH THE EMPTY SIDE TO AIM · PUSH PAST THE RING TO FIRE.',
+      { size: 9, color: C.steel },
+    ).setWordWrapWidth(w(x) - 48);
   }
 
   private drawAbout(x: number, y: number): void {

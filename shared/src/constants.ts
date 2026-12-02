@@ -43,6 +43,8 @@ export const DASH_COOLDOWN = 1.4;
 export const AUTO_AIM_RANGE = 420;
 export const AUTO_AIM_CONE = (55 * Math.PI) / 180;
 export const AUTO_AIM_STICKY_MS = 150;
+/** Slight manual-aim snap: targets within this half-angle are hit exactly. */
+export const AIM_ASSIST_ANGLE = (5 * Math.PI) / 180;
 
 export const LAVA_DPS = 12;
 export const LAVA_SLOW = 0.7;

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import {
+  AIM_ASSIST_ANGLE,
   AUTO_AIM_CONE,
   AUTO_AIM_RANGE,
   AUTO_AIM_STICKY_MS,
@@ -24,6 +25,7 @@ import { World } from '../game/World';
 import { InputRouter } from '../input/InputRouter';
 import { qualityConfig } from '../quality';
 import { loadProfile } from '../profile';
+import { loadSettings } from '../settings';
 import type { PlayerHooks } from '../game/Player';
 
 export class SandboxScene extends Phaser.Scene {
@@ -162,6 +164,21 @@ export class SandboxScene extends Phaser.Scene {
     if (this.juice.frozen) return;
 
     const frame = this.controls.read(this.player.body.x, this.player.body.y, this.cameras.main);
+    if (frame.aimActive && loadSettings().aimAssist) {
+      const target = this.world.props.findTarget(
+        this.player.body.x,
+        this.player.body.y,
+        AUTO_AIM_RANGE,
+        frame.aimAngle,
+        AIM_ASSIST_ANGLE,
+      );
+      if (target) {
+        frame.aimAngle = Math.atan2(
+          target.y - this.player.body.y,
+          target.x - this.player.body.x,
+        );
+      }
+    }
     if (!frame.aimActive) {
       const now = this.time.now;
       if (this.autoTarget && now < this.autoUntil) {

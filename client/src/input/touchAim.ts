@@ -10,8 +10,15 @@
  */
 
 export const AIM_DEADZONE = 22;
-/** Drag distance from the pad centre where automatic fire starts. */
-export const AUTO_FIRE_RANGE = 46;
+/**
+ * Default drag distance from the pad centre where automatic fire starts.
+ * The player can change this in CONTROLS; the old 46 px ring was too tight on
+ * a phone, so the default is 1.3× that (≈60 px).
+ */
+export const AUTO_FIRE_RANGE = 60;
+/** Bounds for the adjustable fire ring, in design pixels. */
+export const MIN_FIRE_RANGE = 36;
+export const MAX_FIRE_RANGE = 100;
 /** Drag distance at which the camera look-ahead reaches its maximum. */
 export const AIM_LOOK_FULL_PX = 140;
 

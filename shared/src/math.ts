@@ -58,3 +58,39 @@ export function smoothstep(t: number): number {
   const x = clamp01(t);
   return x * x * (3 - 2 * x);
 }
+
+export interface AimTarget {
+  x: number;
+  y: number;
+}
+
+/**
+ * Snap `aim` onto the nearest target inside a narrow cone. Used by the small
+ * manual-aim assist: a target within `maxAngle` (and `maxRange`) is hit
+ * exactly, otherwise the aim is returned untouched. Targets already behind the
+ * player can never match because the angular test uses the wrapped difference.
+ */
+export function assistAim(
+  aim: number,
+  originX: number,
+  originY: number,
+  targets: Iterable<AimTarget>,
+  maxAngle: number,
+  maxRange = Number.POSITIVE_INFINITY,
+): number {
+  let best = aim;
+  let bestDiff = maxAngle;
+  const maxSq = maxRange * maxRange;
+  for (const t of targets) {
+    const dx = t.x - originX;
+    const dy = t.y - originY;
+    if (dx * dx + dy * dy > maxSq) continue;
+    const a = Math.atan2(dy, dx);
+    const diff = Math.abs(angleDiff(aim, a));
+    if (diff <= bestDiff) {
+      bestDiff = diff;
+      best = a;
+    }
+  }
+  return best;
+}

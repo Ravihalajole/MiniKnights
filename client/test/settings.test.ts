@@ -23,6 +23,19 @@ describe('control settings sanitising', () => {
     expect(sanitizeSettings({ haptics: 0 as unknown as boolean }).haptics).toBe(false);
   });
 
+  it('clamps the fire radius and defaults it to the roomier ring', () => {
+    expect(sanitizeSettings({}).fireRadius).toBe(60);
+    expect(sanitizeSettings({ fireRadius: 1 }).fireRadius).toBe(36);
+    expect(sanitizeSettings({ fireRadius: 999 }).fireRadius).toBe(100);
+    expect(sanitizeSettings({ fireRadius: 72 }).fireRadius).toBe(72);
+  });
+
+  it('coerces the aim-assist toggle to a boolean and defaults it on', () => {
+    expect(sanitizeSettings({}).aimAssist).toBe(true);
+    expect(sanitizeSettings({ aimAssist: false }).aimAssist).toBe(false);
+    expect(sanitizeSettings({ aimAssist: 0 as unknown as boolean }).aimAssist).toBe(false);
+  });
+
   it('sanitises per-button offsets', () => {
     const kept = sanitizeSettings({ controlOffsets: { dash: { x: 12, y: -8 } } });
     expect(kept.controlOffsets).toEqual({ dash: { x: 12, y: -8 } });

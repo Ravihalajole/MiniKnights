@@ -21,8 +21,8 @@ instead, which is handy for bigger screens and debugging.
   right side to drop a floating aim ring; drag inside it to aim, and push past
   the ring to fire automatically. Pull back inside to stop firing without
   losing the aim. `CONTROLS` on the menu (or pause) adjusts button size,
-  opacity, thumb side and vibration. `POSITION BUTTONS` opens a drag editor for
-  each button, with `RESET`.
+  opacity, thumb side, fire-ring radius, the 5° aim assist and vibration.
+  `POSITION BUTTONS` opens a drag editor for each button, with `RESET`.
 - Smooth chibi crewmate art: rounded bodies, glossy visors, lit concrete walls
   with contact shadows and rounded UI. Textures are supersampled and shown with
   anti-aliasing rather than as pixel art. Launcher icon and splash screens come

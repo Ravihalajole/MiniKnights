@@ -5,6 +5,7 @@ import {
   MIN_CONTROL_SCALE,
   buildControlLayout,
   controlScale,
+  normalizeControlOffsets,
   stickRadius,
 } from '../src/input/controlLayout';
 
@@ -82,6 +83,31 @@ describe('touch control layout', () => {
     const b = byKey(VIEW_W, 1, false, { dash: { x: Number.NaN, y: Number.POSITIVE_INFINITY } });
     expect(b.dash?.x).toBe(VIEW_W - 190);
     expect(b.dash?.y).toBe(VIEW_H - 82);
+  });
+
+  it('collapses hidden slack and stays stable when the editor reopens', () => {
+    const once = normalizeControlOffsets(VIEW_W, 1, false, { dash: { x: 400, y: 400 } });
+    const twice = normalizeControlOffsets(VIEW_W, 1, false, once);
+    expect(twice).toEqual(once);
+
+    const shown = byKey(VIEW_W, 1, false, once);
+    const reopened = byKey(VIEW_W, 1, false, twice);
+    expect(reopened.dash?.x).toBe(shown.dash?.x);
+    expect(reopened.dash?.y).toBe(shown.dash?.y);
+  });
+
+  it('keeps a normal saved offset unchanged across reopens', () => {
+    const offsets = { dash: { x: -40, y: -20 } };
+    const once = normalizeControlOffsets(VIEW_W, 1, false, offsets);
+    expect(once).toEqual(offsets);
+    expect(normalizeControlOffsets(VIEW_W, 1, false, once)).toEqual(offsets);
+  });
+
+  it('normalizes mirrored offsets without doubling them', () => {
+    const offsets = { dash: { x: 40, y: 0 } };
+    const once = normalizeControlOffsets(VIEW_W, 1, true, offsets);
+    expect(once).toEqual(offsets);
+    expect(normalizeControlOffsets(VIEW_W, 1, true, once)).toEqual(offsets);
   });
 
   it('clamps the scale to the supported range', () => {

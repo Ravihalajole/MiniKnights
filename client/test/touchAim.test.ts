@@ -12,6 +12,10 @@ import {
 } from '../src/input/touchAim';
 
 describe('right-side aim and fire pad', () => {
+  it('uses a roomier default fire ring (1.3× the old 46 px)', () => {
+    expect(AUTO_FIRE_RANGE).toBeGreaterThanOrEqual(46 * 1.3);
+  });
+
   it('shows the pad without aiming or firing on press', () => {
     const s = createTouchAim();
     aimPadPress(s);

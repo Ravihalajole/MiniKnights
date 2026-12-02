@@ -83,6 +83,7 @@ export class TouchControls {
   private scale = 1;
   private opacity = 0.9;
   private leftHanded = false;
+  private fireRadius = AUTO_FIRE_RANGE;
   private offsets: ControlOffsets = {};
 
   constructor(scene: Phaser.Scene) {
@@ -114,6 +115,7 @@ export class TouchControls {
     this.scale = s.controlScale;
     this.opacity = s.controlOpacity;
     this.leftHanded = s.leftHanded;
+    this.fireRadius = s.fireRadius;
     this.offsets = s.controlOffsets;
     this.radius = stickRadius(this.scale);
   }
@@ -247,7 +249,7 @@ export class TouchControls {
       const dx = p.x - this.aimPadStart.x;
       const dy = p.y - this.aimPadStart.y;
       this.aimPadKnob.set(dx, dy);
-      aimPadDrag(touchState, dx, dy, AUTO_FIRE_RANGE * this.scale);
+      aimPadDrag(touchState, dx, dy, this.fireRadius * this.scale);
       this.draw();
     }
   }
@@ -299,7 +301,7 @@ export class TouchControls {
 
     if (this.aimPadId !== -1) {
       const s = this.aimPadStart;
-      const ring = AUTO_FIRE_RANGE * this.scale;
+      const ring = this.fireRadius * this.scale;
       const firing = touchState.firing;
       // Keep the thumb dot near the pad even when the finger is far outside.
       let kx = this.aimPadKnob.x;

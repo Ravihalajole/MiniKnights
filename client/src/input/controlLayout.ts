@@ -64,6 +64,36 @@ export function buildControlLayout(
   });
 }
 
+/**
+ * Collapse saved offsets back onto the visible edge.
+ *
+ * The layout clamps every button on-screen, so a stale offset can keep hidden
+ * slack: the button looks placed, but the first drag has to eat the invisible
+ * part before it moves. Rewriting each offset to the displacement actually
+ * shown removes that slack. The result is stable — running this twice returns
+ * the same offsets, so reopening the editor never drifts the buttons.
+ */
+export function normalizeControlOffsets(
+  rightEdge: number,
+  scale: number,
+  leftHanded: boolean,
+  offsets: ControlOffsets,
+): ControlOffsets {
+  const base = buildControlLayout(rightEdge, scale, leftHanded);
+  const shown = buildControlLayout(rightEdge, scale, leftHanded, offsets);
+  const out: ControlOffsets = {};
+  for (const b of base) {
+    const slot = shown.find((x) => x.key === b.key);
+    if (!slot) continue;
+    const dx = slot.x - b.x;
+    const dy = slot.y - b.y;
+    const x = Math.round(leftHanded ? -dx : dx);
+    const y = Math.round(dy);
+    if (x !== 0 || y !== 0) out[b.key] = { x, y };
+  }
+  return out;
+}
+
 /** Thumbstick radius for a scale setting. */
 export function stickRadius(scale: number): number {
   return 58 * controlScale(scale);

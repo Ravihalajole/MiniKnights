@@ -1,12 +1,16 @@
 import Phaser from 'phaser';
 import {
+  AIM_ASSIST_ANGLE,
+  AUTO_AIM_RANGE,
   BTN,
   DT,
   ENT,
+  ENT_FLAG,
   EV,
   RENDER_SCALE,
   Tile,
   VIEW_H,
+  assistAim,
   buildArena,
   buildDungeon,
   roomName,
@@ -23,6 +27,7 @@ import {
 } from '@shared';
 import { C } from '../art/palette';
 import { loadProfile, recordMatch } from '../profile';
+import { loadSettings } from '../settings';
 import { Sfx } from '../audio/sfx';
 import { Ambient } from '../game/Ambient';
 import { ArenaView } from '../game/ArenaView';
@@ -399,9 +404,43 @@ export class NetGameScene extends Phaser.Scene {
     const body = this.predictor.body;
     const frame = this.controls.read(body.x, body.y, cam);
 
+    // Boss-death slow motion: the presentation clock lags the server, then
+    // catches up smoothly so remote bodies (and the boss) visibly crawl.
+    const slow = this.time.now < this.slowUntil;
+    const serverNowTarget = session.serverNow();
+    let clockScale = slow ? 0.25 : 1;
+    if (!slow) {
+      const lag = serverNowTarget - this.visualClock;
+      if (lag > 40) clockScale = 1 + Math.min(0.9, lag / 500);
+    }
+    this.visualClock = Math.min(serverNowTarget, this.visualClock + delta * clockScale);
+    const ents = this.interpolator.sample(this.visualClock);
+
     let targetAim = this.aim;
-    if (frame.aimActive) targetAim = frame.aimAngle;
-    else targetAim = this.serverAim;
+    if (frame.aimActive) {
+      targetAim = frame.aimAngle;
+      if (loadSettings().aimAssist) {
+        const targets: { x: number; y: number }[] = [];
+        for (const [id, e] of ents) {
+          if (id === this.playerId || e[7] <= 0) continue;
+          if (e[10] & ENT_FLAG.Hidden) continue;
+          const kind = e[1];
+          if (
+            kind !== ENT.Player &&
+            kind !== ENT.Enemy &&
+            kind !== ENT.Boss &&
+            kind !== ENT.Sentry &&
+            kind !== ENT.Invader
+          ) {
+            continue;
+          }
+          targets.push({ x: e[2], y: e[3] });
+        }
+        targetAim = assistAim(targetAim, body.x, body.y, targets, AIM_ASSIST_ANGLE, AUTO_AIM_RANGE);
+      }
+    } else {
+      targetAim = this.serverAim;
+    }
     const k = 1 - Math.exp(-dt * 16);
     let diff = targetAim - this.aim;
     while (diff > Math.PI) diff -= Math.PI * 2;
@@ -443,18 +482,6 @@ export class NetGameScene extends Phaser.Scene {
       });
     }
     if (steps === 4) this.acc = 0;
-
-    // Boss-death slow motion: the presentation clock lags the server, then
-    // catches up smoothly so remote bodies (and the boss) visibly crawl.
-    const slow = this.time.now < this.slowUntil;
-    const serverNowTarget = session.serverNow();
-    let clockScale = slow ? 0.25 : 1;
-    if (!slow) {
-      const lag = serverNowTarget - this.visualClock;
-      if (lag > 40) clockScale = 1 + Math.min(0.9, lag / 500);
-    }
-    this.visualClock = Math.min(serverNowTarget, this.visualClock + delta * clockScale);
-    const ents = this.interpolator.sample(this.visualClock);
 
     const local = (ents.get(this.playerId) ?? this.fallbackEnt()).slice() as Ent;
     const b = this.predictor.body;

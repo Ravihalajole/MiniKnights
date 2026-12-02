@@ -7,6 +7,7 @@ import { Sfx } from '../audio/sfx';
 import { applyTouchSettings } from '../input/TouchControls';
 import {
   buildControlLayout,
+  normalizeControlOffsets,
   type ControlKey,
   type ControlOffsets,
   type ControlSlot,
@@ -91,20 +92,7 @@ export class ControlsEditScene extends Phaser.Scene {
    */
   private normalizeOffsets(): void {
     const s = loadSettings();
-    const base = buildControlLayout(uiRight(), s.controlScale, s.leftHanded);
-    const shown = buildControlLayout(uiRight(), s.controlScale, s.leftHanded, this.offsets);
-    for (const b of base) {
-      const slot = shown.find((x) => x.key === b.key);
-      if (!slot) continue;
-      const dx = slot.x - b.x;
-      const dy = slot.y - b.y;
-      if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) continue;
-      const current = this.offsets[b.key] ?? { x: 0, y: 0 };
-      this.offsets[b.key] = {
-        x: Math.round(current.x + (s.leftHanded ? -dx : dx)),
-        y: Math.round(current.y + dy),
-      };
-    }
+    this.offsets = normalizeControlOffsets(uiRight(), s.controlScale, s.leftHanded, this.offsets);
   }
 
   private paintMockArena(): void {

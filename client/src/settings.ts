@@ -1,4 +1,5 @@
 import type { ControlKey, ControlOffsets } from './input/controlLayout';
+import { AUTO_FIRE_RANGE, MAX_FIRE_RANGE, MIN_FIRE_RANGE } from './input/touchAim';
 
 export interface Settings {
   muted: boolean;
@@ -11,6 +12,10 @@ export interface Settings {
   controlOpacity: number;
   /** Mirror the joystick and buttons for left-handed play. */
   leftHanded: boolean;
+  /** Drag distance (design px) where the aim pad starts firing. */
+  fireRadius: number;
+  /** Slight 5° snap onto a nearby enemy while aiming manually. */
+  aimAssist: boolean;
   /** Short vibration pulses on fire, dash and damage. */
   haptics: boolean;
   /** Per-button nudge from its default slot, in design pixels. */
@@ -28,6 +33,8 @@ const DEFAULTS: Settings = {
   controlScale: 1,
   controlOpacity: 0.9,
   leftHanded: false,
+  fireRadius: AUTO_FIRE_RANGE,
+  aimAssist: true,
   haptics: true,
   controlOffsets: {},
 };
@@ -46,6 +53,8 @@ export function sanitizeSettings(input: Partial<Settings>): Settings {
   merged.controlOpacity = clamp(merged.controlOpacity, 0.35, 1);
   merged.volume = clamp(merged.volume, 0, 1);
   merged.leftHanded = Boolean(merged.leftHanded);
+  merged.fireRadius = clamp(merged.fireRadius, MIN_FIRE_RANGE, MAX_FIRE_RANGE);
+  merged.aimAssist = Boolean(merged.aimAssist);
   merged.haptics = Boolean(merged.haptics);
   merged.controlOffsets = sanitizeOffsets(merged.controlOffsets);
   return merged;
