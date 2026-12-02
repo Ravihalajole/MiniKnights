@@ -19,7 +19,7 @@ import { saveProfile } from '../profile';
 import { session } from '../net/Session';
 import { drawIcon } from '../ui/icons';
 import { button, label, panel } from '../ui/theme';
-import { centerUiCamera, uiLeft, uiWidth } from '../view';
+import { centerUiCamera, uiLeft, uiRight, uiWidth } from '../view';
 
 const ROW_H = 38;
 const LIST_Y = 148;
@@ -123,7 +123,7 @@ export class LobbyScene extends Phaser.Scene {
     this.statusText = label(this, 920, 122, '', { size: 9, color: C.leaf, align: 'right' }).setOrigin(1, 0);
     this.list = this.add.container(0, 0);
 
-    button(this, uiWidth() - 190, 12, 160, 28, 'PROFILE', () => this.openProfile(), C.gold);
+    button(this, uiRight() - 190, 12, 160, 28, 'PROFILE', () => this.openProfile(), C.gold);
 
     this.readyBtn = button(this, 304, 486, 196, 40, 'READY', () => this.toggleReady(), C.leaf);
     this.startBtn = button(this, 516, 486, 196, 40, 'START MATCH', () => this.startMatch(), C.gold);
