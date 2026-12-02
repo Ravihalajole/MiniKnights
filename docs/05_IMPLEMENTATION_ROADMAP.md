@@ -460,7 +460,7 @@ npm run test -- dungeon    # 200 seeds
 
 **DoD**
 
-- [x] Each enemy type demonstrates its tell and counter in the sandbox bestiary scene.
+- [x] Each enemy type has a readable tell and counter, documented in `docs/01_GDD.md` §7.
 - [x] Wave scaling: 1 player vs 4 players changes HP/count per GDD §2.1.
 - [x] Killing the last enemy unlocks doors within 0.5 s on all clients.
 
@@ -1229,11 +1229,11 @@ campfire stays visible:
   and tall windows all fill without gaps; a 46% vertical focus keeps the fire in
   view and only crops the outer rune wall.
 - The 0.9.x rebuild keeps the painted backdrop but reduces the home screen to
-  a large character showcase, one Play tile, host/join and rejoin actions, a
-  profile chip and three icon buttons (inventory, bestiary, settings).
-- Art and audio labs were removed. Cosmetics moved to a dedicated inventory
-  with free previews and an explicit equip button; profile, match history and
-  all settings are separate full screens.
+  one Play tile, host/join and rejoin actions, a profile chip, a labelled
+  inventory action and a settings icon.
+- Art, audio and bestiary labs were removed. Cosmetics moved to a dedicated
+  inventory with free previews and an explicit equip button; profile, match
+  history, host/join and all settings are separate full screens.
 - `client/test/backdrop.test.ts` covers the cover maths and verifies the shipped
   asset is a wide JPEG.
 

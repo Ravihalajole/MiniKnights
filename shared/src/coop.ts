@@ -2,7 +2,7 @@ import { Rng } from './rng';
 import { WEAPON_LIST } from './weapons';
 import type { WeaponDef } from './types';
 
-/** Co-op tuning shared by the server, client HUD and the bestiary. */
+/** Co-op tuning shared by the server, client HUD and menus. */
 
 export type EnemyType =
   | 'slime'

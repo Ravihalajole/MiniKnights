@@ -24,23 +24,43 @@ import {
 } from '../net/discovery';
 import { parseJoinLink, type JoinTarget } from '../net/joinLink';
 import { session } from '../net/Session';
+import { iconButton } from '../ui/icons';
 import { button, label, panel } from '../ui/theme';
-import { centerUiCamera, uiLeft, uiWidth } from '../view';
+import { centerUiCamera, uiWidth } from '../view';
 
+const CARD_X = 32;
+const CARD_W = 320;
+const FORM_X = 372;
+const FORM_W = 556;
+const BODY_Y = 92;
+const BODY_H = 332;
+const PAD = 24;
+const ROW_X = FORM_X + PAD;
+const ROW_W = FORM_W - PAD * 2;
+
+/**
+ * Join setup. One big room-code field on the left, callsign and nearby rooms on
+ * the right, and a single join button. Tapping a room only fills the form so
+ * the player always confirms the join themselves.
+ */
 export class JoinScene extends Phaser.Scene {
   private skill = 0;
   private look = 0;
   private codeField!: HtmlField;
   private nameField!: HtmlField;
-  private addressField!: HtmlField;
+  private addressField: HtmlField | null = null;
   private error!: Phaser.GameObjects.Text;
   private busy = false;
   private autoCode = '';
   private autoHost = '';
+  private showServer = false;
   private offJoinLink: (() => void) | null = null;
   private roomRows: Phaser.GameObjects.GameObject[] = [];
+  private recentObjects: Phaser.GameObjects.GameObject[] = [];
   private roomStatus!: Phaser.GameObjects.Text;
   private roomSig = '';
+  private lastRooms: DiscoveredRoom[] = [];
+  private selectedCode = '';
   private discoveryReady = false;
   private discoveryFailed = false;
   private roomsBusy = false;
@@ -53,106 +73,52 @@ export class JoinScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(C.void);
     centerUiCamera(this.cameras.main);
     this.busy = false;
+    this.roomRows = [];
+    this.recentObjects = [];
+    this.lastRooms = [];
+    this.selectedCode = '';
+    this.roomSig = '';
+    this.discoveryReady = false;
+    this.discoveryFailed = false;
+    this.roomsBusy = false;
     this.skill = loadProfile().skill;
     this.look = loadProfile().look;
+
     const params = new URLSearchParams(window.location.search);
     const queued = data.code || data.host ? null : takePendingJoin();
     const fromLink = normalizeCode(data.code ?? queued?.code ?? params.get('room') ?? '');
     this.autoCode = isCode(fromLink) ? fromLink : '';
     this.autoHost = data.host ?? queued?.host ?? params.get('host') ?? '';
     const auto = Boolean(data.auto || queued || params.has('room'));
+    this.showServer = needsServerAddress() || this.autoHost !== '';
 
-    const g = this.add.graphics();
-    g.fillStyle(0x10141d, 1);
-    g.fillRect(uiLeft(), 0, uiWidth(), VIEW_H);
-    for (let y = 0; y < VIEW_H; y += 18) {
-      g.fillStyle(C.ink, 0.35);
-      g.fillRect(uiLeft(), y, uiWidth(), 1);
-    }
+    this.add.rectangle(VIEW_W / 2, VIEW_H / 2, uiWidth(), VIEW_H, C.void, 0.94).setInteractive();
+    panel(this, 20, 14, 920, 512, C.ink, 0.98);
 
-    label(this, VIEW_W / 2, 52, 'JOIN A LAN GAME', {
-      size: 30,
+    label(this, 44, 28, 'JOIN A ROOM', {
+      size: 24,
       color: C.ice,
       bold: true,
-      align: 'center',
       letterSpacing: 5,
-    }).setOrigin(0.5);
-    label(this, VIEW_W / 2, 84, 'Scan the host QR code, or type the four letters below.', {
-      size: 11,
-      color: C.silver,
-      align: 'center',
-    }).setOrigin(0.5);
-
-    panel(this, 230, 112, 500, 356, C.ink, 0.9);
-    label(this, 262, 130, 'ROOM CODE', { size: 10, color: C.steel, letterSpacing: 2 });
-    this.codeField = new HtmlField(this, 262, 148, 210, 58, {
-      maxLength: 4,
-      upper: true,
-      align: 'center',
-      placeholder: 'ABCD',
     });
-    this.codeField.value = this.autoCode;
-
-    label(this, 492, 130, 'CALLSIGN', { size: 10, color: C.steel, letterSpacing: 2 });
-    this.nameField = new HtmlField(this, 492, 148, 206, 36, {
-      maxLength: 12,
-      placeholder: 'Your name',
-    });
-    this.nameField.value = loadPlayerName() || defaultName(decodeLook(this.look).skin);
-
-    const server = needsServerAddress();
-    label(this, 492, 192, server ? 'SERVER ADDRESS' : 'HOST (OPTIONAL)', {
+    label(this, 44, 60, 'ENTER THE FOUR-LETTER CODE FROM THE HOST', {
       size: 9,
       color: C.steel,
-      letterSpacing: 1,
+      letterSpacing: 2,
     });
-    button(this, 590, 182, 108, 26, 'PASTE LINK', () => void this.pasteLink(), C.ice);
-    this.addressField = new HtmlField(this, 492, 210, 206, 30, {
-      maxLength: 40,
-      placeholder: '192.168.1.20:8080',
-    });
-    if (server || this.autoHost) {
-      this.addressField.value = this.autoHost || window.__MK_HOST__ || loadHostAddress();
-    }
-
-    label(this, 262, 226, 'LOOK', { size: 10, color: C.steel, letterSpacing: 2 });
-    label(this, 262, 244, `${getSkin(decodeLook(this.look).skin).name.toUpperCase()}  ·  edit in Inventory`, {
-      size: 11,
-      color: C.gold,
+    iconButton(this, VIEW_W - 44 - 46, 26, 46, 46, 'close', () => this.back(), {
+      accent: C.silver,
+      iconSize: 20,
     });
 
-    button(this, 262, 304, 436, 46, 'JOIN ROOM', () => void this.join(), C.ice);
-    button(this, 262, 360, 436, 34, 'BACK', () => this.back(), C.steel);
+    this.drawCodeCard();
+    this.drawForm();
+    this.drawRecents();
 
-    this.error = label(this, 262, 396, '', { size: 10, color: C.blood }).setWordWrapWidth(436);
-    const recents = recentHosts();
-    if (recents.length > 0) {
-      label(this, 262, 436, 'RECENT', { size: 9, color: C.steel, letterSpacing: 1 });
-      recents.slice(0, 4).forEach((r, i) => {
-        const x = 312 + i * 96;
-        const chip = this.add
-          .text(x, 436, r.code, {
-            fontFamily: 'monospace',
-            fontSize: '11px',
-            color: css(C.ice),
-            backgroundColor: '#151a24',
-            padding: { x: 8, y: 3 },
-          })
-          .setInteractive({ useHandCursor: true });
-        chip.on('pointerdown', () => {
-          this.codeField.value = r.code;
-          if (r.host) this.addressField.value = r.host;
-          this.notice(r.host ? `${r.code} · ${r.host}` : r.code, C.silver);
-          Sfx.play('ui_click');
-        });
-      });
-    }
-    label(this, VIEW_W / 2, VIEW_H - 18, 'Scan the host QR code, tap PASTE LINK, or pick a recent room.', {
-      size: 10,
-      color: C.steel,
-      align: 'center',
-    }).setOrigin(0.5, 1);
-    this.buildRoomBrowser();
+    this.error = label(this, CARD_X, 438, '', { size: 10, color: C.ember, bold: true }).setWordWrapWidth(
+      CARD_W,
+    );
+    button(this, CARD_X, 476, CARD_W, 44, 'JOIN ROOM', () => void this.join(), C.ice);
 
     this.offJoinLink = onJoinTarget((target) => {
       if (!this.scene.isActive() || this.busy) return;
@@ -177,29 +143,151 @@ export class JoinScene extends Phaser.Scene {
       });
     }
 
+    this.buildRoomBrowser();
     if (this.autoCode && auto) {
       this.time.delayedCall(500, () => {
         if (!this.busy && this.scene.isActive()) void this.join();
       });
     }
-    this.cameras.main.fadeIn(200, 11, 14, 20);
+    this.cameras.main.fadeIn(180, 11, 14, 20);
+    Sfx.play('ui_click');
   }
 
+  // -------------------------------------------------------------------------
+  // Layout
+  // -------------------------------------------------------------------------
+
+  private drawCodeCard(): void {
+    panel(this, CARD_X, BODY_Y, CARD_W, BODY_H, C.slate, 0.4);
+    label(this, CARD_X + CARD_W / 2, BODY_Y + 16, 'ROOM CODE', {
+      size: 9,
+      color: C.steel,
+      align: 'center',
+      letterSpacing: 2,
+    }).setOrigin(0.5);
+
+    this.codeField = new HtmlField(this, CARD_X + 20, BODY_Y + 38, CARD_W - 40, 80, {
+      maxLength: 4,
+      upper: true,
+      align: 'center',
+      placeholder: 'ABCD',
+    });
+    this.codeField.value = this.autoCode;
+
+    label(this, CARD_X + CARD_W / 2, BODY_Y + 126, 'FOUR LETTERS · ASK THE HOST', {
+      size: 8,
+      color: C.steel,
+      align: 'center',
+      letterSpacing: 1,
+    }).setOrigin(0.5);
+
+    button(this, CARD_X + 20, BODY_Y + 148, CARD_W - 40, 32, 'PASTE JOIN LINK', () => void this.pasteLink(), C.ice);
+
+    label(this, CARD_X + 20, BODY_Y + 194, 'RECENT', { size: 8, color: C.steel, letterSpacing: 1 });
+
+    const look = getSkin(decodeLook(this.look).skin);
+    label(this, CARD_X + 20, BODY_Y + 252, `LOOK · ${look.name.toUpperCase()}`, {
+      size: 9,
+      color: C.gold,
+      letterSpacing: 1,
+    });
+    label(this, CARD_X + 20, BODY_Y + 268, 'CHANGE IT IN THE INVENTORY', {
+      size: 8,
+      color: C.steel,
+      letterSpacing: 1,
+    });
+  }
+
+  private drawForm(): void {
+    panel(this, FORM_X, BODY_Y, FORM_W, BODY_H, C.slate, 0.28);
+
+    label(this, ROW_X, BODY_Y + 14, 'CALLSIGN', { size: 9, color: C.steel, letterSpacing: 2 });
+    this.nameField = new HtmlField(this, ROW_X, BODY_Y + 32, ROW_W, 34, {
+      maxLength: 12,
+      placeholder: 'Your name',
+    });
+    this.nameField.value = loadPlayerName() || defaultName(decodeLook(this.look).skin);
+
+    if (this.showServer) {
+      label(this, ROW_X, BODY_Y + 78, 'SERVER ADDRESS', {
+        size: 9,
+        color: C.steel,
+        letterSpacing: 2,
+      });
+      this.addressField = new HtmlField(this, ROW_X, BODY_Y + 96, ROW_W, 32, {
+        maxLength: 40,
+        placeholder: '192.168.1.20:8080',
+      });
+      this.addressField.value = this.autoHost || window.__MK_HOST__ || loadHostAddress();
+      label(this, ROW_X, BODY_Y + 132, 'ASK THE HOST IF YOU ARE NOT ON THE SAME PAGE', {
+        size: 8,
+        color: C.steel,
+        letterSpacing: 1,
+      });
+    } else {
+      label(this, ROW_X, BODY_Y + 78, 'ARENA SERVER', { size: 9, color: C.steel, letterSpacing: 2 });
+      label(this, ROW_X, BODY_Y + 96, 'THIS PAGE', { size: 11, color: C.leaf, bold: true });
+      label(this, ROW_X + 92, BODY_Y + 97, '·  NO ADDRESS NEEDED', { size: 8, color: C.steel, letterSpacing: 1 });
+    }
+  }
+
+  private drawRecents(): void {
+    for (const obj of this.recentObjects) obj.destroy();
+    this.recentObjects = [];
+    const recents = recentHosts().slice(0, 4);
+    if (recents.length === 0) {
+      this.recentObjects.push(
+        label(this, CARD_X + 20, BODY_Y + 212, 'NO RECENT ROOMS', { size: 8, color: C.steel }),
+      );
+      return;
+    }
+    const gap = 6;
+    const w = (CARD_W - 40 - gap * (recents.length - 1)) / recents.length;
+    recents.forEach((r, i) => {
+      const x = CARD_X + 20 + i * (w + gap);
+      const y = BODY_Y + 210;
+      const on = r.code === this.selectedCode;
+      const g = this.add.graphics();
+      g.fillStyle(on ? C.ink : C.void, on ? 1 : 0.55);
+      g.fillStyle(C.ice, on ? 0.18 : 0.05);
+      g.fillRoundedRect(x + 1.5, y + 1.5, w, 26, 7);
+      g.lineStyle(on ? 1.8 : 1, on ? C.ice : C.steel, on ? 1 : 0.4);
+      g.strokeRoundedRect(x + 0.5, y + 0.5, w - 1, 25, 7);
+      const t = label(this, x + w / 2, y + 13, r.code, {
+        size: 10,
+        color: on ? C.ice : C.silver,
+        bold: true,
+        align: 'center',
+        letterSpacing: 1,
+      }).setOrigin(0.5);
+      const zone = this.add
+        .zone(x, y, w, 26)
+        .setOrigin(0, 0)
+        .setInteractive({ useHandCursor: true });
+      zone.on('pointerdown', () => this.pickRoom(r.code, r.host));
+      this.recentObjects.push(g, t, zone);
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // Room browser
+  // -------------------------------------------------------------------------
+
   private buildRoomBrowser(): void {
-    panel(this, 744, 112, 192, 356, C.ink, 0.9);
-    label(this, 758, 122, 'ROOMS NEARBY', { size: 10, color: C.steel, letterSpacing: 1 });
+    label(this, ROW_X, BODY_Y + 154, 'ROOMS NEARBY', { size: 9, color: C.steel, letterSpacing: 2 });
     const supported = discoverySupported();
-    this.roomStatus = label(this, 922, 122, supported ? 'SCANNING' : 'APP ONLY', {
+    this.roomStatus = label(this, FORM_X + FORM_W - PAD, BODY_Y + 154, supported ? 'SCANNING' : 'APP ONLY', {
       size: 8,
       color: supported ? C.gold : C.steel,
       align: 'right',
+      letterSpacing: 1,
     }).setOrigin(1, 0);
 
     if (!supported) {
       this.drawRoomRows(
         [],
-        'ROOM BROWSER IS IN THE ANDROID APP',
-        'Use the address and code, or scan the QR.',
+        'THE ROOM LIST IS IN THE ANDROID APP',
+        'Use the code above, or tap PASTE JOIN LINK.',
       );
       return;
     }
@@ -212,8 +300,8 @@ export class JoinScene extends Phaser.Scene {
       this.roomStatus.setText('OFF').setColor(css(C.blood));
       this.drawRoomRows(
         [],
-        'ROOM BROWSER UNAVAILABLE',
-        'Use the address and code, or scan the QR.',
+        'ROOM LIST UNAVAILABLE',
+        'Use the code above, or tap PASTE JOIN LINK.',
       );
     });
     this.time.addEvent({ delay: 1000, loop: true, callback: () => void this.refreshRooms() });
@@ -237,6 +325,7 @@ export class JoinScene extends Phaser.Scene {
         .join('|');
       if (sig === this.roomSig) return;
       this.roomSig = sig;
+      this.lastRooms = sorted;
       this.drawRoomRows(sorted);
     } finally {
       this.roomsBusy = false;
@@ -248,72 +337,97 @@ export class JoinScene extends Phaser.Scene {
     this.roomRows = [];
     if (rooms.length === 0) {
       this.roomRows.push(
-        label(this, 840, 190, emptyTitle || 'Looking for rooms…', {
-          size: 11,
+        label(this, ROW_X + ROW_W / 2, BODY_Y + 210, emptyTitle || 'LOOKING FOR ROOMS…', {
+          size: 10,
           color: C.bone,
           align: 'center',
           bold: true,
         })
           .setOrigin(0.5)
-          .setWordWrapWidth(160),
-      );
-      this.roomRows.push(
-        label(this, 840, 222, emptyBody || 'Same Wi-Fi or hotspot. Host taps CREATE ROOM.', {
-          size: 9,
+          .setWordWrapWidth(ROW_W - 20),
+        label(this, ROW_X + ROW_W / 2, BODY_Y + 238, emptyBody || 'Same Wi-Fi or hotspot. Ask the host to create a room.', {
+          size: 8,
           color: C.silver,
           align: 'center',
         })
           .setOrigin(0.5)
-          .setWordWrapWidth(160),
+          .setWordWrapWidth(ROW_W - 40),
       );
       return;
     }
-    rooms.slice(0, 6).forEach((room, i) => this.drawRoomRow(room, i));
-    if (rooms.length > 6) {
+    rooms.slice(0, 3).forEach((room, i) => this.drawRoomRow(room, i));
+    if (rooms.length > 3) {
       this.roomRows.push(
-        label(this, 840, 441, `+${rooms.length - 6} MORE`, {
+        label(this, ROW_X + ROW_W / 2, BODY_Y + 316, `+${rooms.length - 3} MORE`, {
           size: 8,
           color: C.steel,
           align: 'center',
+          letterSpacing: 1,
         }).setOrigin(0.5),
       );
     }
   }
 
   private drawRoomRow(room: DiscoveredRoom, index: number): void {
-    const x = 756;
-    const y = 148 + index * 47;
-    const w = 168;
-    const h = 41;
+    const x = ROW_X;
+    const y = BODY_Y + 176 + index * 46;
+    const w = ROW_W;
+    const h = 42;
     const accent = room.mode === 'coop' ? C.leaf : C.ember;
+    const on = room.code === this.selectedCode;
     const bg = this.add.graphics();
-    bg.fillStyle(0x151a24, 0.92);
-    bg.fillRoundedRect(x, y, w, h, 8);
-    bg.lineStyle(1.5, accent, 0.55);
-    bg.strokeRoundedRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5, 8);
+    bg.fillStyle(on ? C.ink : C.void, on ? 1 : 0.55);
+    bg.fillStyle(accent, on ? 0.16 : 0.05);
+    bg.fillRoundedRect(x + 1.5, y + 1.5, w - 3, h - 3, 8);
+    bg.lineStyle(on ? 2 : 1.2, on ? accent : C.steel, on ? 1 : 0.4);
+    bg.strokeRoundedRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5, 9);
 
-    const code = label(this, x + 10, y + 5, room.code, {
+    const code = label(this, x + 12, y + 5, room.code, {
       size: 16,
-      color: C.bone,
+      color: on ? accent : C.bone,
       bold: true,
       letterSpacing: 2,
     });
-    const count = label(this, x + w - 10, y + 6, `${room.players}/${room.maxPlayers}`, {
+    const mode = label(this, x + 100, y + 8, room.mode === 'coop' ? 'CO-OP' : 'PVP', {
+      size: 8,
+      color: accent,
+      bold: true,
+      letterSpacing: 1,
+    });
+    const count = label(this, x + w - 12, y + 7, `${room.players}/${room.maxPlayers}`, {
       size: 9,
       color: room.players >= room.maxPlayers ? C.blood : C.leaf,
       align: 'right',
     }).setOrigin(1, 0);
     const name = (room.hostName || 'KNIGHT').slice(0, 12);
-    const meta = label(this, x + 10, y + 24, `${room.mode === 'coop' ? 'CO-OP' : 'PVP'} · ${name}`, {
+    const meta = label(this, x + 12, y + 25, `HOST · ${name}`, {
       size: 8,
       color: C.silver,
-    }).setWordWrapWidth(w - 20);
-    const zone = this.add.zone(x, y, w, h).setOrigin(0, 0).setInteractive({ useHandCursor: true });
-    zone.on('pointerdown', () => {
-      Sfx.play('ui_click');
-      this.applyJoinTarget({ code: room.code, host: `${room.host}:${room.port}` }, true);
     });
-    this.roomRows.push(bg, code, count, meta, zone);
+    const zone = this.add.zone(x, y, w, h).setOrigin(0, 0).setInteractive({ useHandCursor: true });
+    zone.on('pointerdown', () => this.pickRoom(room.code, `${room.host}:${room.port}`));
+    this.roomRows.push(bg, code, mode, count, meta, zone);
+  }
+
+  // -------------------------------------------------------------------------
+  // Actions
+  // -------------------------------------------------------------------------
+
+  /** Fill the form from a recent room or the nearby list; never join silently. */
+  private pickRoom(code: string, host: string): void {
+    if (this.busy) return;
+    this.codeField.value = code;
+    this.autoCode = code;
+    if (host) {
+      this.autoHost = host;
+      if (this.addressField) this.addressField.value = host;
+      else applyHostAddress(host);
+    }
+    this.selectedCode = code;
+    this.notice(`ROOM ${code} SELECTED — TAP JOIN`, C.ice);
+    Sfx.play('ui_click');
+    this.drawRecents();
+    if (this.lastRooms.length > 0) this.drawRoomRows(this.lastRooms);
   }
 
   private notice(text: string, color: number): void {
@@ -327,9 +441,14 @@ export class JoinScene extends Phaser.Scene {
     this.autoCode = target.code;
     this.autoHost = target.host;
     this.codeField.value = target.code;
-    if (target.host) this.addressField.value = target.host;
+    if (target.host) {
+      if (this.addressField) this.addressField.value = target.host;
+      else applyHostAddress(target.host);
+    }
+    this.selectedCode = target.code;
     this.notice(`JOINING ${target.code}…`, C.ice);
     Sfx.play('ui_click');
+    this.drawRecents();
     if (!auto) return;
     this.time.delayedCall(200, () => {
       if (!this.busy && this.scene.isActive()) void this.join();
@@ -356,13 +475,18 @@ export class JoinScene extends Phaser.Scene {
     const code = normalizeCode(text);
     if (isCode(code)) {
       this.codeField.value = code;
+      this.autoCode = code;
+      this.selectedCode = code;
       this.notice(`ROOM ${code} FILLED — TAP JOIN`, C.silver);
       Sfx.play('ui_click');
+      this.drawRecents();
       return;
     }
     const host = normalizeHost(text);
     if (host) {
-      this.addressField.value = host;
+      this.autoHost = host;
+      if (this.addressField) this.addressField.value = host;
+      else applyHostAddress(host);
       this.notice(`ADDRESS ${host} FILLED`, C.silver);
       Sfx.play('ui_click');
       return;
@@ -373,12 +497,12 @@ export class JoinScene extends Phaser.Scene {
 
   private setBusy(on: boolean, text = ''): void {
     this.busy = on;
-    this.error.setColor(css(on ? C.silver : C.blood));
+    this.error.setColor(css(on ? C.silver : C.ember));
     this.error.setText(text);
     if (on) {
       this.codeField.el.blur();
       this.nameField.el.blur();
-      this.addressField.el.blur();
+      this.addressField?.el.blur();
     }
   }
 
@@ -386,20 +510,21 @@ export class JoinScene extends Phaser.Scene {
     if (this.busy) return;
     const code = normalizeCode(this.codeField.value);
     if (!isCode(code)) {
-      this.setBusy(false, 'A room code is four letters, like ABCD.');
+      this.setBusy(false, 'A ROOM CODE IS FOUR LETTERS, LIKE ABCD');
       Sfx.play('ui_error');
       return;
     }
     const name = this.nameField.value.slice(0, 12);
     if (name.length < 1) {
-      this.setBusy(false, 'Enter a callsign first.');
+      this.setBusy(false, 'ENTER A CALLSIGN FIRST');
       Sfx.play('ui_error');
       return;
     }
     this.codeField.value = code;
-    const address = applyHostAddress(this.addressField.value);
+    const typed = this.addressField ? this.addressField.value : this.autoHost;
+    const address = applyHostAddress(typed);
     if (needsServerAddress() && !address) {
-      this.setBusy(false, 'Enter the server address, e.g. 192.168.1.20:8080.');
+      this.setBusy(false, 'ENTER THE SERVER ADDRESS, E.G. 192.168.1.20:8080');
       Sfx.play('ui_error');
       return;
     }

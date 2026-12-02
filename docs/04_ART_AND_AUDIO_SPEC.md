@@ -391,12 +391,15 @@ perk damage, green for heal. Rise 28 px, 700 ms, 80 ms punch scale.
 - Touch buttons: 88 px diameter primary, 72 px secondary, 8 px gap, 60% opacity idle → 90% on
   press, with a 2 px `Bone` glyph drawn procedurally (not text) for fire/dash/swap/skill.
 - Home screen: one painted 2000×1116 dungeon-camp JPEG is drawn with a cover fit
-  (`client/src/ui/backdrop.ts`), a dark wash and drifting embers. The equipped knight stands on
-  the left; a single Play tile, host/join and rejoin sit on the right, with icon-only inventory,
-  bestiary and settings buttons. No keyboard hints are shown on phones.
+  (`client/src/ui/backdrop.ts`), a dark wash and drifting embers. A profile chip and one labelled
+  inventory action sit on the left; a single Play tile, host/join and rejoin sit on the right,
+  with a settings icon in the corner. No keyboard hints are shown on phones.
 - Profile: animated character, callsign editor, XP, career stats, skill loadout and recent match
   history. Inventory: slot tabs, a live preview and an explicit equip button; locked items can
   still be previewed. Settings: audio, graphics/performance, controls and about.
+- Host and join: one summary card beside one short form, a single primary action and a close
+  icon. Join uses a large four-character code field; nearby and recent rooms fill the form and
+  wait for the player to press JOIN instead of connecting on tap.
 - Safe areas: read `env(safe-area-inset-*)` via a hidden DOM probe and apply to HUD margins.
 
 ---

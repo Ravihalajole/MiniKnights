@@ -14,7 +14,6 @@ import { NetHudScene } from './scenes/NetHudScene';
 import { PauseScene } from './scenes/PauseScene';
 import { PvpHudScene } from './scenes/PvpHudScene';
 import { CoopHudScene } from './scenes/CoopHudScene';
-import { BestiaryScene } from './scenes/BestiaryScene';
 import { SettingsScene } from './scenes/SettingsScene';
 import { ControlsEditScene } from './scenes/ControlsEditScene';
 import { ProfileScene } from './scenes/ProfileScene';
@@ -71,7 +70,6 @@ export function createGame(parent: string): Phaser.Game {
       PauseScene,
       PvpHudScene,
       CoopHudScene,
-      BestiaryScene,
       SettingsScene,
       ControlsEditScene,
       ProfileScene,

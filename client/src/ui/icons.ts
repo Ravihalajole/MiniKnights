@@ -88,7 +88,7 @@ export function drawIcon(
       g.fillCircle(0, -4.6, 4.4);
       g.beginPath();
       g.moveTo(-8.6, 9.4);
-      g.arc(0, 9.4, 8.6, Math.PI, 0, true);
+      g.arc(0, 9.4, 8.6, Math.PI, 0, false);
       g.closePath();
       g.fillPath();
       break;

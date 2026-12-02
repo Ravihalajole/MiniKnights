@@ -20,8 +20,8 @@ const ART_H = 1116;
 
 /**
  * Minimal home screen: one primary Play tile, host/join and rejoin, a profile
- * chip and labelled inventory/bestiary actions. Everything else lives in the
- * separate screens.
+ * chip and a labelled inventory action. Everything else lives in the separate
+ * screens.
  */
 export class MenuScene extends Phaser.Scene {
   private chipPortrait?: Phaser.GameObjects.Image;
@@ -53,7 +53,6 @@ export class MenuScene extends Phaser.Scene {
       kb.on('keydown-P', () => this.openProfile());
       kb.on('keydown-I', () => this.openInventory());
       kb.on('keydown-ESC', () => this.openSettings());
-      kb.on('keydown-B', () => this.openBestiary());
       kb.on('keydown-H', () => this.openNet('Host'));
       kb.on('keydown-J', () => this.openNet('Join'));
       kb.on('keydown-R', () => this.rejoin());
@@ -207,14 +206,6 @@ export class MenuScene extends Phaser.Scene {
       iconSize: 26,
       size: 13,
     });
-    iconButton(this, 28, 218, 224, 62, 'book', () => this.openBestiary(), {
-      accent: C.ice,
-      label: 'BESTIARY',
-      sub: 'ENEMIES · LORE',
-      row: true,
-      iconSize: 26,
-      size: 13,
-    });
   }
 
   private drawActions(): void {
@@ -283,15 +274,6 @@ export class MenuScene extends Phaser.Scene {
     zone.on('pointerover', () => text.setColor(css(C.leaf)));
     zone.on('pointerout', () => text.setColor(css(C.bone)));
     this.rejoinButton.add([bg, icon, text, sub, zone]);
-  }
-
-  private open(key: 'Bestiary'): void {
-    Sfx.play('ui_click');
-    this.scene.start(key);
-  }
-
-  private openBestiary(): void {
-    this.open('Bestiary');
   }
 
   private openSettings(): void {
