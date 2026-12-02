@@ -6,6 +6,7 @@ import {
   KNIGHT_COLS,
   KNIGHT_DASH_COL,
   KNIGHT_ROWS,
+  KNIGHT_SIDE_WALK_ORDER,
   KNIGHT_WALK_FIRST,
   KNIGHT_WALK_LAST,
   knightFrame,
@@ -38,12 +39,25 @@ describe('bitmap knight sheet', () => {
     expect(knightFrame('up', 'attack', 0)).toEqual({ col: 0, row: 2 });
 
     // Eight drawn walk frames occupy columns 1..8 in every direction.
-    const walk = Array.from({ length: FRAMES.walk }, (_, i) =>
-      knightFrame('side', 'walk' as AnimState, i).col,
-    );
-    expect(walk).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     expect(KNIGHT_WALK_FIRST).toBe(1);
     expect(KNIGHT_WALK_LAST).toBe(8);
+    expect(
+      Array.from({ length: FRAMES.walk }, (_, i) => knightFrame('down', 'walk', i).col),
+    ).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+
+    // The side row is stored in drawing order, which holds the same lifted
+    // foot twice and stalls the loop. The playback order must visit all eight
+    // cells exactly once and alternate the support foot, so no two consecutive
+    // frames show the same leg lifted.
+    const side = Array.from({ length: FRAMES.walk }, (_, i) =>
+      knightFrame('side', 'walk', i).col,
+    );
+    expect(side).toEqual([1, 2, 3, 4, 7, 6, 5, 8]);
+    expect(new Set(side).size).toBe(FRAMES.walk);
+    expect(KNIGHT_SIDE_WALK_ORDER).toHaveLength(FRAMES.walk);
+    for (let i = 0; i < side.length; i++) {
+      expect(side[i], `frame ${i} repeats`).not.toBe(side[(i + 1) % side.length]);
+    }
   });
 
   it('holds the front and back walk frames longer than the side', () => {

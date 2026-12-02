@@ -16,6 +16,11 @@
  * The walk cycle is eight drawn frames in every direction, so the knight no
  * longer repeats two contacts or borrows a cutout rig. The dash drawing
  * doubles as the braced attack pose.
+ *
+ * The side row is stored in drawing order: it holds the same lifted foot for
+ * two frames and then shuffles through the other poses, which stalls the loop.
+ * `KNIGHT_SIDE_WALK_ORDER` replays the same eight cells so the support foot
+ * alternates on every frame and the cycle never holds a spread stance.
  */
 import type { AnimState, Dir } from './pose';
 
@@ -30,6 +35,16 @@ export const KNIGHT_WALK_FIRST = 1;
 export const KNIGHT_WALK_LAST = 8;
 export const KNIGHT_DASH_COL = 9;
 
+/**
+ * Playback order of the side walk cells, as 0-based offsets into the eight
+ * walk columns. The sheet stores the poses in drawing order, which groups the
+ * front-lifted and back-lifted contacts so the same foot is held up twice in a
+ * row. This order alternates the support foot every frame and uses the two
+ * passing drawings between the steps. The front and back rows already read
+ * correctly in sheet order and are not reordered.
+ */
+export const KNIGHT_SIDE_WALK_ORDER = [0, 1, 2, 3, 6, 5, 4, 7] as const;
+
 export interface KnightCell {
   col: number;
   row: number;
@@ -40,10 +55,12 @@ export interface KnightCell {
  * frames, then the dash/attack pose. Idle still plays a four-frame breath at
  * the runtime level, but all four frames share the single idle drawing.
  */
-export function knightCell(state: AnimState, frame: number): KnightCell {
+export function knightCell(state: AnimState, frame: number, dir: Dir = 'down'): KnightCell {
   if (state === 'walk') {
     const count = KNIGHT_WALK_LAST - KNIGHT_WALK_FIRST + 1;
-    return { col: KNIGHT_WALK_FIRST + (Math.floor(frame) % count), row: 0 };
+    const step = ((Math.floor(frame) % count) + count) % count;
+    const offset = dir === 'side' ? KNIGHT_SIDE_WALK_ORDER[step]! : step;
+    return { col: KNIGHT_WALK_FIRST + offset, row: 0 };
   }
   if (state === 'attack' || state === 'dash') return { col: KNIGHT_DASH_COL, row: 0 };
   return { col: 0, row: 0 };
@@ -60,7 +77,7 @@ export function knightFrame(dir: Dir, state: AnimState, frame: number): KnightCe
   // The back-view dash drawing reads as a low crouch rather than an aimed
   // shot, so an attack facing away from the camera keeps the idle drawing.
   if (dir === 'up' && state === 'attack') return { col: 0, row: knightRow(dir) };
-  return { col: knightCell(state, frame).col, row: knightRow(dir) };
+  return { col: knightCell(state, frame, dir).col, row: knightRow(dir) };
 }
 
 /**

@@ -296,11 +296,15 @@ The knight is the one class drawn from supplied art instead of the rig.
   needs Python at build or run time.
 - **Runtime:** `bitmap.ts` maps `(dir, state, frame)` onto a cell and `drawImage`s the 288 px cell
   into the 48-unit frame. Walk uses eight distinct drawn frames in all three directions; idle
-  shares its single drawing across the four breath frames. The front and back views hold each
-  walk frame 1.5× longer than the side view, because the stride is mostly hidden there and the
-  shared cadence read as a fast shuffle. The dash drawing doubles as the braced attack pose,
-  except for attacks facing away from the camera: the back-view dash reads as a crouch, so that
-  pose keeps the idle drawing.
+  shares its single drawing across the four breath frames. The sheet stores the side poses in
+  drawing order, which holds the same foot up twice and stalls the loop, so
+  `KNIGHT_SIDE_WALK_ORDER` replays those eight cells in an order that alternates the support
+  foot every frame and puts the passing drawings between the steps; the front and back rows
+  already read correctly in sheet order. The front and back views hold each walk frame 1.5×
+  longer than the side view, because the stride is mostly hidden there and the shared cadence
+  read as a fast shuffle. The dash drawing doubles as the braced attack pose, except for attacks
+  facing away from the camera: the back-view dash reads as a crouch, so that pose keeps the idle
+  drawing.
 - **Dash effects:** the generated dash pose carries no baked speed lines or dust, so the sandbox
   dash burst draws a short ghost trail stepped back along the dash direction plus dust.
 - **Recolour:** after drawing, every pixel in the saturated blue armour band (hue 185–265°,
