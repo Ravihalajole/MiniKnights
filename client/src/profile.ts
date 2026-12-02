@@ -22,11 +22,24 @@ export interface ProfileStats {
   playMs: number;
 }
 
+export interface MatchRecord {
+  mode: 'pvp' | 'coop';
+  won: boolean;
+  kills: number;
+  deaths: number;
+  floors: number;
+  xp: number;
+  /** Epoch milliseconds when the match finished. */
+  at: number;
+}
+
 export interface Profile {
   name: string;
   look: number;
   skill: number;
   stats: ProfileStats;
+  /** Newest first, capped at HISTORY_LIMIT. */
+  history: MatchRecord[];
 }
 
 export interface MatchOutcome {
@@ -47,6 +60,7 @@ export interface MatchReward {
 
 const KEY = 'mk.profile.v1';
 const LEGACY_NAME_KEY = 'mk.name.v1';
+export const HISTORY_LIMIT = 20;
 
 const EMPTY_STATS: ProfileStats = {
   matches: 0,
@@ -61,7 +75,7 @@ const EMPTY_STATS: ProfileStats = {
 let cache: Profile | null = null;
 
 export function emptyProfile(): Profile {
-  return { name: '', look: 0, skill: 0, stats: { ...EMPTY_STATS } };
+  return { name: '', look: 0, skill: 0, stats: { ...EMPTY_STATS }, history: [] };
 }
 
 /** Trim, strip control characters and cap the callsign at the server limit. */
@@ -94,6 +108,28 @@ export function sanitizeStats(input: unknown): ProfileStats {
   };
 }
 
+export function sanitizeHistory(input: unknown): MatchRecord[] {
+  if (!Array.isArray(input)) return [];
+  const out: MatchRecord[] = [];
+  for (const raw of input) {
+    if (!raw || typeof raw !== 'object') continue;
+    const item = raw as Record<string, unknown>;
+    const mode = item['mode'] === 'coop' ? 'coop' : item['mode'] === 'pvp' ? 'pvp' : null;
+    if (mode === null) continue;
+    out.push({
+      mode,
+      won: Boolean(item['won']),
+      kills: cleanStat(item['kills']),
+      deaths: cleanStat(item['deaths']),
+      floors: Math.min(99, cleanStat(item['floors'])),
+      xp: cleanStat(item['xp']),
+      at: cleanStat(item['at']),
+    });
+    if (out.length >= HISTORY_LIMIT) break;
+  }
+  return out;
+}
+
 export function sanitizeProfile(input: unknown): Profile {
   const base = emptyProfile();
   if (!input || typeof input !== 'object') return base;
@@ -107,6 +143,7 @@ export function sanitizeProfile(input: unknown): Profile {
     look: clampLookToLevel(packed, levelInfo(stats.xp).level),
     skill: sanitizeSkill(raw['skill']),
     stats,
+    history: sanitizeHistory(raw['history']),
   };
 }
 
@@ -174,7 +211,17 @@ export function recordMatch(outcome: MatchOutcome): MatchReward {
   stats.bestFloor = Math.max(stats.bestFloor, Math.max(0, Math.floor(outcome.floors)));
   stats.playMs += Math.max(0, Math.floor(outcome.durationMs));
   stats.xp += xp;
-  saveProfile({ stats });
+  const record: MatchRecord = {
+    mode: outcome.mode,
+    won: outcome.won,
+    kills: Math.max(0, Math.floor(outcome.kills)),
+    deaths: Math.max(0, Math.floor(outcome.deaths)),
+    floors: Math.max(0, Math.floor(outcome.floors)),
+    xp,
+    at: Date.now(),
+  };
+  const history = [record, ...current.history].slice(0, HISTORY_LIMIT);
+  saveProfile({ stats, history });
   const after = levelInfo(stats.xp).level;
   return { xp, levelBefore: before, levelAfter: after, leveledUp: after > before };
 }

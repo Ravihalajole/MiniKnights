@@ -7,6 +7,7 @@ import {
   recordMatch,
   resetProfileCache,
   sanitizeProfile,
+  sanitizeHistory,
   sanitizeProfileName,
   sanitizeStats,
   saveProfile,
@@ -90,6 +91,32 @@ describe('match rewards', () => {
     expect(p.stats.bestFloor).toBe(3);
     expect(p.stats.kills).toBe(6);
     expect(p.stats.playMs).toBe(120_000);
+  });
+
+  it('keeps a newest-first match history with a cap', () => {
+    recordMatch({ mode: 'pvp', won: true, kills: 3, deaths: 1, floors: 0, durationMs: 1000 });
+    recordMatch({ mode: 'coop', won: false, kills: 2, deaths: 0, floors: 4, durationMs: 1000 });
+    const p = loadProfile();
+    expect(p.history).toHaveLength(2);
+    expect(p.history[0]).toMatchObject({ mode: 'coop', won: false, kills: 2, floors: 4 });
+    expect(p.history[1]).toMatchObject({ mode: 'pvp', won: true, kills: 3 });
+    expect(p.history[0]!.at).toBeGreaterThan(0);
+  });
+
+  it('sanitises match history entries and caps the list', () => {
+    const raw = Array.from({ length: 30 }, (_, i) => ({
+      mode: i % 2 === 0 ? 'pvp' : 'coop',
+      won: i % 3 === 0,
+      kills: i,
+      deaths: -1,
+      floors: 500,
+      xp: 10,
+      at: 1000 + i,
+    }));
+    const history = sanitizeHistory([...raw, { mode: 'nope' }, null, 'x']);
+    expect(history).toHaveLength(20);
+    expect(history[0]).toMatchObject({ mode: 'pvp', kills: 0, deaths: 0, floors: 99 });
+    expect(sanitizeHistory(undefined)).toEqual([]);
   });
 
   it('adds XP across matches and reports the new level', () => {

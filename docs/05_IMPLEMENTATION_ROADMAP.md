@@ -108,10 +108,10 @@ npm run dev   # http://127.0.0.1:5173
 **DoD**
 
 ```bash
-http://127.0.0.1:5173/?scene=art
+http://127.0.0.1:5173/?scene=menu
 ```
 
-- [x] Art gallery shows every generated texture on a grid with its key (4 pages, ← → to switch).
+- [x] Generated textures are audited at boot; skins and faces have offline contact sheets in `art-src/`.
 - [x] Audit prints `textures: 155/155 · 0 missing`.
 - [x] Fixed seeds: regenerating twice produces identical sprites.
 
@@ -127,10 +127,10 @@ http://127.0.0.1:5173/?scene=art
 **DoD**
 
 ```bash
-http://127.0.0.1:5173/?scene=art
+http://127.0.0.1:5173/?scene=inventory
 ```
 
-- [x] Every class animates in 3 directions with no seam or offset jitter (live walk preview).
+- [x] Every look animates in 3 directions with no seam or offset jitter (live preview).
 - [x] Every prop has an identifiable silhouette at 50% zoom.
 - [x] No magenta/black placeholder squares anywhere.
 
@@ -140,12 +140,12 @@ http://127.0.0.1:5173/?scene=art
 - [x] `sfx.ts`: all 26 recipes from `04_ART_AND_AUDIO_SPEC.md` §7.2.
 - [x] Voice cap with priority stealing, pitch variance, stereo pan, per-shot volume.
 - [x] Unlock on first gesture; mute + volume persisted in `localStorage` (`mk.settings.v1`).
-- [x] Audio Lab scene listing every SFX with a play button, mute and volume.
+- [x] Mute and volume live in Settings → Audio, with a test sound button.
 
 **DoD**
 
 ```bash
-http://127.0.0.1:5173/?scene=audio
+http://127.0.0.1:5173/?scene=settings
 ```
 
 - [x] All 26 sounds play, are distinct, and none clip or click.
@@ -1228,13 +1228,12 @@ campfire stays visible:
   `client/src/ui/backdrop.ts` computes a cover rectangle, so 16:9, wide phone
   and tall windows all fill without gaps; a 46% vertical focus keeps the fire in
   view and only crops the outer rune wall.
-- The title sits in the dark central arch. Play controls form a left column
-  (solo, host/join, rejoin, profile), and the four classes form a compact right
-  roster with portrait, role, HP/speed and a `CLASS BRIEF` panel. A bottom bar
-  holds sound/performance toggles, art/audio/bestiary/controls and key hints.
-- All previous actions, shortcuts (H/J/R/P/G/L/B/C/M/F2/1–4) and the
-  deep-link/rejoin flow are unchanged. Tapping the selected class still starts
-  the sandbox.
+- The 0.9.x rebuild keeps the painted backdrop but reduces the home screen to
+  a large character showcase, one Play tile, host/join and rejoin actions, a
+  profile chip and three icon buttons (inventory, bestiary, settings).
+- Art and audio labs were removed. Cosmetics moved to a dedicated inventory
+  with free previews and an explicit equip button; profile, match history and
+  all settings are separate full screens.
 - `client/test/backdrop.test.ts` covers the cover maths and verifies the shipped
   asset is a wide JPEG.
 

@@ -340,10 +340,12 @@ projectile trails capped at 6 px. When >50 projectiles, trails disable automatic
 - **Player profile:** callsign, skill and layered look persist on the device. XP comes from
   finished PvP matches and co-op runs; the level curve caps at 20. The look and skill are sent
   to the room at join and on change, so other players see the same avatar in the lobby and in
-  the match.
+  the match. The profile screen shows the animated character, stats and recent match history.
+- **Inventory:** every skin, face and accessory can be previewed for free. Pressing equip writes
+  the choice to the profile; locked items show the level they need. Cosmetics never change stats.
 - **Match stats:** scoreboard kills/deaths for PvP and damage/kills/revives for co-op are shown
   in-match. The profile keeps lifetime matches, wins, kills, deaths, deepest co-op floor and
-  play time; no account or cloud sync is required.
+  play time, plus the last 20 match results; no account or cloud sync is required.
 
 ---
 

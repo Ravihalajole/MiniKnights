@@ -45,7 +45,7 @@ export class PauseScene extends Phaser.Scene {
       VIEW_H / 2 + 8,
       260,
       44,
-      'CONTROLS',
+      'SETTINGS',
       () => this.openControls(),
       C.ice,
     );

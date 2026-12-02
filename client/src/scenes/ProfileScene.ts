@@ -1,33 +1,24 @@
 import Phaser from 'phaser';
-import {
-  SKILLS,
-  VIEW_H,
-  VIEW_W,
-  decodeLook,
-  encodeLook,
-  levelInfo,
-  sanitizeSkill,
-  skillStats,
-  type LookSlot,
-} from '@shared';
+import { SKILLS, VIEW_H, VIEW_W, levelInfo, sanitizeSkill, skillStats } from '@shared';
 import { C, css } from '../art/palette';
 import { FRAMES, PLAYER_TEX, paintPlayerPreview } from '../art/sprites';
 import { Sfx } from '../audio/sfx';
 import { HtmlField } from '../net/HtmlField';
 import { session } from '../net/Session';
-import { loadProfile, profileLevel, saveProfile } from '../profile';
-import { AvatarPicker } from '../ui/AvatarPicker';
+import { loadProfile, profileLevel, saveProfile, type MatchRecord } from '../profile';
+import { iconButton } from '../ui/icons';
 import { button, label, panel } from '../ui/theme';
 import { centerUiCamera, uiWidth } from '../view';
 
-const RIGHT_X = 360;
-/** Portrait art is 288 px; this keeps the old ~130 px on-screen size. */
-const PREVIEW_SCALE = (1.35 * 96) / PLAYER_TEX;
+const LEFT_X = 36;
+const LEFT_W = 300;
+const RIGHT_X = 356;
+const RIGHT_W = 572;
+const PREVIEW_SCALE = 0.92;
 
 /**
- * Player identity screen: callsign, skill loadout, the seven cosmetic slots
- * and lifetime stats. Opened from the menu or the lobby; changes are saved
- * locally and, in a lobby, pushed to the other players immediately.
+ * Player identity screen: animated character preview, callsign, skill loadout,
+ * lifetime stats and recent match history. Cosmetics live in the inventory.
  */
 export class ProfileScene extends Phaser.Scene {
   private from = 'Menu';
@@ -39,8 +30,6 @@ export class ProfileScene extends Phaser.Scene {
   private previewKeys: string[] = [];
   private previewFrame = 0;
   private previewTimer: Phaser.Time.TimerEvent | null = null;
-  private picker!: AvatarPicker;
-  private colourLabel!: Phaser.GameObjects.Text;
   private notice!: Phaser.GameObjects.Text;
   private noticeUntil = 0;
   private skillObjects: Phaser.GameObjects.GameObject[] = [];
@@ -63,54 +52,79 @@ export class ProfileScene extends Phaser.Scene {
 
     centerUiCamera(this.cameras.main);
     this.scene.bringToTop();
-    this.scene.pause(this.from);
+    if (this.scene.isActive(this.from)) this.scene.pause(this.from);
 
-    this.add.rectangle(VIEW_W / 2, VIEW_H / 2, uiWidth(), VIEW_H, C.void, 0.9).setInteractive();
-    panel(this, 20, 16, 920, 510, C.ink, 0.97);
+    this.add.rectangle(VIEW_W / 2, VIEW_H / 2, uiWidth(), VIEW_H, C.void, 0.92).setInteractive();
+    panel(this, 20, 14, 920, 512, C.ink, 0.98);
 
-    label(this, 44, 30, 'PLAYER PROFILE', {
-      size: 22,
+    label(this, 44, 28, 'PROFILE', {
+      size: 24,
       color: C.gold,
       bold: true,
       letterSpacing: 5,
     });
-    label(this, VIEW_W - 44, 34, 'SAVED ON THIS PHONE', {
+    label(this, 44, 60, 'IDENTITY · STATS · MATCH HISTORY', {
       size: 9,
       color: C.steel,
-      align: 'right',
-      letterSpacing: 1,
-    }).setOrigin(1, 0);
+      letterSpacing: 2,
+    });
+    iconButton(this, VIEW_W - 44 - 46, 26, 46, 46, 'close', () => this.close(), {
+      accent: C.silver,
+      iconSize: 20,
+    });
 
+    this.drawPreview();
     this.drawIdentity();
-    this.drawStyle();
-    this.notice = label(this, RIGHT_X, 512, '', { size: 9, color: C.ember, bold: true });
+    this.drawStats();
+    this.drawSkills();
+    this.drawHistory();
 
-    button(this, RIGHT_X, 466, 180, 38, 'RESET LOOK', () => this.resetLook(), C.blood);
-    button(this, VIEW_W - 44 - 180, 466, 180, 38, 'DONE', () => this.close(), C.gold);
+    this.notice = label(this, RIGHT_X, 496, '', { size: 9, color: C.ember, bold: true });
 
     this.input.keyboard?.on('keydown-ESC', () => this.close());
     this.input.keyboard?.on('keydown-BACKSPACE', () => this.close());
     this.input.keyboard?.on('keydown-ENTER', () => this.close());
+    this.events.on(Phaser.Scenes.Events.RESUME, this.onResume, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      this.picker.destroy();
+      this.events.off(Phaser.Scenes.Events.RESUME, this.onResume, this);
       for (const key of this.previewKeys) this.textures.remove(key);
       this.previewKeys = [];
     });
     Sfx.play('ui_click');
   }
 
-  private drawIdentity(): void {
-    panel(this, 36, 64, 292, 238, C.slate, 0.55);
-    // Pedestal under the animated preview.
-    const g = this.add.graphics();
-    g.fillStyle(C.void, 0.5);
-    g.fillEllipse(182, 264, 150, 28);
-    g.fillStyle(C.steel, 0.22);
-    g.fillEllipse(182, 260, 132, 22);
-    g.lineStyle(1, C.steel, 0.4);
-    g.strokeEllipse(182, 260, 132, 22);
+  private onResume(): void {
+    const look = loadProfile().look;
+    if (look !== this.look) {
+      this.look = look;
+      this.refreshPreview();
+    }
+  }
 
-    this.previewSprite = this.add.image(182, 194, 'shadow').setScale(PREVIEW_SCALE).setDepth(2);
+  private drawPreview(): void {
+    panel(this, LEFT_X, 92, LEFT_W, 322, C.slate, 0.45);
+
+    const glow = this.add
+      .image(LEFT_X + LEFT_W / 2, 236, 'fx_glow')
+      .setTint(C.gold)
+      .setScale(2.2, 1.6)
+      .setAlpha(0.12)
+      .setBlendMode(Phaser.BlendModes.ADD);
+    this.tweens.add({ targets: glow, alpha: 0.2, duration: 2000, yoyo: true, repeat: -1 });
+
+    const g = this.add.graphics();
+    g.fillStyle(C.void, 0.55);
+    g.fillEllipse(LEFT_X + LEFT_W / 2, 356, 176, 34);
+    g.fillStyle(C.steel, 0.22);
+    g.fillEllipse(LEFT_X + LEFT_W / 2, 352, 156, 26);
+    g.lineStyle(1, C.steel, 0.45);
+    g.strokeEllipse(LEFT_X + LEFT_W / 2, 352, 156, 26);
+
+    this.previewSprite = this.add
+      .image(LEFT_X + LEFT_W / 2, 372, 'shadow')
+      .setOrigin(0.5, 1)
+      .setScale(PREVIEW_SCALE)
+      .setDepth(2);
     this.refreshPreview();
     this.previewTimer = this.time.addEvent({
       delay: 460,
@@ -122,152 +136,158 @@ export class ProfileScene extends Phaser.Scene {
       },
     });
 
-    label(this, 48, 314, 'CALLSIGN', { size: 9, color: C.steel, letterSpacing: 1 });
-    this.nameField = new HtmlField(this, 48, 330, 268, 34, {
-      maxLength: 12,
-      placeholder: 'Your name',
-    });
-    this.nameField.value = loadProfile().name;
-    this.nameField.el.addEventListener('blur', () => this.commitName());
-
-    label(this, 48, 372, 'SKILL', { size: 9, color: C.steel, letterSpacing: 1 });
-    this.drawSkills();
-
     const info = levelInfo(loadProfile().stats.xp);
     this.level = info.level;
-    label(this, 48, 456, `LEVEL ${info.level}`, {
-      size: 13,
+    label(this, LEFT_X + 22, 386, `LEVEL ${info.level}`, {
+      size: 16,
       color: C.ice,
       bold: true,
       letterSpacing: 1,
     });
-    label(this, 340, 458, info.level >= 20 ? 'MAX' : `${info.into} / ${info.need} XP`, {
+    label(this, LEFT_X + LEFT_W - 22, 389, info.level >= 20 ? 'MAX' : `${info.into} / ${info.need} XP`, {
       size: 9,
       color: C.silver,
       align: 'right',
     }).setOrigin(1, 0);
     const bar = this.add.graphics();
     bar.fillStyle(C.void, 1);
-    bar.fillRoundedRect(48, 476, 268, 9, 4);
+    bar.fillRoundedRect(LEFT_X + 22, 410, LEFT_W - 44, 10, 5);
     bar.fillStyle(C.ice, 0.9);
-    bar.fillRoundedRect(48, 476, Math.max(5, 268 * info.progress), 9, 4);
+    bar.fillRoundedRect(LEFT_X + 22, 410, Math.max(6, (LEFT_W - 44) * info.progress), 10, 5);
     bar.lineStyle(1, C.steel, 0.5);
-    bar.strokeRoundedRect(48.5, 476.5, 267, 8, 4);
-    label(this, 48, 494, 'EARN XP FROM ONLINE MATCHES AND DUNGEON RUNS', {
-      size: 8,
-      color: C.steel,
-    }).setWordWrapWidth(268);
-  }
+    bar.strokeRoundedRect(LEFT_X + 22.5, 410.5, LEFT_W - 45, 9, 5);
 
-  /** Two-row skill loadout; each chip shows the stat line it produces. */
-  private drawSkills(): void {
-    for (const obj of this.skillObjects) obj.destroy();
-    this.skillObjects = [];
-    const gap = 6;
-    const w = (268 - gap) / 2;
-    const h = 30;
-    SKILLS.forEach((skill, i) => {
-      const x = 48 + (i % 2) * (w + gap);
-      const y = 388 + Math.floor(i / 2) * (h + gap);
-      const on = i === this.skill;
-      const stats = skillStats(i);
-      const g = this.add.graphics();
-      g.fillStyle(on ? C.ink : C.void, on ? 1 : 0.55);
-      g.fillRoundedRect(x, y, w, h, 7);
-      g.lineStyle(on ? 2 : 1, on ? C.gold : C.steel, on ? 1 : 0.4);
-      g.strokeRoundedRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5, 7);
-      this.skillObjects.push(g);
-      this.skillObjects.push(
-        label(this, x + 8, y + 5, skill.name.toUpperCase(), {
-          size: 9,
-          color: on ? C.gold : C.bone,
-          bold: on,
-        }),
-      );
-      this.skillObjects.push(
-        label(this, x + 8, y + 17, `SPD ${stats.speed}  ·  HP ${stats.maxHp}`, {
-          size: 7,
-          color: on ? C.silver : C.steel,
-        }),
-      );
-      const zone = this.add
-        .zone(x, y, w, h)
-        .setOrigin(0, 0)
-        .setInteractive({ useHandCursor: true });
-      zone.on('pointerdown', () => this.setSkill(i));
-      this.skillObjects.push(zone);
+    iconButton(this, LEFT_X, 428, LEFT_W, 48, 'pack', () => this.openInventory(), {
+      accent: C.gold,
+      label: 'CUSTOMIZE',
+      iconSize: 20,
+      size: 13,
     });
   }
 
-  private drawStyle(): void {
-    label(this, RIGHT_X, 64, 'STYLE', { size: 16, color: C.gold, bold: true, letterSpacing: 3 });
-    this.colourLabel = label(this, RIGHT_X, 84, '', { size: 8, color: C.silver, letterSpacing: 1 });
+  private drawIdentity(): void {
+    label(this, RIGHT_X, 92, 'CALLSIGN', { size: 9, color: C.steel, letterSpacing: 1 });
+    this.nameField = new HtmlField(this, RIGHT_X, 110, 300, 38, {
+      maxLength: 12,
+      placeholder: 'Your name',
+    });
+    this.nameField.value = loadProfile().name;
+    this.nameField.el.addEventListener('blur', () => this.commitName());
 
-    label(this, RIGHT_X, 306, 'CAREER', { size: 9, color: C.steel, letterSpacing: 1 });
-    panel(this, RIGHT_X, 324, 580, 116, C.slate, 0.35);
+    button(this, RIGHT_X + RIGHT_W - 150, 110, 150, 38, 'SAVE NAME', () => {
+      this.commitName();
+      this.warn('CALLSIGN SAVED');
+    }, C.gold);
+  }
+
+  private drawStats(): void {
+    label(this, RIGHT_X, 168, 'CAREER', { size: 9, color: C.steel, letterSpacing: 1 });
+    panel(this, RIGHT_X, 186, RIGHT_W, 96, C.slate, 0.3);
     const stats = loadProfile().stats;
     const winRate = stats.matches > 0 ? Math.round((stats.wins / stats.matches) * 100) : 0;
     const cells: [string, string][] = [
       ['MATCHES', String(stats.matches)],
       ['WINS', String(stats.wins)],
+      ['WIN RATE', stats.matches > 0 ? `${winRate}%` : '—'],
       ['KILLS', String(stats.kills)],
       ['DEATHS', String(stats.deaths)],
       ['BEST FLOOR', stats.bestFloor > 0 ? `F${stats.bestFloor}` : '—'],
-      ['WIN RATE', stats.matches > 0 ? `${winRate}%` : '—'],
     ];
     cells.forEach(([name, value], i) => {
-      const x = RIGHT_X + 20 + (i % 3) * 196;
-      const y = 336 + Math.floor(i / 3) * 50;
+      const x = RIGHT_X + 20 + (i % 3) * 188;
+      const y = 198 + Math.floor(i / 3) * 42;
       label(this, x, y, value, { size: 19, color: C.bone, bold: true });
       label(this, x, y + 24, name, { size: 8, color: C.steel, letterSpacing: 1 });
     });
+  }
 
-    this.picker = new AvatarPicker(this, RIGHT_X, {
-      look: this.look,
-      level: this.level,
-      onPick: (slot, id) => this.setLook(slot, id),
-      onLocked: (name, level) => this.warn(`REACH LEVEL ${level} TO UNLOCK ${name}`),
-      onSummary: (text) => this.colourLabel.setText(text),
+  private drawSkills(): void {
+    label(this, RIGHT_X, 292, 'SKILL LOADOUT', { size: 9, color: C.steel, letterSpacing: 1 });
+    for (const obj of this.skillObjects) obj.destroy();
+    this.skillObjects = [];
+    const gap = 8;
+    const w = (RIGHT_W - gap) / 2;
+    const h = 34;
+    SKILLS.forEach((skill, i) => {
+      const x = RIGHT_X + (i % 2) * (w + gap);
+      const y = 310 + Math.floor(i / 2) * (h + gap);
+      const on = i === this.skill;
+      const stats = skillStats(i);
+      const g = this.add.graphics();
+      g.fillStyle(on ? C.ink : C.void, on ? 1 : 0.55);
+      g.fillRoundedRect(x, y, w, h, 8);
+      g.lineStyle(on ? 2 : 1, on ? C.gold : C.steel, on ? 1 : 0.4);
+      g.strokeRoundedRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5, 8);
+      this.skillObjects.push(g);
+      this.skillObjects.push(
+        label(this, x + 10, y + 5, skill.name.toUpperCase(), {
+          size: 10,
+          color: on ? C.gold : C.bone,
+          bold: on,
+        }),
+      );
+      this.skillObjects.push(
+        label(this, x + 10, y + 19, `SPD ${stats.speed}  ·  HP ${stats.maxHp}`, {
+          size: 7,
+          color: on ? C.silver : C.steel,
+        }),
+      );
+      const zone = this.add.zone(x, y, w, h).setOrigin(0, 0).setInteractive({ useHandCursor: true });
+      zone.on('pointerdown', () => this.setSkill(i));
+      this.skillObjects.push(zone);
     });
   }
 
-  private refreshChoices(): void {
-    this.picker.update(this.look, this.level);
-  }
+  private drawHistory(): void {
+    label(this, RIGHT_X, 390, 'RECENT MATCHES', { size: 9, color: C.steel, letterSpacing: 1 });
+    panel(this, RIGHT_X, 408, RIGHT_W, 104, C.slate, 0.24);
 
-  private setLook(slot: LookSlot, id: number): void {
-    const look = decodeLook(this.look);
-    look[slot] = id;
-    this.look = encodeLook(look);
-    saveProfile({ look: this.look });
-    this.refreshPreview();
-    this.refreshChoices();
-    Sfx.play('ui_click');
-    if (this.from === 'Lobby' && session.net.status === 'open') {
-      session.net.send({ t: 'profile', look: this.look });
+    const history = loadProfile().history;
+    if (history.length === 0) {
+      label(this, RIGHT_X + 18, 430, 'NO MATCHES YET', { size: 12, color: C.silver, bold: true });
+      label(this, RIGHT_X + 18, 450, 'Play a PvP arena or co-op dungeon to start your record.', {
+        size: 9,
+        color: C.steel,
+      });
+      return;
     }
-  }
 
-  private setSkill(index: number): void {
-    if (index === this.skill) return;
-    this.skill = sanitizeSkill(index);
-    saveProfile({ skill: this.skill });
-    this.drawSkills();
-    Sfx.play('ui_click');
-    if (this.from === 'Lobby' && session.net.status === 'open') {
-      session.net.send({ t: 'profile', skill: this.skill });
-    }
-  }
+    label(this, RIGHT_X + 16, 416, 'MODE', { size: 7, color: C.steel, letterSpacing: 1 });
+    label(this, RIGHT_X + 92, 416, 'RESULT', { size: 7, color: C.steel, letterSpacing: 1 });
+    label(this, RIGHT_X + 190, 416, 'K / D', { size: 7, color: C.steel, letterSpacing: 1 });
+    label(this, RIGHT_X + 280, 416, 'XP', { size: 7, color: C.steel, letterSpacing: 1 });
+    label(this, RIGHT_X + RIGHT_W - 16, 416, 'WHEN', {
+      size: 7,
+      color: C.steel,
+      align: 'right',
+      letterSpacing: 1,
+    }).setOrigin(1, 0);
 
-  private resetLook(): void {
-    this.look = 0;
-    saveProfile({ look: 0 });
-    this.refreshPreview();
-    this.refreshChoices();
-    Sfx.play('ui_click');
-    if (this.from === 'Lobby' && session.net.status === 'open') {
-      session.net.send({ t: 'profile', look: 0 });
-    }
+    history.slice(0, 4).forEach((record, i) => {
+      const y = 432 + i * 19;
+      if (i > 0) {
+        const line = this.add.graphics();
+        line.lineStyle(1, C.steel, 0.16);
+        line.lineBetween(RIGHT_X + 14, y - 4, RIGHT_X + RIGHT_W - 14, y - 4);
+      }
+      label(this, RIGHT_X + 16, y, record.mode === 'pvp' ? 'PVP' : 'CO-OP', {
+        size: 9,
+        color: record.mode === 'pvp' ? C.ice : C.leaf,
+        bold: true,
+      });
+      label(this, RIGHT_X + 92, y, record.won ? 'WIN' : 'LOSS', {
+        size: 9,
+        color: record.won ? C.leaf : C.blood,
+        bold: true,
+      });
+      label(this, RIGHT_X + 190, y, `${record.kills} / ${record.deaths}`, { size: 9, color: C.bone });
+      label(this, RIGHT_X + 280, y, `+${record.xp}`, { size: 9, color: C.gold });
+      label(this, RIGHT_X + RIGHT_W - 16, y, shortDate(record), {
+        size: 8,
+        color: C.steel,
+        align: 'right',
+      }).setOrigin(1, 0);
+    });
   }
 
   private refreshPreview(): void {
@@ -295,6 +315,25 @@ export class ProfileScene extends Phaser.Scene {
     saveProfile({ name: this.nameField.value });
   }
 
+  private setSkill(index: number): void {
+    if (index === this.skill) return;
+    this.skill = sanitizeSkill(index);
+    saveProfile({ skill: this.skill });
+    this.drawSkills();
+    Sfx.play('ui_click');
+    if (this.from === 'Lobby' && session.net.status === 'open') {
+      session.net.send({ t: 'profile', skill: this.skill });
+    }
+  }
+
+  private openInventory(): void {
+    if (this.scene.isActive('Inventory')) return;
+    this.nameField.el.blur();
+    this.commitName();
+    Sfx.play('ui_click');
+    this.scene.launch('Inventory', { from: 'Profile' });
+  }
+
   private close(): void {
     this.nameField.el.blur();
     this.commitName();
@@ -309,7 +348,7 @@ export class ProfileScene extends Phaser.Scene {
       session.net.send(msg);
     }
     Sfx.play('ui_confirm');
-    this.scene.resume(this.from);
+    if (this.scene.isActive(this.from)) this.scene.resume(this.from);
     this.scene.stop();
   }
 
@@ -325,4 +364,11 @@ export class ProfileScene extends Phaser.Scene {
       this.noticeUntil = 0;
     }
   }
+}
+
+function shortDate(record: MatchRecord): string {
+  if (record.at <= 0) return '—';
+  const d = new Date(record.at);
+  const month = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'][d.getMonth()];
+  return `${month} ${d.getDate()}`;
 }

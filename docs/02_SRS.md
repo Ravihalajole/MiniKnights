@@ -153,7 +153,7 @@ over LAN via `ws://<ip>:8080/ws` and load the client from `http://<ip>:8080`.
 |---|---|---|
 | FR-ASSET-01 | All sprites/tiles/icons MUST be generated at runtime into Phaser textures from deterministic pixel matrices. | Texture audit lists 100% of required keys |
 | FR-ASSET-02 | No network requests for images or audio; no `<img>`/`<audio>` tags. | DevTools network tab shows only JS/CSS/WS |
-| FR-ASSET-03 | The one base body MUST have idle (4), walk (8), attack (1), dash (1) frames per supported direction (down/up/side), with seven cosmetic layers drawn on top. | Art gallery shows every state and every layer |
+| FR-ASSET-03 | The one base body MUST have idle (4), walk (8), attack (1), dash (1) frames per supported direction (down/up/side), with seven cosmetic layers drawn on top. | Inventory preview shows every state and every layer |
 | FR-ASSET-04 | 26 SFX MUST exist and play through a single synthesized audio bus with a master limiter. | SFX test scene triggers each |
 | FR-ASSET-05 | Audio MUST unlock on first user gesture and respect a mute toggle persisted in `localStorage`. | Autoplay warning absent; mute persists |
 | FR-ASSET-06 | Dynamic lighting MUST degrade gracefully: full (WebGL), simplified (Canvas), off (low-perf mode). | Toggle in settings changes mode live |

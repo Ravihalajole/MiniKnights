@@ -1,49 +1,34 @@
 import Phaser from 'phaser';
-import {
-  GAME_LABEL,
-  GAME_VERSION,
-  VIEW_H,
-  VIEW_W,
-  decodeLook,
-  getBack,
-  getFace,
-  getHeadwear,
-  getHeld,
-  getOutfit,
-  getSkin,
-  getTrail,
-  type Look,
-} from '@shared';
+import { GAME_VERSION, VIEW_H, VIEW_W, levelInfo } from '@shared';
 import { C, css } from '../art/palette';
-import { PLAYER_UI_SCALE, ensurePlayerLook, playerKey } from '../art/sprites';
+import { ensurePlayerLook, paintLookThumb, playerKey } from '../art/sprites';
 import { ART_INV } from '../art/pixel';
 import { Sfx } from '../audio/sfx';
-import { loadSettings, saveSettings } from '../settings';
 import { loadProfile } from '../profile';
 import { onJoinTarget, takePendingJoin } from '../net/deepLinks';
 import { recentHosts } from '../net/NetClient';
 import type { JoinTarget } from '../net/joinLink';
 import { exitApp } from '../native';
 import { coverRect } from '../ui/backdrop';
-import { button, label, panel } from '../ui/theme';
+import { drawIcon, iconButton } from '../ui/icons';
+import { label, panel } from '../ui/theme';
 import { centerUiCamera, uiLeft, uiRight, uiWidth } from '../view';
 
 /** Menu art is authored at 2000×1116; the design view is 960×540. */
 const ART_W = 2000;
 const ART_H = 1116;
-const MARGIN = 24;
-const COL_W = 250;
-const RIGHT_X = VIEW_W - MARGIN - COL_W;
-const BRIEF_Y = 400;
-const BRIEF_H = 84;
-const BAR_Y = VIEW_H - 40;
-const SHOWCASE_SCALE = 4.2 * PLAYER_UI_SCALE;
+const HERO_SCALE = 3.35;
 
+/**
+ * Minimal home screen: a large knight, one primary Play tile and compact icon
+ * actions. Everything else lives in Inventory, Profile and Settings.
+ */
 export class MenuScene extends Phaser.Scene {
   private showcase?: Phaser.GameObjects.Image;
-  private slotTexts: Phaser.GameObjects.Text[] = [];
-  private muteText!: Phaser.GameObjects.Text;
-  private perfText!: Phaser.GameObjects.Text;
+  private chipPortrait?: Phaser.GameObjects.Image;
+  private chipName?: Phaser.GameObjects.Text;
+  private chipLevel?: Phaser.GameObjects.Text;
+  private rejoinButton?: Phaser.GameObjects.Container;
   private offJoinLink: (() => void) | null = null;
 
   constructor() {
@@ -59,23 +44,18 @@ export class MenuScene extends Phaser.Scene {
     centerUiCamera(this.cameras.main);
 
     this.drawBackdrop();
-    this.drawTitle();
+    this.drawTopBar();
+    this.drawHero();
     this.drawActions();
-    this.drawShowcase();
-    this.drawFooter();
-    this.drawToggles();
 
     const kb = this.input.keyboard;
     if (kb) {
       kb.on('keydown-ENTER', () => this.start());
       kb.on('keydown-SPACE', () => this.start());
-      kb.on('keydown-M', () => this.toggleMute());
       kb.on('keydown-P', () => this.openProfile());
-      kb.on('keydown-F2', () => this.togglePerf());
-      kb.on('keydown-G', () => this.open('Art'));
-      kb.on('keydown-L', () => this.open('Audio'));
-      kb.on('keydown-B', () => this.open('Bestiary'));
-      kb.on('keydown-C', () => this.openControls());
+      kb.on('keydown-I', () => this.openInventory());
+      kb.on('keydown-ESC', () => this.openSettings());
+      kb.on('keydown-B', () => this.openBestiary());
       kb.on('keydown-H', () => this.openNet('Host'));
       kb.on('keydown-J', () => this.openNet('Join'));
       kb.on('keydown-R', () => this.rejoin());
@@ -98,7 +78,7 @@ export class MenuScene extends Phaser.Scene {
     this.consumeJoinLink();
   }
 
-  /** Leave the link queued while the menu is paused behind Profile. */
+  /** Leave the link queued while the menu is paused behind another screen. */
   private consumeJoinLink(): void {
     if (!this.scene.isActive()) return;
     const target = takePendingJoin();
@@ -116,14 +96,16 @@ export class MenuScene extends Phaser.Scene {
     this.scene.start('Join', { code: target.code, host: target.host, auto: true });
   }
 
-  /** The profile may have changed while the menu was paused. */
+  /** The profile may have changed while another screen was open. */
   private refreshShowcase(): void {
-    const lookValue = loadProfile().look;
-    const look = decodeLook(lookValue);
-    ensurePlayerLook(this, lookValue);
-    this.showcase?.setTexture(playerKey('down', 'idle', 0, lookValue));
-    const names = slotNames(look);
-    this.slotTexts.forEach((text, i) => text.setText(names[i] ?? ''));
+    const profile = loadProfile();
+    const info = levelInfo(profile.stats.xp);
+    ensurePlayerLook(this, profile.look);
+    this.showcase?.setTexture(playerKey('down', 'idle', 0, profile.look));
+    this.chipPortrait?.setTexture(paintLookThumb(this, profile.look));
+    this.chipName?.setText(profile.name || 'KNIGHT');
+    this.chipLevel?.setText(`LV ${info.level}`);
+    this.refreshRejoin();
   }
 
   /** Android back on the root screen closes the app. */
@@ -132,10 +114,7 @@ export class MenuScene extends Phaser.Scene {
     return true;
   }
 
-  /**
-   * Full-bleed dungeon art. Wider phones see a vertical crop that keeps the
-   * campfire in view; the UI itself stays on the 960-wide design centre.
-   */
+  /** Full-bleed dungeon art; the UI stays on the 960-wide design centre. */
   private drawBackdrop(): void {
     if (this.textures.exists('menu-bg')) {
       const src = this.textures.get('menu-bg').getSourceImage() as { width?: number; height?: number };
@@ -146,217 +125,242 @@ export class MenuScene extends Phaser.Scene {
         .setDisplaySize(rect.width, rect.height);
 
       const wash = this.add.graphics();
-      wash.fillStyle(C.void, 0.14);
+      wash.fillStyle(C.void, 0.3);
+      wash.fillRect(uiLeft(), 0, uiWidth(), VIEW_H);
+      wash.fillGradientStyle(C.void, C.void, C.void, C.void, 0.55, 0.55, 0.85, 0.85);
       wash.fillRect(uiLeft(), 0, uiWidth(), VIEW_H);
     }
 
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < 16; i++) {
       const x = uiLeft() + Math.random() * uiWidth();
-      const s = 1 + Math.random() * 1.6;
+      const s = 1 + Math.random() * 1.4;
       const ember = this.add
         .image(x, VIEW_H + 10, 'fx_pixel')
         .setTint(i % 4 === 0 ? C.gold : C.ember)
         .setScale(s * ART_INV)
-        .setAlpha(0.25 + Math.random() * 0.4)
+        .setAlpha(0.22 + Math.random() * 0.35)
         .setBlendMode(Phaser.BlendModes.ADD);
       this.tweens.add({
         targets: ember,
         y: -10,
-        x: x + (Math.random() * 80 - 40),
+        x: x + (Math.random() * 70 - 35),
         alpha: 0,
-        duration: 6000 + Math.random() * 5000,
+        duration: 7000 + Math.random() * 5000,
         delay: Math.random() * 4000,
         repeat: -1,
         onRepeat: () => {
           ember.x = uiLeft() + Math.random() * uiWidth();
-          ember.alpha = 0.25 + Math.random() * 0.4;
+          ember.alpha = 0.22 + Math.random() * 0.35;
         },
       });
     }
-
-    const glow = this.add
-      .image(VIEW_W / 2, 58, 'fx_glow')
-      .setTint(C.ember)
-      .setScale(5 * ART_INV, 1.7 * ART_INV)
-      .setAlpha(0.1)
-      .setBlendMode(Phaser.BlendModes.ADD);
-    this.tweens.add({ targets: glow, alpha: 0.17, duration: 1800, yoyo: true, repeat: -1 });
   }
 
-  private drawTitle(): void {
-    const scrim = this.add.graphics();
-    scrim.fillStyle(C.void, 0.42);
-    scrim.fillEllipse(VIEW_W / 2, 62, 660, 124);
-
-    const shadow = label(this, VIEW_W / 2 + 3, 45 + 3, 'MINIKNIGHTS', {
-      size: 44,
-      color: C.void,
-      bold: true,
-      align: 'center',
-      letterSpacing: 8,
-    }).setOrigin(0.5);
-    shadow.setAlpha(0.8);
-    const title = label(this, VIEW_W / 2, 45, 'MINIKNIGHTS', {
-      size: 44,
+  private drawTopBar(): void {
+    label(this, 28, 20, 'MINIKNIGHTS', {
+      size: 27,
       color: C.gold,
       bold: true,
-      align: 'center',
-      letterSpacing: 8,
-      stroke: C.ink,
-      strokeThickness: 6,
-    }).setOrigin(0.5);
-    this.tweens.add({ targets: title, y: 43, duration: 2200, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    label(this, VIEW_W / 2, 86, `${GAME_LABEL}  ·  v${GAME_VERSION}`, {
-      size: 11,
-      color: C.silver,
-      align: 'center',
       letterSpacing: 4,
-    }).setOrigin(0.5);
-  }
+      stroke: C.void,
+      strokeThickness: 5,
+    });
+    label(this, 30, 52, `v${GAME_VERSION}`, { size: 9, color: C.steel, letterSpacing: 2 });
 
-  /** Left column: play, host/join, rejoin and profile. */
-  private drawActions(): void {
-    label(this, MARGIN + 8, 148, 'PLAY', { size: 9, color: C.steel, letterSpacing: 2 });
-    button(this, MARGIN, 166, COL_W, 50, 'ENTER THE ARENA  [ENTER]', () => this.start(), C.gold);
-    button(this, MARGIN, 224, 121, 38, 'HOST  [H]', () => this.openNet('Host'), C.ice);
-    button(this, MARGIN + 129, 224, 121, 38, 'JOIN  [J]', () => this.openNet('Join'), C.leaf);
-
-    const last = recentHosts().find((r) => r.host);
-    let y = 270;
-    if (last) {
-      button(
-        this,
-        MARGIN,
-        y,
-        COL_W,
-        36,
-        `REJOIN ${last.code}`,
-        () => this.openJoinTarget({ code: last.code, host: last.host }),
-        C.leaf,
-      );
-      y += 42;
-    }
-    button(this, MARGIN, y, COL_W, 36, 'PROFILE  [P]', () => this.openProfile(), C.gold);
-  }
-
-  /** Right column: the one base body wearing the saved cosmetic loadout. */
-  private drawShowcase(): void {
-    label(this, RIGHT_X + 2, 148, 'YOUR KNIGHT', { size: 9, color: C.steel, letterSpacing: 2 });
-    label(this, VIEW_W - MARGIN, 148, 'P TO EDIT', { size: 9, color: C.steel, align: 'right' }).setOrigin(1, 0);
-
-    panel(this, RIGHT_X, 166, COL_W, 170, C.ink, 0.86);
-    const look = decodeLook(loadProfile().look);
-    ensurePlayerLook(this, loadProfile().look);
-    this.showcase = this.add
-      .image(RIGHT_X + 70, 252, playerKey('down', 'idle', 0, loadProfile().look))
-      .setScale(SHOWCASE_SCALE)
-      .setDepth(3);
-
-    const names = slotNames(look);
-    this.slotTexts = [];
-    for (let i = 0; i < names.length; i += 1) {
-      const text = label(this, RIGHT_X + 140, 188 + i * 20, names[i] ?? '', {
-        size: 9,
-        color: i === 0 ? C.gold : C.silver,
-        bold: i === 0,
-      });
-      this.slotTexts.push(text);
-    }
-
-    panel(this, RIGHT_X, BRIEF_Y - 40, COL_W, BRIEF_H + 10, C.ink, 0.86);
-    label(this, RIGHT_X + 12, BRIEF_Y - 33, 'ONE BODY, ENDLESS LOOKS', {
-      size: 8,
-      color: C.steel,
+    // Player chip: portrait + callsign + level, opens the profile.
+    const chipX = 28;
+    const chipY = 74;
+    const chipW = 224;
+    const chipH = 56;
+    panel(this, chipX, chipY, chipW, chipH, C.ink, 0.9);
+    const portrait = this.add.graphics();
+    portrait.fillStyle(C.void, 0.8);
+    portrait.fillCircle(chipX + 30, chipY + chipH / 2, 21);
+    portrait.lineStyle(1.5, C.gold, 0.55);
+    portrait.strokeCircle(chipX + 30, chipY + chipH / 2, 21);
+    this.chipPortrait = this.add
+      .image(chipX + 30, chipY + chipH / 2, paintLookThumb(this, loadProfile().look))
+      .setDisplaySize(38, 38);
+    this.chipName = label(this, chipX + 58, chipY + 10, 'KNIGHT', {
+      size: 14,
+      color: C.bone,
+      bold: true,
+    });
+    this.chipLevel = label(this, chipX + 58, chipY + 30, 'LV 1', {
+      size: 9,
+      color: C.gold,
       letterSpacing: 1,
     });
-    label(
-      this,
-      RIGHT_X + 12,
-      BRIEF_Y - 18,
-      'Every knight shares the same body and stat line. Skins, outfits, headwear, faces, back gear and trails stack on top.',
-      { size: 8, color: C.silver },
-    )
-      .setWordWrapWidth(COL_W - 24)
-      .setLineSpacing(2);
-    button(this, RIGHT_X, BRIEF_Y + BRIEF_H - 26, COL_W, 30, 'EDIT LOOK  [P]', () => this.openProfile(), C.gold);
+    const chipZone = this.add
+      .zone(chipX, chipY, chipW, chipH)
+      .setOrigin(0, 0)
+      .setInteractive({ useHandCursor: true });
+    chipZone.on('pointerdown', () => this.openProfile());
+
+    // Right-aligned toolbar.
+    const size = 52;
+    const gap = 10;
+    const right = uiRight() - 24;
+    const y = 26;
+    iconButton(this, right - size, y, size, size, 'gear', () => this.openSettings(), {
+      accent: C.silver,
+    });
+    iconButton(this, right - size * 2 - gap, y, size, size, 'book', () => this.openBestiary(), {
+      accent: C.ice,
+    });
+    iconButton(this, right - size * 3 - gap * 2, y, size, size, 'pack', () => this.openInventory(), {
+      accent: C.gold,
+    });
   }
 
-  /** Bottom bar: sound/performance toggles, tools and keyboard hints. */
-  private drawFooter(): void {
-    const g = this.add.graphics();
-    g.fillStyle(C.void, 0.82);
-    g.fillRect(uiLeft(), BAR_Y, uiWidth(), VIEW_H - BAR_Y);
-    g.lineStyle(1, C.steel, 0.35);
-    g.lineBetween(uiLeft(), BAR_Y, uiRight(), BAR_Y);
+  private drawHero(): void {
+    const profile = loadProfile();
+    ensurePlayerLook(this, profile.look);
 
-    const tools: Array<{ text: string; run: () => void; color: number }> = [
-      { text: 'ART  [G]', run: () => this.open('Art'), color: C.blue },
-      { text: 'AUDIO  [L]', run: () => this.open('Audio'), color: C.arcane },
-      { text: 'BESTIARY  [B]', run: () => this.open('Bestiary'), color: C.leaf },
-      { text: 'CONTROLS  [C]', run: () => this.openControls(), color: C.ice },
-    ];
-    const w = 114;
-    const gap = 8;
-    const x0 = (VIEW_W - (w * tools.length + gap * (tools.length - 1))) / 2;
-    tools.forEach((tool, i) => {
-      button(this, x0 + i * (w + gap), BAR_Y + 7, w, 26, tool.text, tool.run, tool.color);
+    const cx = 340;
+    const baseY = 392;
+
+    const glow = this.add
+      .image(cx, baseY - 70, 'fx_glow')
+      .setTint(C.gold)
+      .setScale(3.4 * ART_INV, 2.2 * ART_INV)
+      .setAlpha(0.16)
+      .setBlendMode(Phaser.BlendModes.ADD);
+    this.tweens.add({ targets: glow, alpha: 0.26, duration: 2200, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+
+    const platform = this.add.graphics();
+    platform.fillStyle(C.void, 0.55);
+    platform.fillEllipse(cx, baseY + 18, 210, 46);
+    platform.fillStyle(C.gold, 0.12);
+    platform.fillEllipse(cx, baseY + 14, 176, 34);
+    platform.lineStyle(1.5, C.gold, 0.5);
+    platform.strokeEllipse(cx, baseY + 14, 176, 34);
+
+    this.showcase = this.add
+      .image(cx, baseY - 20, playerKey('down', 'idle', 0, profile.look))
+      .setOrigin(0.5, 1)
+      .setScale(HERO_SCALE)
+      .setDepth(3);
+
+    this.tweens.add({
+      targets: this.showcase,
+      y: baseY - 28,
+      duration: 2400,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.inOut',
     });
 
-    label(this, VIEW_W - MARGIN, BAR_Y + 16, 'H host · J join · R rejoin · M mute · F2 perf', {
-      size: 8,
-      color: C.steel,
-      align: 'right',
-    }).setOrigin(1, 0);
+    const info = levelInfo(profile.stats.xp);
+    label(this, cx, baseY + 48, profile.name || 'KNIGHT', {
+      size: 18,
+      color: C.white,
+      bold: true,
+      align: 'center',
+      stroke: C.void,
+      strokeThickness: 4,
+    }).setOrigin(0.5);
+    label(this, cx, baseY + 70, `LEVEL ${info.level}`, {
+      size: 10,
+      color: C.gold,
+      align: 'center',
+      letterSpacing: 2,
+    }).setOrigin(0.5);
   }
 
-  private drawToggles(): void {
-    const mute = button(this, MARGIN, BAR_Y + 7, 92, 26, '', () => this.toggleMute(), C.leaf);
-    this.muteText = mute.text;
-    const perf = button(this, MARGIN + 100, BAR_Y + 7, 92, 26, '', () => this.togglePerf(), C.gold);
-    this.perfText = perf.text;
-    this.refreshMute();
-    this.refreshPerf();
+  private drawActions(): void {
+    const x = 600;
+    const w = 336;
+
+    iconButton(this, x, 132, w, 122, 'swords', () => this.start(), {
+      accent: C.gold,
+      label: 'PLAY',
+      sub: 'ONLINE ARENA  ·  CO-OP DUNGEON',
+      iconSize: 54,
+      size: 30,
+    });
+
+    const half = (w - 12) / 2;
+    iconButton(this, x, 268, half, 86, 'host', () => this.openNet('Host'), {
+      accent: C.ice,
+      label: 'HOST',
+      sub: 'CREATE ROOM',
+      iconSize: 28,
+      size: 14,
+    });
+    iconButton(this, x + half + 12, 268, half, 86, 'join', () => this.openNet('Join'), {
+      accent: C.leaf,
+      label: 'JOIN',
+      sub: 'ENTER CODE',
+      iconSize: 28,
+      size: 14,
+    });
+
+    // Rejoin is rebuilt whenever the menu resumes so it reflects recents.
+    this.rejoinButton = this.add.container(0, 0);
   }
 
-  private refreshMute(): void {
-    this.muteText.setText(loadSettings().muted ? 'SOUND OFF' : 'SOUND ON');
-    this.muteText.setColor(css(loadSettings().muted ? C.steel : C.leaf));
+  private refreshRejoin(): void {
+    if (!this.rejoinButton) return;
+    this.rejoinButton.removeAll(true);
+    const last = recentHosts().find((r) => r.host);
+    if (!last) return;
+    const x = 600;
+    const w = 336;
+    const y = 368;
+    const bg = this.add.graphics();
+    bg.fillStyle(C.void, 0.35);
+    bg.fillRoundedRect(x + 2, y + 3, w, 54, 14);
+    bg.fillStyle(C.ink, 0.94);
+    bg.fillRoundedRect(x, y, w, 54, 14);
+    bg.fillStyle(C.leaf, 0.12);
+    bg.fillRoundedRect(x + 3, y + 3, w - 6, 48, 11);
+    bg.lineStyle(1.5, C.leaf, 0.7);
+    bg.strokeRoundedRect(x + 0.75, y + 0.75, w - 1.5, 52.5, 14);
+    const icon = this.add.graphics();
+    drawIcon(icon, 'refresh', x + 30, y + 27, 22, C.leaf);
+    const text = label(this, x + 54, y + 14, `REJOIN ${last.code}`, {
+      size: 13,
+      color: C.bone,
+      bold: true,
+      letterSpacing: 1,
+    });
+    const sub = label(this, x + 54, y + 31, last.host, { size: 8, color: C.steel });
+    const zone = this.add
+      .zone(x, y, w, 54)
+      .setOrigin(0, 0)
+      .setInteractive({ useHandCursor: true });
+    zone.on('pointerdown', () => this.openJoinTarget({ code: last.code, host: last.host }));
+    zone.on('pointerover', () => text.setColor(css(C.leaf)));
+    zone.on('pointerout', () => text.setColor(css(C.bone)));
+    this.rejoinButton.add([bg, icon, text, sub, zone]);
   }
 
-  private toggleMute(): void {
-    const next = !loadSettings().muted;
-    saveSettings({ muted: next });
-    Sfx.setMuted(next);
-    if (!next) Sfx.play('ui_confirm');
-    this.refreshMute();
-  }
-
-  private refreshPerf(): void {
-    this.perfText.setText(loadSettings().lowPerf ? 'PERF LOW' : 'PERF HIGH');
-    this.perfText.setColor(css(loadSettings().lowPerf ? C.gold : C.steel));
-  }
-
-  private togglePerf(): void {
-    saveSettings({ lowPerf: !loadSettings().lowPerf });
-    Sfx.play('ui_click');
-    this.refreshPerf();
-  }
-
-  private open(key: 'Art' | 'Audio' | 'Bestiary'): void {
+  private open(key: 'Bestiary'): void {
     Sfx.play('ui_click');
     this.scene.start(key);
   }
 
-  private openControls(): void {
+  private openBestiary(): void {
+    this.open('Bestiary');
+  }
+
+  private openSettings(): void {
     if (this.scene.isActive('Settings')) return;
     Sfx.play('ui_click');
-    this.scene.launch('Settings', { from: 'Menu' });
+    this.scene.launch('Settings', { from: 'Menu', tab: 'audio' });
   }
 
   private openProfile(): void {
     if (this.scene.isActive('Profile')) return;
     Sfx.play('ui_click');
     this.scene.launch('Profile', { from: 'Menu' });
+  }
+
+  private openInventory(): void {
+    if (this.scene.isActive('Inventory')) return;
+    Sfx.play('ui_click');
+    this.scene.launch('Inventory', { from: 'Menu' });
   }
 
   private openNet(key: 'Host' | 'Join'): void {
@@ -371,17 +375,4 @@ export class MenuScene extends Phaser.Scene {
       this.scene.start('Sandbox');
     });
   }
-}
-
-/** Short labels for every cosmetic slot, in LOOK_SLOTS order. */
-function slotNames(look: Look): string[] {
-  return [
-    getSkin(look.skin).name.toUpperCase(),
-    `OUTFIT  ${getOutfit(look.outfit).name}`,
-    `HEAD  ${getHeadwear(look.headwear).name}`,
-    `FACE  ${getFace(look.face).name}`,
-    `BACK  ${getBack(look.back).name}`,
-    `HAND  ${getHeld(look.held).name}`,
-    `TRAIL  ${getTrail(look.trail).name}`,
-  ];
 }

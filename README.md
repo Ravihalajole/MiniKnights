@@ -13,8 +13,9 @@ synthesized with Web Audio, and the home screen uses one painted backdrop
   sudden death, dash knockback and a slow-motion final kill.
 - **Co-op dungeon** — seeded floors, elites, bosses, revives and shrines.
 - **One body, many looks** — seven cosmetic slots, 107 cosmetics (39 skins and 39 faces) and four skill loadouts.
-- **Player profile** — callsign, skill loadout, layered look, XP levels, unlocks and a
-  lifetime stats card. Your look is shown to everyone in the lobby and in matches.
+- **Player profile** — callsign, skill loadout, XP levels, lifetime stats and recent match
+  history. The separate inventory previews every skin, face and accessory, and only equips
+  when you press the equip button. Your look is shown in the lobby and in matches.
 
 ## Quick start
 
@@ -49,7 +50,7 @@ docs/      GDD, SRS, architecture, art/audio spec, roadmap
 
 ## Testing
 
-`npm run verify` runs TypeScript in strict mode and the Vitest suite (230 tests,
+`npm run verify` runs TypeScript in strict mode and the Vitest suite (232 tests,
 34 files): protocol fuzzing, dungeon/arena map validation, collision, weapons,
 perk matrix, co-op and PvP match flow, room lifecycle, host migration,
 reconnect, layered look packing and unlocks, skill stat lines, base-character

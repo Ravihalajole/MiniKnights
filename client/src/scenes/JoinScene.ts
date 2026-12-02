@@ -116,7 +116,7 @@ export class JoinScene extends Phaser.Scene {
     }
 
     label(this, 262, 226, 'LOOK', { size: 10, color: C.steel, letterSpacing: 2 });
-    label(this, 262, 244, `${getSkin(decodeLook(this.look).skin).name.toUpperCase()}  ·  edit from Profile`, {
+    label(this, 262, 244, `${getSkin(decodeLook(this.look).skin).name.toUpperCase()}  ·  edit in Inventory`, {
       size: 11,
       color: C.gold,
     });

@@ -6,8 +6,6 @@ import { BootScene } from './scenes/BootScene';
 import { MenuScene } from './scenes/MenuScene';
 import { SandboxScene } from './scenes/SandboxScene';
 import { HudScene } from './scenes/HudScene';
-import { ArtScene } from './scenes/ArtScene';
-import { AudioScene } from './scenes/AudioScene';
 import { HostScene } from './scenes/HostScene';
 import { JoinScene } from './scenes/JoinScene';
 import { LobbyScene } from './scenes/LobbyScene';
@@ -20,6 +18,7 @@ import { BestiaryScene } from './scenes/BestiaryScene';
 import { SettingsScene } from './scenes/SettingsScene';
 import { ControlsEditScene } from './scenes/ControlsEditScene';
 import { ProfileScene } from './scenes/ProfileScene';
+import { InventoryScene } from './scenes/InventoryScene';
 
 export function createGame(parent: string): Phaser.Game {
   const params = new URLSearchParams(window.location.search);
@@ -64,8 +63,6 @@ export function createGame(parent: string): Phaser.Game {
       MenuScene,
       SandboxScene,
       HudScene,
-      ArtScene,
-      AudioScene,
       HostScene,
       JoinScene,
       LobbyScene,
@@ -78,6 +75,7 @@ export function createGame(parent: string): Phaser.Game {
       SettingsScene,
       ControlsEditScene,
       ProfileScene,
+      InventoryScene,
     ],
   });
 }

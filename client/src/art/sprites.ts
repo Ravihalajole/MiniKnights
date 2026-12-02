@@ -94,6 +94,28 @@ export function paintPlayerPreview(scene: Phaser.Scene, lookValue: number, frame
   return key;
 }
 
+/**
+ * Small square portrait for inventory cells. Cached per packed look and drawn
+ * at 3× the 48-grid, which is plenty for a ~56 px thumbnail at 2× backing.
+ */
+export function paintLookThumb(scene: Phaser.Scene, lookValue: number, dir: Dir = 'down'): string {
+  const packed = sanitizeLook(lookValue);
+  const key = `th_${packed}_${dir}`;
+  if (scene.textures.exists(key)) return key;
+  const look = resolveLook(packed);
+  makeTexture(
+    scene,
+    key,
+    PLAYER_GRID,
+    PLAYER_GRID,
+    (ctx) => {
+      drawBaseCharacter(ctx, { dir, state: 'idle', frame: 0, look });
+    },
+    { artScale: 3, superSample: 2 },
+  );
+  return key;
+}
+
 export function generatePlayerTextures(scene: Phaser.Scene): void {
   generateLookTextures(scene, resolveLook(0), 0);
 

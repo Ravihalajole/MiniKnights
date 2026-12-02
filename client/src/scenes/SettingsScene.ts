@@ -1,12 +1,25 @@
 import Phaser from 'phaser';
-import { VIEW_H, VIEW_W } from '@shared';
+import { GAME_VERSION, VIEW_H, VIEW_W } from '@shared';
 import { C } from '../art/palette';
 import { Sfx } from '../audio/sfx';
 import { buzz } from '../haptics';
 import { applyTouchSettings } from '../input/TouchControls';
 import { loadSettings, saveSettings, type Settings } from '../settings';
+import { iconButton } from '../ui/icons';
 import { button, label, panel, textStyle } from '../ui/theme';
 import { centerUiCamera, uiWidth } from '../view';
+
+type Tab = 'audio' | 'graphics' | 'controls' | 'about';
+
+const TABS: Array<{ id: Tab; name: string }> = [
+  { id: 'audio', name: 'AUDIO' },
+  { id: 'graphics', name: 'GRAPHICS' },
+  { id: 'controls', name: 'CONTROLS' },
+  { id: 'about', name: 'ABOUT' },
+];
+
+const CONTENT_X = 264;
+const CONTENT_W = 640;
 
 interface Option<T> {
   label: string;
@@ -14,139 +27,253 @@ interface Option<T> {
 }
 
 /**
- * Touch-control settings overlay. Launched on top of the menu or pause screen;
- * every change is saved immediately and pushed to any live HUD.
+ * Full-screen settings. Grouped into audio, graphics/performance and controls,
+ * with a small about tab. Launched from the menu or pause; the caller scene is
+ * paused and resumed on close.
  */
 export class SettingsScene extends Phaser.Scene {
   private from = 'Menu';
+  private tab: Tab = 'audio';
 
   constructor() {
     super('Settings');
   }
 
-  create(data: { from?: string } = {}): void {
+  create(data: { from?: string; tab?: Tab } = {}): void {
     this.from = data.from ?? 'Menu';
+    this.tab = data.tab ?? this.tab;
     centerUiCamera(this.cameras.main);
     this.scene.bringToTop();
-    this.scene.pause(this.from);
+    if (this.scene.isActive(this.from)) this.scene.pause(this.from);
 
-    // Swallow clicks on the dimmed backdrop.
-    this.add.rectangle(VIEW_W / 2, VIEW_H / 2, uiWidth(), VIEW_H, C.void, 0.72).setInteractive();
+    this.add.rectangle(VIEW_W / 2, VIEW_H / 2, uiWidth(), VIEW_H, C.void, 0.94).setInteractive();
+    panel(this, 20, 14, 920, 512, C.ink, 0.98);
 
-    const x = VIEW_W / 2 - 280;
-    const y = 34;
-    const w = 560;
-    const h = 470;
-    panel(this, x, y, w, h, C.ink, 0.97);
-
-    label(this, VIEW_W / 2, y + 30, 'CONTROLS', {
+    label(this, 44, 28, 'SETTINGS', {
       size: 24,
       color: C.gold,
       bold: true,
-      align: 'center',
-      letterSpacing: 4,
-    }).setOrigin(0.5);
-    label(this, VIEW_W / 2, y + 56, 'CHANGES APPLY TO THE TOUCH HUD IMMEDIATELY', {
+      letterSpacing: 5,
+    });
+    label(this, 44, 60, 'SOUND · GRAPHICS · CONTROLS', {
       size: 9,
       color: C.steel,
-      align: 'center',
-      letterSpacing: 1,
-    }).setOrigin(0.5);
+      letterSpacing: 2,
+    });
 
-    const s = loadSettings();
-    const labelX = x + 28;
-    const optionsX = x + w - 28 - 3 * 110 - 2 * 8;
-    const rowY = [y + 80, y + 136, y + 192, y + 248, y + 304];
+    iconButton(this, VIEW_W - 44 - 46, 26, 46, 46, 'close', () => this.close(), {
+      accent: C.silver,
+      iconSize: 20,
+    });
 
-    this.row(labelX, rowY[0] as number, 'BUTTON SIZE');
-    this.options(
-      optionsX,
-      rowY[0] as number,
-      [
-        { label: 'SMALL', value: 0.85 },
-        { label: 'MEDIUM', value: 1 },
-        { label: 'LARGE', value: 1.18 },
-      ],
-      s.controlScale,
-      (value) => this.set({ controlScale: value }),
-    );
-
-    this.row(labelX, rowY[1] as number, 'OPACITY');
-    this.options(
-      optionsX,
-      rowY[1] as number,
-      [
-        { label: 'FAINT', value: 0.6 },
-        { label: 'SOFT', value: 0.8 },
-        { label: 'SOLID', value: 1 },
-      ],
-      s.controlOpacity,
-      (value) => this.set({ controlOpacity: value }),
-    );
-
-    this.row(labelX, rowY[2] as number, 'THUMB SIDE');
-    this.options(
-      optionsX,
-      rowY[2] as number,
-      [
-        { label: 'RIGHT', value: false },
-        { label: 'LEFT', value: true },
-      ],
-      s.leftHanded,
-      (value) => this.set({ leftHanded: value }),
-    );
-
-    this.row(labelX, rowY[3] as number, 'LOOK PAD');
-    this.options(
-      optionsX,
-      rowY[3] as number,
-      [
-        { label: 'ON', value: true },
-        { label: 'OFF', value: false },
-      ],
-      s.aimPad,
-      (value) => this.set({ aimPad: value }),
-    );
-
-    this.row(labelX, rowY[4] as number, 'VIBRATION');
-    this.options(
-      optionsX,
-      rowY[4] as number,
-      [
-        { label: 'ON', value: true },
-        { label: 'OFF', value: false },
-      ],
-      s.haptics,
-      (value) => this.set({ haptics: value }),
-    );
-
-    label(
-      this,
-      x + 28,
-      y + 350,
-      s.aimPad ? 'Empty side drag looks / aims without firing.' : 'Aim pad off: drag FIRE to aim and shoot.',
-      { size: 10, color: C.silver },
-    );
-
-    button(
-      this,
-      x + 30,
-      y + 414,
-      250,
-      44,
-      'POSITION BUTTONS',
-      () => this.openPositions(),
-      C.ice,
-    );
-    button(this, x + w - 30 - 200, y + 414, 200, 44, 'DONE', () => this.close(), C.gold);
+    this.drawTabs();
+    this.drawContent();
 
     this.input.keyboard?.on('keydown-ESC', () => this.close());
     this.input.keyboard?.on('keydown-BACKSPACE', () => this.close());
     Sfx.play('ui_click');
   }
 
+  private drawTabs(): void {
+    const x = 40;
+    const y = 96;
+    const w = 200;
+    const h = 56;
+    const gap = 8;
+    TABS.forEach((tab, i) => {
+      const ty = y + i * (h + gap);
+      const on = tab.id === this.tab;
+      const g = this.add.graphics();
+      g.fillStyle(on ? C.slate : C.void, on ? 0.9 : 0.4);
+      g.fillRoundedRect(x, ty, w, h, 12);
+      g.fillStyle(on ? C.gold : C.steel, on ? 0.16 : 0.06);
+      g.fillRoundedRect(x + 3, ty + 3, w - 6, h - 6, 9);
+      g.lineStyle(on ? 2 : 1.2, on ? C.gold : C.steel, on ? 1 : 0.4);
+      g.strokeRoundedRect(x + 0.75, ty + 0.75, w - 1.5, h - 1.5, 12);
+      label(this, x + 20, ty + h / 2 - 8, tab.name, {
+        size: 14,
+        color: on ? C.gold : C.bone,
+        bold: on,
+        letterSpacing: 1,
+      });
+      const zone = this.add.zone(x, ty, w, h).setOrigin(0, 0).setInteractive({ useHandCursor: true });
+      zone.on('pointerdown', () => {
+        if (this.tab === tab.id) return;
+        Sfx.play('ui_click');
+        this.tab = tab.id;
+        this.scene.restart({ from: this.from, tab: this.tab });
+      });
+    });
+  }
+
+  private drawContent(): void {
+    const x = CONTENT_X;
+    const y = 96;
+    const w = CONTENT_W;
+    const h = 390;
+    panel(this, x, y, w, h, C.slate, 0.35);
+
+    switch (this.tab) {
+      case 'audio':
+        this.drawAudio(x, y);
+        break;
+      case 'graphics':
+        this.drawGraphics(x, y);
+        break;
+      case 'controls':
+        this.drawControls(x, y);
+        break;
+      case 'about':
+        this.drawAbout(x, y);
+        break;
+    }
+  }
+
+  private drawAudio(x: number, y: number): void {
+    const s = loadSettings();
+    label(this, x + 24, y + 18, 'AUDIO', { size: 18, color: C.gold, bold: true, letterSpacing: 3 });
+
+    this.row(x + 24, y + 62, 'SOUND');
+    this.options(x + 250, y + 62, [
+      { label: 'ON', value: false },
+      { label: 'MUTED', value: true },
+    ], s.muted, (value) => this.set({ muted: value }));
+
+    this.row(x + 24, y + 122, 'VOLUME');
+    this.options(x + 250, y + 122, [
+      { label: '20%', value: 0.2 },
+      { label: '40%', value: 0.4 },
+      { label: '60%', value: 0.6 },
+      { label: '80%', value: 0.8 },
+      { label: '100%', value: 1 },
+    ], s.volume, (value) => this.set({ volume: value }));
+
+    button(this, x + 24, y + 190, 220, 44, 'PLAY TEST SOUND', () => {
+      Sfx.play('ui_confirm');
+      buzz(20);
+    }, C.ice);
+
+    label(
+      this,
+      x + 24,
+      y + 262,
+      'All sound is synthesized on the phone; there are no audio files to download.',
+      { size: 10, color: C.steel },
+    ).setWordWrapWidth(w(x) - 48);
+  }
+
+  private drawGraphics(x: number, y: number): void {
+    const s = loadSettings();
+    label(this, x + 24, y + 18, 'GRAPHICS & PERFORMANCE', {
+      size: 18,
+      color: C.gold,
+      bold: true,
+      letterSpacing: 2,
+    });
+
+    this.row(x + 24, y + 62, 'QUALITY');
+    this.options(x + 250, y + 62, [
+      { label: 'HIGH', value: false },
+      { label: 'LOW', value: true },
+    ], s.lowPerf, (value) => this.set({ lowPerf: value }));
+
+    this.row(x + 24, y + 122, 'DAMAGE NUMBERS');
+    this.options(x + 250, y + 122, [
+      { label: 'ON', value: true },
+      { label: 'OFF', value: false },
+    ], s.damageNumbers, (value) => this.set({ damageNumbers: value }));
+
+    label(
+      this,
+      x + 24,
+      y + 196,
+      s.lowPerf
+        ? 'LOW: fewer particles, no torch glow, simpler shadows. Best for older phones.'
+        : 'HIGH: full lighting, particles, shadows and shell casings.',
+      { size: 10, color: s.lowPerf ? C.gold : C.silver },
+    ).setWordWrapWidth(w(x) - 48);
+
+    label(
+      this,
+      x + 24,
+      y + 238,
+      'Quality is applied the next time a match or lobby starts.',
+      { size: 9, color: C.steel },
+    ).setWordWrapWidth(w(x) - 48);
+  }
+
+  private drawControls(x: number, y: number): void {
+    const s = loadSettings();
+    label(this, x + 24, y + 18, 'CONTROLS', { size: 18, color: C.gold, bold: true, letterSpacing: 3 });
+
+    this.row(x + 24, y + 54, 'BUTTON SIZE');
+    this.options(x + 250, y + 54, [
+      { label: 'S', value: 0.85 },
+      { label: 'M', value: 1 },
+      { label: 'L', value: 1.18 },
+    ], s.controlScale, (value) => this.set({ controlScale: value }));
+
+    this.row(x + 24, y + 102, 'OPACITY');
+    this.options(x + 250, y + 102, [
+      { label: 'FAINT', value: 0.6 },
+      { label: 'SOFT', value: 0.8 },
+      { label: 'SOLID', value: 1 },
+    ], s.controlOpacity, (value) => this.set({ controlOpacity: value }));
+
+    this.row(x + 24, y + 150, 'THUMB SIDE');
+    this.options(x + 250, y + 150, [
+      { label: 'RIGHT', value: false },
+      { label: 'LEFT', value: true },
+    ], s.leftHanded, (value) => this.set({ leftHanded: value }));
+
+    this.row(x + 24, y + 198, 'LOOK PAD');
+    this.options(x + 250, y + 198, [
+      { label: 'ON', value: true },
+      { label: 'OFF', value: false },
+    ], s.aimPad, (value) => this.set({ aimPad: value }));
+
+    this.row(x + 24, y + 246, 'AUTO FIRE');
+    this.options(x + 250, y + 246, [
+      { label: 'ON', value: true },
+      { label: 'OFF', value: false },
+    ], s.autoFire, (value) => this.set({ autoFire: value }));
+
+    this.row(x + 24, y + 294, 'VIBRATION');
+    this.options(x + 250, y + 294, [
+      { label: 'ON', value: true },
+      { label: 'OFF', value: false },
+    ], s.haptics, (value) => this.set({ haptics: value }));
+
+    button(this, x + 24, y + 338, 220, 40, 'POSITION BUTTONS', () => this.openPositions(), C.ice);
+  }
+
+  private drawAbout(x: number, y: number): void {
+    label(this, x + 24, y + 18, 'ABOUT', { size: 18, color: C.gold, bold: true, letterSpacing: 3 });
+    label(this, x + 24, y + 58, `MINIKNIGHTS  v${GAME_VERSION}`, { size: 16, color: C.bone, bold: true });
+    label(this, x + 24, y + 86, 'One body, many looks.', { size: 11, color: C.silver });
+
+    const lines = [
+      'One shared chibi body. Identity comes from seven cosmetic slots:',
+      'skin, outfit, headwear, face, back, held item and trail.',
+      '',
+      'Skins and faces can be previewed for free. Equip them by reaching',
+      'their unlock level, then pressing EQUIP in the inventory.',
+      '',
+      'Art, audio and animation are generated procedurally on the phone.',
+    ];
+    lines.forEach((line, i) => {
+      label(this, x + 24, y + 128 + i * 20, line, { size: 10, color: i === 0 ? C.silver : C.steel });
+    });
+
+    label(this, x + 24, y + 350, 'SAVED ON THIS PHONE', {
+      size: 9,
+      color: C.steel,
+      letterSpacing: 1,
+    });
+  }
+
   private row(x: number, y: number, text: string): void {
-    label(this, x, y + 8, text, { size: 13, color: C.bone, bold: true, letterSpacing: 1 });
+    label(this, x, y + 9, text, { size: 13, color: C.bone, bold: true, letterSpacing: 1 });
   }
 
   private options<T>(
@@ -156,8 +283,8 @@ export class SettingsScene extends Phaser.Scene {
     current: T,
     onPick: (value: T) => void,
   ): void {
-    const w = 110;
-    const h = 34;
+    const w = options.length > 3 ? 68 : 104;
+    const h = 36;
     const gap = 8;
     options.forEach((opt, i) => {
       const bx = x + i * (w + gap);
@@ -170,12 +297,7 @@ export class SettingsScene extends Phaser.Scene {
       g.lineStyle(active ? 2 : 1.5, active ? C.gold : C.steel, active ? 1 : 0.55);
       g.strokeRoundedRect(bx + 0.75, y + 0.75, w - 1.5, h - 1.5, 10);
       this.add
-        .text(
-          bx + w / 2,
-          y + h / 2,
-          opt.label,
-          textStyle({ size: 10, color: active ? C.gold : C.silver, bold: true }),
-        )
+        .text(bx + w / 2, y + h / 2, opt.label, textStyle({ size: 11, color: active ? C.gold : C.silver, bold: true }))
         .setOrigin(0.5);
       const zone = this.add.zone(bx, y, w, h).setOrigin(0, 0).setInteractive({ useHandCursor: true });
       zone.on('pointerdown', () => {
@@ -189,8 +311,10 @@ export class SettingsScene extends Phaser.Scene {
   private set(patch: Partial<Settings>): void {
     saveSettings(patch);
     applyTouchSettings();
+    if (patch.muted === false) Sfx.setMuted(false);
+    if (patch.volume !== undefined) Sfx.setVolume(patch.volume);
     if (patch.haptics) buzz(24);
-    this.scene.restart({ from: this.from });
+    this.scene.restart({ from: this.from, tab: this.tab });
   }
 
   private openPositions(): void {
@@ -201,13 +325,17 @@ export class SettingsScene extends Phaser.Scene {
 
   private close(): void {
     Sfx.play('ui_confirm');
-    this.scene.resume(this.from);
+    if (this.scene.isActive(this.from)) this.scene.resume(this.from);
     this.scene.stop();
   }
 
-  /** Android back closes this overlay before touching the scene below. */
+  /** Android back closes this screen before touching the scene below. */
   handleBack(): boolean {
     this.close();
     return true;
   }
+}
+
+function w(x: number): number {
+  return CONTENT_W + CONTENT_X - x;
 }

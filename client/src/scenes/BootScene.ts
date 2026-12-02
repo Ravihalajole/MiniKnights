@@ -101,8 +101,9 @@ export class BootScene extends Phaser.Scene {
     if (target === 'host') this.scene.start('Host');
     else if (target === 'join') this.scene.start('Join');
     else if (target === 'lobby') this.scene.start('Lobby');
-    else if (target === 'art') this.scene.start('Art');
-    else if (target === 'audio') this.scene.start('Audio');
+    else if (target === 'profile') this.scene.start('Profile');
+    else if (target === 'inventory') this.scene.start('Inventory');
+    else if (target === 'settings') this.scene.start('Settings');
     else if (target === 'sandbox') this.scene.start('Sandbox');
     else if (target === 'menu') this.scene.start('Menu');
     else {

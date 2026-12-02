@@ -128,7 +128,10 @@ MiniKnights/
 │   │   ├── config.ts
 │   │   ├── scenes/
 │   │   │   ├── BootScene.ts    # asset generation, progress
-│   │   │   ├── MenuScene.ts
+│   │   │   ├── MenuScene.ts    # minimal home: hero, play, icon actions
+│   │   │   ├── ProfileScene.ts # identity, stats, skill, match history
+│   │   │   ├── InventoryScene.ts # cosmetic browser, preview, equip
+│   │   │   ├── SettingsScene.ts  # audio, graphics, controls
 │   │   │   ├── HostScene.ts    # IP, QR, room
 │   │   │   ├── JoinScene.ts
 │   │   │   ├── LobbyScene.ts
