@@ -1,0 +1,506 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3072" height="2304" viewBox="0 0 1536 1152">
+  <defs>
+    <linearGradient id="grad_grass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#A8CF8E"/>
+      <stop offset="55%" stop-color="#8FBF77"/>
+      <stop offset="100%" stop-color="#7DB067"/>
+    </linearGradient>
+    <radialGradient id="grad_water" cx="42%" cy="38%" r="65%">
+      <stop offset="0%" stop-color="#7FD1D9"/>
+      <stop offset="58%" stop-color="#4FB3C4"/>
+      <stop offset="100%" stop-color="#2F8FA6"/>
+    </radialGradient>
+
+    <g id="tree_round">
+      <rect x="11" y="16" width="10" height="14" rx="4" fill="#8A5F3A" stroke="#2F4A33" stroke-width="1.8"/>
+      <circle cx="16" cy="12" r="14" fill="#4F7A45" stroke="#2F4A33" stroke-width="1.8"/>
+      <circle cx="13" cy="9" r="10" fill="#6FA05C"/>
+      <ellipse cx="10" cy="6" rx="5.5" ry="4" fill="#8FBF77"/>
+    </g>
+
+    <g id="tree_tall">
+      <rect x="12" y="18" width="8" height="12" rx="3" fill="#8A5F3A" stroke="#2F4A33" stroke-width="1.8"/>
+      <ellipse cx="16" cy="14" rx="12" ry="14" fill="#4F7A45" stroke="#2F4A33" stroke-width="1.8"/>
+      <ellipse cx="14" cy="10" rx="8.5" ry="10" fill="#6FA05C"/>
+      <ellipse cx="12" cy="6" rx="4.5" ry="5" fill="#8FBF77"/>
+    </g>
+
+    <g id="tree_willow">
+      <rect x="11" y="17" width="10" height="13" rx="4" fill="#8A5F3A" stroke="#2F4A33" stroke-width="1.8"/>
+      <path d="M2,16 C2,3 30,3 30,16 C30,22 25,24 21,22 C18,25 14,25 11,22 C7,24 2,22 2,16 Z" fill="#5D8F52" stroke="#2F4A33" stroke-width="1.8"/>
+      <path d="M5,13 C5,5 25,5 25,13 C25,17 20,18 16,17 C12,18 5,17 5,13 Z" fill="#8FBF77"/>
+      <ellipse cx="12" cy="9" rx="5" ry="3.5" fill="#A8CF8E"/>
+    </g>
+
+    <g id="bush_round">
+      <circle cx="10" cy="18" r="8" fill="#6FA05C" stroke="#2F4A33" stroke-width="1.5"/>
+      <circle cx="22" cy="18" r="8" fill="#6FA05C" stroke="#2F4A33" stroke-width="1.5"/>
+      <circle cx="16" cy="13" r="9.5" fill="#8FBF77" stroke="#2F4A33" stroke-width="1.5"/>
+      <ellipse cx="13" cy="10" rx="4.5" ry="3" fill="#A8CF8E"/>
+    </g>
+
+    <g id="bush_flower">
+      <circle cx="10" cy="18" r="8" fill="#6FA05C" stroke="#2F4A33" stroke-width="1.5"/>
+      <circle cx="22" cy="18" r="8" fill="#6FA05C" stroke="#2F4A33" stroke-width="1.5"/>
+      <circle cx="16" cy="13" r="9.5" fill="#8FBF77" stroke="#2F4A33" stroke-width="1.5"/>
+      <circle cx="11" cy="12" r="2.6" fill="#F2A6B8"/>
+      <circle cx="19" cy="11" r="2.6" fill="#F6D365"/>
+      <circle cx="16" cy="18" r="2.4" fill="#B79CE8"/>
+    </g>
+
+    <g id="hedge_straight">
+      <rect x="1" y="2" width="30" height="28" rx="7" fill="#4F7A45" stroke="#2F4A33" stroke-width="1.8"/>
+      <rect x="4" y="4" width="24" height="19" rx="5" fill="#6FA05C"/>
+      <rect x="7" y="6" width="16" height="8" rx="4" fill="#8FBF77"/>
+    </g>
+
+    <g id="hedge_corner">
+      <rect x="1" y="1" width="30" height="30" rx="9" fill="#4F7A45" stroke="#2F4A33" stroke-width="1.8"/>
+      <circle cx="14" cy="13" r="9" fill="#6FA05C"/>
+      <circle cx="12" cy="10" r="5" fill="#8FBF77"/>
+    </g>
+
+    <g id="rock_small">
+      <ellipse cx="16" cy="18" rx="11" ry="8.5" fill="#9A9488" stroke="#2F4A33" stroke-width="1.8"/>
+      <ellipse cx="14" cy="15" rx="8" ry="5.5" fill="#C9C3B6"/>
+      <ellipse cx="12" cy="13" rx="3.5" ry="2" fill="#FFF6E8"/>
+    </g>
+
+    <g id="rock_large">
+      <path d="M4,22 C3,11 10,5 18,6 C26,7 30,13 28,22 C26,28 6,28 4,22 Z" fill="#9A9488" stroke="#2F4A33" stroke-width="1.8"/>
+      <path d="M7,19 C7,12 12,8 18,9 C23,10 25,14 23,19 C21,23 9,23 7,19 Z" fill="#C9C3B6"/>
+      <ellipse cx="13" cy="12" rx="4.5" ry="2.5" fill="#FFF6E8"/>
+    </g>
+
+    <g id="bench">
+      <rect x="3" y="6" width="26" height="7" rx="2.5" fill="#8A5F3A" stroke="#2F4A33" stroke-width="1.6"/>
+      <rect x="3" y="14" width="26" height="10" rx="2.5" fill="#C08A5A" stroke="#2F4A33" stroke-width="1.6"/>
+      <rect x="5" y="15.5" width="22" height="3" rx="1" fill="#D4A273"/>
+      <rect x="5" y="23" width="4" height="5" rx="1" fill="#6E7B75" stroke="#2F4A33" stroke-width="1.4"/>
+      <rect x="23" y="23" width="4" height="5" rx="1" fill="#6E7B75" stroke="#2F4A33" stroke-width="1.4"/>
+    </g>
+
+    <g id="chair">
+      <rect x="7" y="6" width="18" height="7" rx="2.5" fill="#8A5F3A" stroke="#2F4A33" stroke-width="1.6"/>
+      <rect x="7" y="13" width="18" height="11" rx="2.5" fill="#C08A5A" stroke="#2F4A33" stroke-width="1.6"/>
+      <rect x="9" y="23" width="3.5" height="5" rx="1" fill="#6E7B75" stroke="#2F4A33" stroke-width="1.4"/>
+      <rect x="19.5" y="23" width="3.5" height="5" rx="1" fill="#6E7B75" stroke="#2F4A33" stroke-width="1.4"/>
+    </g>
+
+    <g id="picnic_table">
+      <rect x="2" y="3" width="28" height="5" rx="2" fill="#8A5F3A" stroke="#2F4A33" stroke-width="1.5"/>
+      <rect x="2" y="24" width="28" height="5" rx="2" fill="#8A5F3A" stroke="#2F4A33" stroke-width="1.5"/>
+      <rect x="3" y="9" width="26" height="14" rx="2.5" fill="#C08A5A" stroke="#2F4A33" stroke-width="1.8"/>
+      <line x1="4" y1="14" x2="28" y2="14" stroke="#8A5F3A" stroke-width="1.3"/>
+      <line x1="4" y1="18" x2="28" y2="18" stroke="#8A5F3A" stroke-width="1.3"/>
+    </g>
+
+    <g id="lamp">
+      <circle cx="16" cy="24" r="5" fill="#6E7B75" stroke="#2F4A33" stroke-width="1.6"/>
+      <rect x="14" y="9" width="4" height="15" rx="2" fill="#6E7B75" stroke="#2F4A33" stroke-width="1.5"/>
+      <circle cx="16" cy="8" r="5.5" fill="#FFF6E8" stroke="#2F4A33" stroke-width="1.5"/>
+      <circle cx="16" cy="8" r="3" fill="#F6D365"/>
+    </g>
+
+    <g id="bin">
+      <rect x="8" y="9" width="16" height="17" rx="3" fill="#6E7B75" stroke="#2F4A33" stroke-width="1.6"/>
+      <ellipse cx="16" cy="10" rx="8.5" ry="3.5" fill="#8D9B94" stroke="#2F4A33" stroke-width="1.5"/>
+      <ellipse cx="16" cy="10" rx="4.5" ry="1.8" fill="#2F4A33"/>
+    </g>
+
+    <g id="flowerbed_pink">
+      <rect x="3" y="5" width="26" height="22" rx="9" fill="#8A5F3A" stroke="#2F4A33" stroke-width="1.5"/>
+      <rect x="6" y="8" width="20" height="16" rx="7" fill="#6FA05C"/>
+      <circle cx="11" cy="13" r="3.4" fill="#F2A6B8"/>
+      <circle cx="18" cy="12" r="3.2" fill="#FFF6E8"/>
+      <circle cx="22" cy="18" r="3.4" fill="#F2A6B8"/>
+      <circle cx="13" cy="19" r="3" fill="#F6D365"/>
+    </g>
+
+    <g id="flowerbed_gold">
+      <rect x="3" y="5" width="26" height="22" rx="9" fill="#8A5F3A" stroke="#2F4A33" stroke-width="1.5"/>
+      <rect x="6" y="8" width="20" height="16" rx="7" fill="#6FA05C"/>
+      <circle cx="11" cy="14" r="3.5" fill="#F6D365"/>
+      <circle cx="19" cy="12" r="3.2" fill="#F6D365"/>
+      <circle cx="21" cy="19" r="3" fill="#FFF6E8"/>
+      <circle cx="13" cy="19" r="3.2" fill="#F2A6B8"/>
+    </g>
+
+    <g id="flowerbed_lilac">
+      <rect x="3" y="5" width="26" height="22" rx="9" fill="#8A5F3A" stroke="#2F4A33" stroke-width="1.5"/>
+      <rect x="6" y="8" width="20" height="16" rx="7" fill="#6FA05C"/>
+      <circle cx="12" cy="13" r="3.4" fill="#B79CE8"/>
+      <circle cx="20" cy="13" r="3.4" fill="#B79CE8"/>
+      <circle cx="16" cy="19" r="3.4" fill="#FFF6E8"/>
+      <circle cx="22" cy="19" r="2.8" fill="#F2A6B8"/>
+    </g>
+
+    <g id="slide">
+      <rect x="3" y="5" width="12" height="22" rx="3" fill="#C08A5A" stroke="#2F4A33" stroke-width="1.6"/>
+      <path d="M13,8 L29,12 L29,24 L13,20 Z" fill="#F6D365" stroke="#2F4A33" stroke-width="1.6"/>
+      <line x1="15" y1="11" x2="27" y2="14.5" stroke="#FFF6E8" stroke-width="2"/>
+    </g>
+
+    <g id="swing">
+      <rect x="3" y="5" width="26" height="5" rx="2" fill="#6E7B75" stroke="#2F4A33" stroke-width="1.6"/>
+      <line x1="9" y1="10" x2="9" y2="21" stroke="#2F4A33" stroke-width="1.5"/>
+      <line x1="23" y1="10" x2="23" y2="21" stroke="#2F4A33" stroke-width="1.5"/>
+      <rect x="6" y="20" width="8" height="5" rx="2" fill="#C08A5A" stroke="#2F4A33" stroke-width="1.5"/>
+      <rect x="18" y="20" width="8" height="5" rx="2" fill="#C08A5A" stroke="#2F4A33" stroke-width="1.5"/>
+    </g>
+
+    <g id="sandbox">
+      <rect x="2" y="2" width="28" height="28" rx="4" fill="#C08A5A" stroke="#2F4A33" stroke-width="1.8"/>
+      <rect x="6" y="6" width="20" height="20" rx="2" fill="#E8D9B0"/>
+      <circle cx="13" cy="15" r="4" fill="#C9B68A"/>
+      <circle cx="20" cy="19" r="3" fill="#F2A6B8"/>
+    </g>
+
+    <g id="gazebo_post">
+      <rect x="5" y="5" width="22" height="22" rx="4" fill="#C9C3B6" stroke="#2F4A33" stroke-width="1.8"/>
+      <rect x="9" y="9" width="14" height="14" rx="3" fill="#FFF6E8" stroke="#9A9488" stroke-width="1.4"/>
+      <circle cx="16" cy="16" r="4" fill="#C08A5A"/>
+    </g>
+
+    <g id="crate">
+      <rect x="4" y="4" width="24" height="24" rx="3.5" fill="#C08A5A" stroke="#2F4A33" stroke-width="1.8"/>
+      <rect x="7" y="7" width="18" height="18" rx="2" fill="#D4A273" stroke="#8A5F3A" stroke-width="1.5"/>
+      <line x1="8" y1="8" x2="24" y2="24" stroke="#8A5F3A" stroke-width="2"/>
+      <line x1="24" y1="8" x2="8" y2="24" stroke="#8A5F3A" stroke-width="2"/>
+    </g>
+
+    <g id="barrel">
+      <circle cx="16" cy="16" r="11" fill="#D95D4E" stroke="#2F4A33" stroke-width="1.8"/>
+      <circle cx="16" cy="15" r="7.5" fill="#E87C6F"/>
+      <rect x="11" y="13" width="10" height="4" rx="1.5" fill="#FFF6E8"/>
+      <circle cx="16" cy="10" r="2.2" fill="#6E7B75" stroke="#2F4A33" stroke-width="1.2"/>
+    </g>
+
+    <g id="signpost">
+      <rect x="14" y="12" width="4" height="16" rx="1.5" fill="#8A5F3A" stroke="#2F4A33" stroke-width="1.5"/>
+      <path d="M5,7 L23,7 L27,11 L23,15 L5,15 Z" fill="#C08A5A" stroke="#2F4A33" stroke-width="1.5"/>
+      <line x1="8" y1="10" x2="20" y2="10" stroke="#FFF6E8" stroke-width="1.5"/>
+      <line x1="8" y1="12.5" x2="17" y2="12.5" stroke="#FFF6E8" stroke-width="1.5"/>
+    </g>
+
+    <g id="bike_rack">
+      <rect x="3" y="21" width="26" height="4" rx="2" fill="#6E7B75" stroke="#2F4A33" stroke-width="1.4"/>
+      <path d="M8,22 C8,10 14,10 14,22" fill="none" stroke="#6E7B75" stroke-width="2.6"/>
+      <path d="M18,22 C18,10 24,10 24,22" fill="none" stroke="#6E7B75" stroke-width="2.6"/>
+    </g>
+
+    <g id="duck">
+      <ellipse cx="16" cy="18" rx="8" ry="5.5" fill="#FFF6E8" stroke="#2F4A33" stroke-width="1.4"/>
+      <circle cx="21" cy="13" r="4.2" fill="#FFF6E8" stroke="#2F4A33" stroke-width="1.4"/>
+      <ellipse cx="25" cy="13.5" rx="2.5" ry="1.4" fill="#F6D365" stroke="#2F4A33" stroke-width="1.1"/>
+      <circle cx="22" cy="12" r="1" fill="#2F4A33"/>
+    </g>
+
+    <g id="thorn_bed">
+      <rect x="2" y="3" width="28" height="26" rx="7" fill="#5A3E4A" stroke="#2F4A33" stroke-width="1.5"/>
+      <path d="M6,23 L11,10 L16,22 L21,9 L26,23" fill="none" stroke="#4F7A45" stroke-width="2.2"/>
+      <circle cx="10" cy="13" r="3" fill="#D95D6A"/>
+      <circle cx="21" cy="12" r="3" fill="#D95D6A"/>
+      <circle cx="16" cy="21" r="2.8" fill="#F2A6B8"/>
+    </g>
+
+    <g id="fire_pit">
+      <circle cx="16" cy="16" r="13" fill="#9A9488" stroke="#2F4A33" stroke-width="1.8"/>
+      <circle cx="16" cy="16" r="9" fill="#5C3A2E"/>
+      <circle cx="16" cy="16" r="6.5" fill="#E86A3A"/>
+      <circle cx="15" cy="15" r="3.5" fill="#F6D365"/>
+    </g>
+
+    <g id="jump_pad">
+      <circle cx="16" cy="16" r="13" fill="#6E7B75" stroke="#2F4A33" stroke-width="1.8"/>
+      <circle cx="16" cy="16" r="9.5" fill="#4FB3C4" stroke="#2F4A33" stroke-width="1.4"/>
+      <circle cx="16" cy="16" r="4.5" fill="#FFF6E8"/>
+    </g>
+  </defs>
+
+  <g id="ground">
+    <rect x="0" y="0" width="1536" height="1152" fill="url(#grad_grass)"/>
+    <ellipse cx="320" cy="260" rx="220" ry="150" fill="#A8CF8E" opacity="0.45"/>
+    <ellipse cx="1216" cy="892" rx="220" ry="150" fill="#A8CF8E" opacity="0.45"/>
+    <ellipse cx="320" cy="860" rx="190" ry="140" fill="#6FA05C" opacity="0.28"/>
+    <ellipse cx="1216" cy="292" rx="190" ry="140" fill="#6FA05C" opacity="0.28"/>
+    <!-- Playground sand pad (NW) -->
+    <rect x="352" y="160" width="160" height="128" rx="22" fill="#E8D9B0" stroke="#C9B68A" stroke-width="3"/>
+    <!-- Picnic grove sunlit clearing (SE) -->
+    <rect x="1024" y="864" width="160" height="128" rx="22" fill="#A8CF8E" stroke="#8FBF77" stroke-width="3"/>
+    <!-- Outer 1-tile solid hedge border -->
+    <rect x="0" y="0" width="1536" height="32" fill="#4F7A45" stroke="#2F4A33" stroke-width="2"/>
+    <rect x="0" y="1120" width="1536" height="32" fill="#4F7A45" stroke="#2F4A33" stroke-width="2"/>
+    <rect x="0" y="0" width="32" height="1152" fill="#4F7A45" stroke="#2F4A33" stroke-width="2"/>
+    <rect x="1504" y="0" width="32" height="1152" fill="#4F7A45" stroke="#2F4A33" stroke-width="2"/>
+  </g>
+
+  <g id="paths">
+    <!-- Perimeter jogging path (ring 2) -->
+    <rect x="64" y="64" width="1408" height="32" rx="10" fill="#E8D9B0" stroke="#C9B68A" stroke-width="2.5"/>
+    <rect x="64" y="1056" width="1408" height="32" rx="10" fill="#E8D9B0" stroke="#C9B68A" stroke-width="2.5"/>
+    <rect x="64" y="64" width="32" height="1024" rx="10" fill="#E8D9B0" stroke="#C9B68A" stroke-width="2.5"/>
+    <rect x="1440" y="64" width="32" height="1024" rx="10" fill="#E8D9B0" stroke="#C9B68A" stroke-width="2.5"/>
+
+    <!-- North-South main promenade & flank connectors -->
+    <rect x="704" y="96" width="128" height="960" fill="#E8D9B0" stroke="#C9B68A" stroke-width="2.5"/>
+    <rect x="672" y="224" width="192" height="64" rx="12" fill="#E8D9B0" stroke="#C9B68A" stroke-width="2.5"/>
+    <rect x="672" y="864" width="192" height="64" rx="12" fill="#E8D9B0" stroke="#C9B68A" stroke-width="2.5"/>
+
+    <!-- East-West main promenade -->
+    <rect x="96" y="512" width="1344" height="128" fill="#E8D9B0" stroke="#C9B68A" stroke-width="2.5"/>
+
+    <!-- Spawn vertical feeder paths -->
+    <rect x="192" y="96" width="64" height="416" fill="#E8D9B0" stroke="#C9B68A" stroke-width="2.5"/>
+    <rect x="1280" y="96" width="64" height="192" fill="#E8D9B0" stroke="#C9B68A" stroke-width="2.5"/>
+    <rect x="1280" y="640" width="64" height="416" fill="#E8D9B0" stroke="#C9B68A" stroke-width="2.5"/>
+    <rect x="192" y="864" width="64" height="192" fill="#E8D9B0" stroke="#C9B68A" stroke-width="2.5"/>
+    <rect x="1184" y="256" width="96" height="32" fill="#E8D9B0"/>
+    <rect x="256" y="864" width="96" height="32" fill="#E8D9B0"/>
+
+    <!-- Central paved stone plaza (x=19..28, y=13..22) -->
+    <rect x="608" y="416" width="320" height="320" rx="26" fill="#C9C3B6" stroke="#9A9488" stroke-width="3"/>
+    <circle cx="768" cy="576" r="118" fill="#E8D9B0" stroke="#9A9488" stroke-width="2.5"/>
+    <circle cx="768" cy="576" r="76" fill="#FFF6E8" stroke="#C9B68A" stroke-width="2.5"/>
+    <circle cx="768" cy="576" r="38" fill="#E8D9B0" stroke="#9A9488" stroke-width="2"/>
+  </g>
+
+  <g id="water">
+    <!-- NE Pond (x=35..41, y=9..14) -->
+    <path d="M1152,288 C1216,282 1296,288 1316,324 C1344,368 1344,416 1312,448 C1280,478 1184,480 1144,452 C1114,426 1114,322 1152,288 Z" fill="url(#grad_water)" stroke="#2F4A33" stroke-width="2"/>
+    <ellipse cx="1178" cy="348" rx="14" ry="11" fill="#6FA05C" stroke="#2F4A33" stroke-width="1.3"/>
+    <ellipse cx="1294" cy="422" rx="12" ry="9" fill="#6FA05C" stroke="#2F4A33" stroke-width="1.3"/>
+    <!-- NE Boardwalk bridge (x=38..39, y=9..15) -->
+    <rect x="1216" y="288" width="64" height="224" rx="6" fill="#C08A5A" stroke="#2F4A33" stroke-width="1.8"/>
+    <line x1="1218" y1="304" x2="1278" y2="304" stroke="#8A5F3A" stroke-width="1.6"/>
+    <line x1="1218" y1="320" x2="1278" y2="320" stroke="#8A5F3A" stroke-width="1.6"/>
+    <line x1="1218" y1="336" x2="1278" y2="336" stroke="#8A5F3A" stroke-width="1.6"/>
+    <line x1="1218" y1="352" x2="1278" y2="352" stroke="#8A5F3A" stroke-width="1.6"/>
+    <line x1="1218" y1="368" x2="1278" y2="368" stroke="#8A5F3A" stroke-width="1.6"/>
+    <line x1="1218" y1="384" x2="1278" y2="384" stroke="#8A5F3A" stroke-width="1.6"/>
+    <line x1="1218" y1="400" x2="1278" y2="400" stroke="#8A5F3A" stroke-width="1.6"/>
+    <line x1="1218" y1="416" x2="1278" y2="416" stroke="#8A5F3A" stroke-width="1.6"/>
+    <line x1="1218" y1="432" x2="1278" y2="432" stroke="#8A5F3A" stroke-width="1.6"/>
+    <line x1="1218" y1="448" x2="1278" y2="448" stroke="#8A5F3A" stroke-width="1.6"/>
+    <line x1="1218" y1="464" x2="1278" y2="464" stroke="#8A5F3A" stroke-width="1.6"/>
+    <line x1="1218" y1="480" x2="1278" y2="480" stroke="#8A5F3A" stroke-width="1.6"/>
+    <line x1="1218" y1="496" x2="1278" y2="496" stroke="#8A5F3A" stroke-width="1.6"/>
+
+    <!-- SW Pond (x=6..12, y=21..26) -->
+    <path d="M224,672 C288,666 376,672 396,708 C422,752 422,800 390,832 C358,862 256,864 216,836 C188,810 188,706 224,672 Z" fill="url(#grad_water)" stroke="#2F4A33" stroke-width="2"/>
+    <ellipse cx="246" cy="796" rx="14" ry="11" fill="#6FA05C" stroke="#2F4A33" stroke-width="1.3"/>
+    <ellipse cx="362" cy="720" rx="12" ry="9" fill="#6FA05C" stroke="#2F4A33" stroke-width="1.3"/>
+    <!-- SW Boardwalk bridge (x=8..9, y=21..27) -->
+    <rect x="256" y="672" width="64" height="224" rx="6" fill="#C08A5A" stroke="#2F4A33" stroke-width="1.8"/>
+    <line x1="258" y1="688" x2="318" y2="688" stroke="#8A5F3A" stroke-width="1.6"/>
+    <line x1="258" y1="704" x2="318" y2="704" stroke="#8A5F3A" stroke-width="1.6"/>
+    <line x1="258" y1="720" x2="318" y2="720" stroke="#8A5F3A" stroke-width="1.6"/>
+    <line x1="258" y1="736" x2="318" y2="736" stroke="#8A5F3A" stroke-width="1.6"/>
+    <line x1="258" y1="752" x2="318" y2="752" stroke="#8A5F3A" stroke-width="1.6"/>
+    <line x1="258" y1="768" x2="318" y2="768" stroke="#8A5F3A" stroke-width="1.6"/>
+    <line x1="258" y1="784" x2="318" y2="784" stroke="#8A5F3A" stroke-width="1.6"/>
+    <line x1="258" y1="800" x2="318" y2="800" stroke="#8A5F3A" stroke-width="1.6"/>
+    <line x1="258" y1="816" x2="318" y2="816" stroke="#8A5F3A" stroke-width="1.6"/>
+    <line x1="258" y1="832" x2="318" y2="832" stroke="#8A5F3A" stroke-width="1.6"/>
+    <line x1="258" y1="848" x2="318" y2="848" stroke="#8A5F3A" stroke-width="1.6"/>
+    <line x1="258" y1="864" x2="318" y2="864" stroke="#8A5F3A" stroke-width="1.6"/>
+    <line x1="258" y1="880" x2="318" y2="880" stroke="#8A5F3A" stroke-width="1.6"/>
+  </g>
+
+  <g id="shadows" fill="rgba(47,74,51,0.20)">
+    <ellipse cx="342" cy="152" rx="16" ry="11"/>
+    <ellipse cx="662" cy="152" rx="16" ry="11"/>
+    <ellipse cx="886" cy="152" rx="16" ry="11"/>
+    <ellipse cx="1206" cy="152" rx="16" ry="11"/>
+    <ellipse cx="1110" cy="248" rx="16" ry="11"/>
+    <ellipse cx="150" cy="344" rx="16" ry="11"/>
+    <ellipse cx="374" cy="504" rx="16" ry="11"/>
+    <ellipse cx="1174" cy="664" rx="16" ry="11"/>
+    <ellipse cx="1398" cy="824" rx="16" ry="11"/>
+    <ellipse cx="438" cy="920" rx="16" ry="11"/>
+    <ellipse cx="342" cy="1016" rx="16" ry="11"/>
+    <ellipse cx="662" cy="1016" rx="16" ry="11"/>
+    <ellipse cx="886" cy="1016" rx="16" ry="11"/>
+    <ellipse cx="1206" cy="1016" rx="16" ry="11"/>
+    <ellipse cx="662" cy="470" rx="14" ry="9"/>
+    <ellipse cx="886" cy="470" rx="14" ry="9"/>
+    <ellipse cx="662" cy="694" rx="14" ry="9"/>
+    <ellipse cx="886" cy="694" rx="14" ry="9"/>
+  </g>
+
+  <g id="static-props">
+    <!-- Bushes (walkable concealment) -->
+    <use href="#bush_round" transform="translate(32 32)"/>
+    <use href="#bush_flower" transform="translate(1472 32)"/>
+    <use href="#bush_round" transform="translate(352 96)"/>
+    <use href="#bush_flower" transform="translate(384 96)"/>
+    <use href="#bush_round" transform="translate(1120 96)"/>
+    <use href="#bush_flower" transform="translate(1152 96)"/>
+    <use href="#bush_round" transform="translate(128 160)"/>
+    <use href="#bush_round" transform="translate(1376 160)"/>
+    <use href="#bush_flower" transform="translate(288 256)"/>
+    <use href="#bush_round" transform="translate(992 256)"/>
+    <use href="#bush_round" transform="translate(256 320)"/>
+    <use href="#bush_flower" transform="translate(288 320)"/>
+    <use href="#bush_round" transform="translate(480 384)"/>
+    <use href="#bush_flower" transform="translate(512 384)"/>
+    <use href="#bush_round" transform="translate(128 480)"/>
+    <use href="#bush_flower" transform="translate(576 512)"/>
+    <use href="#bush_flower" transform="translate(928 608)"/>
+    <use href="#bush_round" transform="translate(1376 640)"/>
+    <use href="#bush_flower" transform="translate(992 736)"/>
+    <use href="#bush_round" transform="translate(1024 736)"/>
+    <use href="#bush_flower" transform="translate(1216 800)"/>
+    <use href="#bush_round" transform="translate(1248 800)"/>
+    <use href="#bush_round" transform="translate(512 864)"/>
+    <use href="#bush_flower" transform="translate(1216 864)"/>
+    <use href="#bush_round" transform="translate(128 960)"/>
+    <use href="#bush_round" transform="translate(1376 960)"/>
+    <use href="#bush_flower" transform="translate(352 1024)"/>
+    <use href="#bush_round" transform="translate(384 1024)"/>
+    <use href="#bush_flower" transform="translate(1120 1024)"/>
+    <use href="#bush_round" transform="translate(1152 1024)"/>
+    <use href="#bush_flower" transform="translate(32 1088)"/>
+    <use href="#bush_round" transform="translate(1472 1088)"/>
+
+    <!-- Hazards: Thorn beds (^), Fire pits (F), Jump pads (M) -->
+    <use href="#thorn_bed" transform="translate(256 416)"/>
+    <use href="#thorn_bed" transform="translate(288 416)"/>
+    <use href="#thorn_bed" transform="translate(480 448)"/>
+    <use href="#thorn_bed" transform="translate(512 448)"/>
+    <use href="#thorn_bed" transform="translate(992 672)"/>
+    <use href="#thorn_bed" transform="translate(1024 672)"/>
+    <use href="#thorn_bed" transform="translate(1216 704)"/>
+    <use href="#thorn_bed" transform="translate(1248 704)"/>
+
+    <use href="#fire_pit" transform="translate(480 224)"/>
+    <use href="#fire_pit" transform="translate(512 224)"/>
+    <use href="#fire_pit" transform="translate(992 896)"/>
+    <use href="#fire_pit" transform="translate(1024 896)"/>
+
+    <use href="#jump_pad" transform="translate(416 288)"/>
+    <use href="#jump_pad" transform="translate(1088 832)"/>
+
+    <!-- Decorative flower beds, ducks, bins, signpost, bike rack -->
+    <use href="#flowerbed_pink" transform="translate(576 160)"/>
+    <use href="#flowerbed_gold" transform="translate(928 160)"/>
+    <use href="#flowerbed_lilac" transform="translate(576 960)"/>
+    <use href="#flowerbed_pink" transform="translate(928 960)"/>
+    <use href="#flowerbed_gold" transform="translate(544 352)"/>
+    <use href="#flowerbed_lilac" transform="translate(960 768)"/>
+
+    <use href="#duck" transform="translate(1184 320)"/>
+    <use href="#duck" transform="translate(1280 352)"/>
+    <use href="#duck" transform="translate(224 768)"/>
+    <use href="#duck" transform="translate(320 736)"/>
+
+    <use href="#signpost" transform="translate(672 384)"/>
+    <use href="#bike_rack" transform="translate(832 736)"/>
+    <use href="#bin" transform="translate(576 416)"/>
+    <use href="#bin" transform="translate(928 704)"/>
+
+    <!-- Lamp posts (L) -->
+    <use href="#lamp" transform="translate(448 128)"/>
+    <use href="#lamp" transform="translate(1056 128)"/>
+    <use href="#lamp" transform="translate(960 320)"/>
+    <use href="#lamp" transform="translate(448 512)"/>
+    <use href="#lamp" transform="translate(1056 512)"/>
+    <use href="#lamp" transform="translate(544 800)"/>
+    <use href="#lamp" transform="translate(448 992)"/>
+    <use href="#lamp" transform="translate(1056 992)"/>
+    <use href="#lamp" transform="translate(448 608)"/>
+    <use href="#lamp" transform="translate(1056 608)"/>
+
+    <!-- Solid Hedges (# interior) -->
+    <use href="#hedge_corner" transform="translate(288 160)"/>
+    <use href="#hedge_straight" transform="translate(320 160)"/>
+    <use href="#hedge_straight" transform="translate(1184 160)"/>
+    <use href="#hedge_corner" transform="translate(1216 160)"/>
+    <use href="#hedge_straight" transform="translate(736 224)"/>
+    <use href="#hedge_straight" transform="translate(768 224)"/>
+    <use href="#hedge_straight" transform="translate(736 896)"/>
+    <use href="#hedge_straight" transform="translate(768 896)"/>
+    <use href="#hedge_corner" transform="translate(288 960)"/>
+    <use href="#hedge_straight" transform="translate(320 960)"/>
+    <use href="#hedge_straight" transform="translate(1184 960)"/>
+    <use href="#hedge_corner" transform="translate(1216 960)"/>
+
+    <!-- Solid Rocks (R) -->
+    <use href="#rock_large" transform="translate(544 160)"/>
+    <use href="#rock_small" transform="translate(960 160)"/>
+    <use href="#rock_large" transform="translate(352 352)"/>
+    <use href="#rock_small" transform="translate(1024 480)"/>
+    <use href="#rock_small" transform="translate(480 640)"/>
+    <use href="#rock_large" transform="translate(1152 768)"/>
+    <use href="#rock_small" transform="translate(544 960)"/>
+    <use href="#rock_large" transform="translate(960 960)"/>
+
+    <!-- Solid Furniture, Playground & Pergola Posts (X) -->
+    <use href="#slide" transform="translate(384 192)"/>
+    <use href="#swing" transform="translate(416 192)"/>
+    <use href="#bench" transform="translate(1120 192)"/>
+    <use href="#sandbox" transform="translate(384 256)"/>
+    <use href="#picnic_table" transform="translate(544 320)"/>
+    <use href="#gazebo_post" transform="translate(640 448)"/>
+    <use href="#gazebo_post" transform="translate(864 448)"/>
+    <use href="#bench" transform="translate(480 544)"/>
+    <use href="#bench" transform="translate(480 576)"/>
+    <use href="#bench" transform="translate(1024 544)"/>
+    <use href="#bench" transform="translate(1024 576)"/>
+    <use href="#gazebo_post" transform="translate(640 672)"/>
+    <use href="#gazebo_post" transform="translate(864 672)"/>
+    <use href="#picnic_table" transform="translate(960 800)"/>
+    <use href="#picnic_table" transform="translate(1120 864)"/>
+    <use href="#bench" transform="translate(384 928)"/>
+    <use href="#chair" transform="translate(1088 928)"/>
+    <use href="#picnic_table" transform="translate(1120 928)"/>
+
+    <!-- Solid Trees (T) -->
+    <use href="#tree_round" transform="translate(320 128)"/>
+    <use href="#tree_tall" transform="translate(640 128)"/>
+    <use href="#tree_tall" transform="translate(864 128)"/>
+    <use href="#tree_round" transform="translate(1184 128)"/>
+    <use href="#tree_willow" transform="translate(1088 224)"/>
+    <use href="#tree_round" transform="translate(128 320)"/>
+    <use href="#tree_tall" transform="translate(352 480)"/>
+    <use href="#tree_tall" transform="translate(1152 640)"/>
+    <use href="#tree_round" transform="translate(1376 800)"/>
+    <use href="#tree_willow" transform="translate(416 896)"/>
+    <use href="#tree_round" transform="translate(320 992)"/>
+    <use href="#tree_tall" transform="translate(640 992)"/>
+    <use href="#tree_tall" transform="translate(864 992)"/>
+    <use href="#tree_round" transform="translate(1184 992)"/>
+  </g>
+
+  <g id="dynamic-props">
+    <!-- 6 Crates (C) -->
+    <use href="#crate" transform="translate(160 192)"/>
+    <use href="#crate" transform="translate(576 256)"/>
+    <use href="#crate" transform="translate(1024 192)"/>
+    <use href="#crate" transform="translate(1344 928)"/>
+    <use href="#crate" transform="translate(928 864)"/>
+    <use href="#crate" transform="translate(480 928)"/>
+    <!-- 4 Barrels / Propane Cylinders (K) -->
+    <use href="#barrel" transform="translate(128 224)"/>
+    <use href="#barrel" transform="translate(1056 384)"/>
+    <use href="#barrel" transform="translate(1376 896)"/>
+    <use href="#barrel" transform="translate(448 736)"/>
+  </g>
+
+  <g id="highlights">
+    <!-- Warm lamp pools (layered translucent circles, no blur filters) -->
+    <circle cx="464" cy="136" r="26" fill="#F6D365" opacity="0.14"/>
+    <circle cx="1072" cy="136" r="26" fill="#F6D365" opacity="0.14"/>
+    <circle cx="976" cy="328" r="26" fill="#F6D365" opacity="0.14"/>
+    <circle cx="464" cy="520" r="26" fill="#F6D365" opacity="0.14"/>
+    <circle cx="1072" cy="520" r="26" fill="#F6D365" opacity="0.14"/>
+    <circle cx="560" cy="808" r="26" fill="#F6D365" opacity="0.14"/>
+    <circle cx="464" cy="1000" r="26" fill="#F6D365" opacity="0.14"/>
+    <circle cx="1072" cy="1000" r="26" fill="#F6D365" opacity="0.14"/>
+    <!-- Water specular ripples -->
+    <path d="M1162,318 Q1182,312 1202,318" fill="none" stroke="#FFF6E8" stroke-width="2.2" opacity="0.55"/>
+    <path d="M1288,370 Q1304,365 1318,370" fill="none" stroke="#FFF6E8" stroke-width="2" opacity="0.5"/>
+    <path d="M232,704 Q252,698 272,704" fill="none" stroke="#FFF6E8" stroke-width="2.2" opacity="0.55"/>
+    <path d="M342,812 Q360,806 376,812" fill="none" stroke="#FFF6E8" stroke-width="2" opacity="0.5"/>
+  </g>
+</svg>

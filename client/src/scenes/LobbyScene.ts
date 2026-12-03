@@ -191,7 +191,7 @@ export class LobbyScene extends Phaser.Scene {
       room.state === 'playing'
         ? 'MATCH IN PROGRESS'
         : `${room.players.length} ${room.players.length === 1 ? 'KNIGHT' : 'KNIGHTS'} · ${
-            room.mode === 'coop' ? 'CO-OP DUNGEON' : 'PISTOL PVP'
+            room.mode === 'coop' ? 'CO-OP DUNGEON' : 'PISTOL PVP · HOST PICKS'
           }`,
     );
     this.list.removeAll(true);
@@ -212,7 +212,10 @@ export class LobbyScene extends Phaser.Scene {
     this.refreshArenas(room, selfId);
   }
 
-  private refreshArenas(room: { mode: string; votes?: { playerId: number; arenaId: string }[] }, selfId: number): void {
+  private refreshArenas(
+    room: { mode: string; hostArenaId?: string; votes?: { playerId: number; arenaId: string }[] },
+    selfId: number,
+  ): void {
     if (room.mode !== 'pvp') {
       for (const obj of this.arenaRow) obj.destroy();
       this.arenaRow = [];
@@ -222,7 +225,8 @@ export class LobbyScene extends Phaser.Scene {
     const counts = new Map<string, number>();
     for (const v of room.votes ?? []) counts.set(v.arenaId, (counts.get(v.arenaId) ?? 0) + 1);
     const mine = room.votes?.find((v) => v.playerId === selfId)?.arenaId ?? '';
-    const key = `${mine}:${ARENA_IDS.map((id) => counts.get(id) ?? 0).join(',')}`;
+    const hostPick = room.hostArenaId ?? '';
+    const key = `${mine}:${hostPick}:${ARENA_IDS.map((id) => counts.get(id) ?? 0).join(',')}`;
     if (key === this.arenaKey) return;
     this.arenaKey = key;
     for (const obj of this.arenaRow) obj.destroy();
@@ -233,15 +237,16 @@ export class LobbyScene extends Phaser.Scene {
       const w = 112;
       const h = 22;
       const on = mine === id;
+      const hostOn = hostPick === id;
       const g = this.add.graphics();
-      g.fillStyle(on ? 0x1d2532 : C.void, on ? 1 : 0.6);
+      g.fillStyle(hostOn ? 0x2a2415 : on ? 0x1d2532 : C.void, on || hostOn ? 1 : 0.6);
       g.fillRect(x, y, w, h);
-      g.lineStyle(on ? 2 : 1, on ? C.gold : C.steel, on ? 1 : 0.4);
+      g.lineStyle(hostOn ? 2 : on ? 2 : 1, on || hostOn ? C.gold : C.steel, on || hostOn ? 1 : 0.4);
       g.strokeRect(x + 1, y + 1, w - 2, h - 2);
       const t = label(this, x + 8, y + 6, `${ARENA_NAMES[id]} ${counts.get(id) ?? 0}`, {
         size: 9,
-        color: on ? C.bone : C.steel,
-        bold: on,
+        color: on || hostOn ? C.bone : C.steel,
+        bold: on || hostOn,
       });
       const zone = this.add.zone(x, y, w, h).setOrigin(0, 0).setInteractive({ useHandCursor: true });
       zone.on('pointerdown', () => {
@@ -250,6 +255,11 @@ export class LobbyScene extends Phaser.Scene {
         Sfx.play('ui_click');
       });
       this.arenaRow.push(g, t, zone);
+      if (hostOn) {
+        this.arenaRow.push(
+          label(this, x + w - 16, y + 5, 'H', { size: 8, color: C.gold, bold: true }),
+        );
+      }
     });
   }
 

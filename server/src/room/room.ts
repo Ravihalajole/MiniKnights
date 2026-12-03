@@ -82,6 +82,8 @@ export class Room {
     player.token = host.token;
     this.players.set(player.id, player);
     this.hostId = player.id;
+    // The host always owns the arena pick; start with a sensible default.
+    if (mode === 'pvp') this.votes.set(player.id, 'foundry');
   }
 
   private createPlayer(conn: Connection, name: string, look: number, skill: number): PlayerEnt {
@@ -280,6 +282,9 @@ export class Room {
   }
 
   private chosenArena(): string {
+    // The host's pick is authoritative; guest votes are only suggestions.
+    const hostPick = this.votes.get(this.hostId);
+    if (hostPick && isArenaId(hostPick)) return hostPick;
     const counts = new Map<string, number>();
     for (const id of this.votes.values()) counts.set(id, (counts.get(id) ?? 0) + 1);
     let best = '';
@@ -437,6 +442,7 @@ export class Room {
       state: this.state === 'disposing' ? 'results' : this.state,
       mapId: this.mapId,
       players,
+      hostArenaId: this.mode === 'pvp' ? this.votes.get(this.hostId) : undefined,
       arenaId: this.mode === 'pvp' ? this.mapId : undefined,
       votes: this.mode === 'pvp' ? [...this.votes.entries()].map(([playerId, arenaId]) => ({ playerId, arenaId })) : undefined,
     };
@@ -526,6 +532,7 @@ export class Room {
     if (timer) clearTimeout(timer);
     this.removalTimers.delete(id);
     this.players.delete(id);
+    this.votes.delete(id);
     if (this.state === 'playing') this.match?.playerLeft?.(p);
     this.hooks.onPlayerRemoved(this, p);
     logger.info('room-leave', { room: this.code, player: id, reason });
@@ -536,7 +543,10 @@ export class Room {
     }
     if (this.hostId === id) {
       const next = [...this.players.values()].find((x) => x.connected) ?? [...this.players.values()][0];
-      if (next) this.hostId = next.id;
+      if (next) {
+        this.hostId = next.id;
+        if (this.mode === 'pvp' && !this.votes.has(this.hostId)) this.votes.set(this.hostId, 'foundry');
+      }
     }
     this.broadcastRoom();
   }

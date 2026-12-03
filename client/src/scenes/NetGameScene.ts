@@ -7,6 +7,8 @@ import {
   ENT,
   ENT_FLAG,
   EV,
+  MAP_PX_H,
+  MAP_PX_W,
   RENDER_SCALE,
   Tile,
   VIEW_H,
@@ -25,6 +27,7 @@ import {
   type S2C,
   type YouState,
 } from '@shared';
+import { PARK_BG_DATA_URI } from '../art/park';
 import { C } from '../art/palette';
 import { loadProfile, recordMatch } from '../profile';
 import { loadSettings } from '../settings';
@@ -149,6 +152,16 @@ export class NetGameScene extends Phaser.Scene {
     super('NetGame');
   }
 
+  preload(): void {
+    // The park background is a vector source, rasterized at the render scale.
+    if (session.net.match?.arenaId === 'park') {
+      this.load.svg('park_bg', PARK_BG_DATA_URI, {
+        width: MAP_PX_W * RENDER_SCALE,
+        height: MAP_PX_H * RENDER_SCALE,
+      });
+    }
+  }
+
   create(): void {
     this.cameras.main.setBackgroundColor(C.void);
     this.exiting = false;
@@ -204,7 +217,12 @@ export class NetGameScene extends Phaser.Scene {
     const cam = this.cameras.main;
     this.quality = qualityConfig();
     this.juice = new Juice(this, cam);
-    this.lighting = new Lighting(this, this.map, this.quality.quality);
+    this.lighting = new Lighting(
+      this,
+      this.map,
+      this.quality.quality,
+      this.map.id === 'park' ? 'rgba(8, 10, 16, 0.22)' : undefined,
+    );
     this.rig = new CameraRig(
       this,
       cam,

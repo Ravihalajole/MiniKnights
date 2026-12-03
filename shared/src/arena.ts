@@ -1,6 +1,7 @@
 import type { MapDef } from './types';
 import { buildFoundry } from './maps/arena_foundry';
 import { buildRuins } from './maps/arena_ruins';
+import { buildPark } from './maps/arena_park';
 
 /** Phase 5 PvP rules. Server and client must import these, never duplicate them. */
 export const ARENA = {
@@ -47,27 +48,30 @@ export const ARENA = {
   creditWindowSeconds: 5,
 } as const;
 
-export const ARENA_IDS = ['foundry', 'ruins'] as const;
+export const ARENA_IDS = ['foundry', 'ruins', 'park'] as const;
 export type ArenaId = (typeof ARENA_IDS)[number];
 
 export function isArenaId(raw: unknown): raw is ArenaId {
-  return raw === 'foundry' || raw === 'ruins';
+  return raw === 'foundry' || raw === 'ruins' || raw === 'park';
 }
 
 /** Builds a fresh arena map; the server mutates its own copy during Sudden Death. */
 export function buildArena(id: string): MapDef {
+  if (id === 'park') return buildPark();
   return id === 'ruins' ? buildRuins() : buildFoundry();
 }
 
 export const ARENA_NAMES: Record<ArenaId, string> = {
   foundry: 'THE FOUNDRY',
   ruins: 'OVERGROWN RUINS',
+  park: 'THE PARK',
 };
 
 /** Power-crate pedestal in world pixels. */
 export const ARENA_CENTER: Record<ArenaId, { x: number; y: number }> = {
   foundry: { x: 24 * 32, y: 18 * 32 },
   ruins: { x: 24 * 32, y: 18 * 32 },
+  park: { x: 24 * 32, y: 18 * 32 },
 };
 
 /** Crates and mimics only drop the top tier so the pickup always feels worth it. */

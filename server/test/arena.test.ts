@@ -1,6 +1,7 @@
 import {
   ARENA,
   ARENA_CENTER,
+  ARENA_IDS,
   BTN,
   BUSH_REVEAL_TIME,
   CHASM_DAMAGE,
@@ -347,7 +348,7 @@ describe('PvP balance', () => {
   });
 
   it('keeps the crate pedestal clear of solid props', () => {
-    for (const id of ['foundry', 'ruins'] as const) {
+    for (const id of ARENA_IDS) {
       const map = buildArena(id);
       const c = ARENA_CENTER[id];
       for (const p of map.props) {

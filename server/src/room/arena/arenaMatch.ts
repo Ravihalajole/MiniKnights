@@ -105,7 +105,7 @@ export class ArenaMatch implements GameMatch, ArenaHost {
     this.seed = seed;
     this.startTick = startTick;
     this.arenaId = arenaId;
-    this.center = ARENA_CENTER[(arenaId as 'foundry' | 'ruins')] ?? ARENA_CENTER.foundry;
+    this.center = ARENA_CENTER[arenaId as keyof typeof ARENA_CENTER] ?? ARENA_CENTER.foundry;
     this.baseTiles = map.tiles.slice();
     this.rng = new Rng(seed);
     resetBulletIds(seed);

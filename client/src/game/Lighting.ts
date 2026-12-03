@@ -52,8 +52,10 @@ export class Lighting {
   private viewH: number;
   private originX = Number.NaN;
   private originY = Number.NaN;
+  private readonly dark: string;
 
-  constructor(scene: Phaser.Scene, map: MapDef, quality: Quality = 'high') {
+  constructor(scene: Phaser.Scene, map: MapDef, quality: Quality = 'high', dark = DARK) {
+    this.dark = dark;
     const cfg = qualityConfig(quality);
     this.updateMs = cfg.lightingMs;
     this.key = `${KEY_PREFIX}${scene.sys.settings.key}`;
@@ -142,7 +144,7 @@ export class Lighting {
     const ctx = this.ctx;
     ctx.globalCompositeOperation = 'source-over';
     ctx.clearRect(0, 0, this.tex.width, this.tex.height);
-    ctx.fillStyle = DARK;
+    ctx.fillStyle = this.dark;
     ctx.fillRect(0, 0, this.tex.width, this.tex.height);
     ctx.globalCompositeOperation = 'destination-out';
 

@@ -47,7 +47,7 @@ export interface PropDef {
   meta?: Record<string, number | string | boolean>;
 }
 
-export type ThemeId = 'foundry' | 'ruins' | 'keep' | 'ember' | 'frozen';
+export type ThemeId = 'foundry' | 'ruins' | 'keep' | 'ember' | 'frozen' | 'park';
 
 export interface MapDef {
   id: string;

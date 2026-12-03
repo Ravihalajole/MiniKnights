@@ -18,24 +18,31 @@ export class ArenaView {
   private props = new Map<number, Phaser.GameObjects.Image[]>();
   private rt: Phaser.GameObjects.RenderTexture;
   private map: MapDef;
+  private readonly isPark: boolean;
 
   constructor(scene: Phaser.Scene, map: MapDef) {
     this.map = map;
+    this.isPark = map.id === 'park' && scene.textures.exists('park_bg');
     // The map is baked at the denser texture scale and displayed back at the
     // original world size, so every tile keeps its exact world footprint.
     this.rt = scene.add
       .renderTexture(0, 0, MAP_PX_W * RENDER_SCALE, MAP_PX_H * RENDER_SCALE)
       .setOrigin(0, 0)
       .setScale(ART_INV)
-      .setDepth(0);
-    this.rt.beginDraw();
-    for (let y = 0; y < map.height; y++) {
-      for (let x = 0; x < map.width; x++) {
-        this.batch(map.tiles[y * map.width + x] ?? Tile.Floor, x, y);
+      .setDepth(this.isPark ? 1 : 0);
+    if (this.isPark) {
+      // Smooth-vector background. The overlay RT only receives sudden-death lava.
+      scene.add.image(0, 0, 'park_bg').setOrigin(0, 0).setScale(ART_INV).setDepth(0);
+    } else {
+      this.rt.beginDraw();
+      for (let y = 0; y < map.height; y++) {
+        for (let x = 0; x < map.width; x++) {
+          this.batch(map.tiles[y * map.width + x] ?? Tile.Floor, x, y);
+        }
       }
+      paintWallShadows(this.rt, map);
+      this.rt.endDraw();
     }
-    paintWallShadows(this.rt, map);
-    this.rt.endDraw();
 
     for (const def of map.props) {
       if (def.kind === 'torch') {
@@ -71,14 +78,16 @@ export class ArenaView {
       this.props.set(def.id, [img, shadow]);
     }
 
-    const glow = scene.add
-      .image(MAP_PX_W / 2, MAP_PX_H / 2, 'fx_glow')
-      .setTint(C.ember)
-      .setScale(9 * ART_INV, 6 * ART_INV)
-      .setAlpha(0.05)
-      .setBlendMode(Phaser.BlendModes.ADD)
-      .setDepth(780);
-    void glow;
+    if (!this.isPark) {
+      const glow = scene.add
+        .image(MAP_PX_W / 2, MAP_PX_H / 2, 'fx_glow')
+        .setTint(C.ember)
+        .setScale(9 * ART_INV, 6 * ART_INV)
+        .setAlpha(0.05)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setDepth(780);
+      void glow;
+    }
   }
 
   private batch(t: number, x: number, y: number): void {
@@ -104,6 +113,20 @@ export class ArenaView {
     const { width, height, tiles } = this.map;
     if (x < 0 || y < 0 || x >= width || y >= height) return;
     tiles[y * width + x] = t;
+    if (this.isPark) {
+      // The vector background owns the base art; only the sudden-death lava
+      // overlay needs repainting. The server never converts lava back to floor.
+      if (t === Tile.Lava) {
+        this.rt.beginDraw();
+        this.rt.batchDraw(
+          'tile_lava_0',
+          x * TILE_SIZE * RENDER_SCALE,
+          y * TILE_SIZE * RENDER_SCALE,
+        );
+        this.rt.endDraw();
+      }
+      return;
+    }
     const x0 = Math.max(0, x - 1);
     const y0 = Math.max(0, y - 1);
     const x1 = Math.min(width - 1, x + 1);

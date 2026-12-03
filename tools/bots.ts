@@ -8,7 +8,7 @@
  */
 import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync, openSync, readFileSync } from 'node:fs';
-import { buildArena, PROTOCOL_VERSION } from '../shared/src/index.ts';
+import { buildArena, isArenaId, PROTOCOL_VERSION, type ArenaId } from '../shared/src/index.ts';
 import WebSocket from 'ws';
 
 interface Args {
@@ -18,6 +18,8 @@ interface Args {
   spawn: boolean;
   verbose: boolean;
   mode: 'pvp' | 'coop';
+  /** PvP arena every bot votes for; ignored in co-op. */
+  arena: ArenaId;
 }
 
 function parseArgs(): Args {
@@ -28,6 +30,7 @@ function parseArgs(): Args {
   };
   const minutes = get('minutes', 0);
   const modeArg = argv[argv.indexOf('--mode') + 1];
+  const arenaArg = argv[argv.indexOf('--arena') + 1];
   return {
     bots: Math.max(2, Math.min(6, get('bots', 6))),
     seconds: minutes > 0 ? minutes * 60 : Math.max(5, get('seconds', 120)),
@@ -35,6 +38,7 @@ function parseArgs(): Args {
     spawn: !argv.includes('--no-spawn'),
     verbose: argv.includes('--verbose'),
     mode: modeArg === 'coop' ? 'coop' : 'pvp',
+    arena: isArenaId(arenaArg) ? arenaArg : 'ruins',
   };
 }
 
@@ -147,7 +151,7 @@ class Bot {
       if (msg['winnerId'] === null) {
         // The host accepted a rematch: ready up and vote again for the new lobby.
         setTimeout(() => {
-          this.send({ t: 'vote', arenaId: 'ruins' });
+          this.send({ t: 'vote', arenaId: args.arena });
           this.send({ t: 'ready', ready: true });
         }, 300);
       } else if (this.index === 0) {
@@ -326,8 +330,8 @@ async function main(): Promise<void> {
     return m['t'] === 'room' && (room?.players?.length ?? 0) === args.bots;
   });
   if (args.mode === 'pvp') {
-    // Every bot votes for the new arena so the soak always exercises Ruins.
-    for (const b of bots) b.send({ t: 'vote', arenaId: 'ruins' });
+    // Every bot votes for the chosen arena so the soak exercises it.
+    for (const b of bots) b.send({ t: 'vote', arenaId: args.arena });
   }
   for (const b of bots) b.send({ t: 'ready', ready: true });
   await host.wait((m) => {
@@ -353,7 +357,7 @@ async function main(): Promise<void> {
   }
   await Promise.all(bots.map((b) => b.wait((m) => m['t'] === 'start')));
 
-  const spawns = buildArena(args.mode === 'pvp' ? 'ruins' : 'foundry').spawns;
+  const spawns = buildArena(args.mode === 'pvp' ? args.arena : 'foundry').spawns;
   for (const b of bots) b.startLoop(spawns);
   console.log(`[bots] match started — running ${args.seconds}s`);
 

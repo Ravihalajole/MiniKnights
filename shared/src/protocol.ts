@@ -3,11 +3,12 @@
  * Every client message is validated here before the server touches game state.
  */
 
+import { isArenaId } from './arena';
 import { DEFAULT_LOOK_ID, isValidLook, SKINS } from './character';
 import { sanitizeSkill } from './skills';
 import { WEAPONS } from './weapons';
 
-export const PROTOCOL_VERSION = 9;
+export const PROTOCOL_VERSION = 10;
 export const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const CODE_LENGTH = 4;
 export const MAX_NAME_LENGTH = 12;
@@ -115,7 +116,9 @@ export interface RoomView {
   state: RoomState;
   mapId: string;
   players: LobbyPlayer[];
-  /** PvP lobby: current arena vote (host tie-break) and every ballot. */
+  /** PvP lobby: the arena the host has picked (authoritative). */
+  hostArenaId?: string;
+  /** PvP lobby: current arena vote and every ballot. */
   arenaId?: string;
   votes?: { playerId: number; arenaId: string }[];
 }
@@ -471,7 +474,7 @@ export function parseClientMessage(raw: unknown): ParseResult {
     }
     case 'vote': {
       const arenaId = obj['arenaId'];
-      if (arenaId !== 'foundry' && arenaId !== 'ruins') return bad('BAD_FIELD');
+      if (!isArenaId(arenaId)) return bad('BAD_FIELD');
       return { ok: true, msg: { t: 'vote', arenaId } };
     }
     case 'rematch':

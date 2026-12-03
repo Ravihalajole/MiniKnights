@@ -56,6 +56,18 @@ describe('Room — PvP vote and rematch wiring', () => {
     room.dispose();
   });
 
+  it('uses the host pick even when the guest votes for a different arena', () => {
+    const { room, host } = makeRoom();
+    const guest = [...room.players.values()].find((p) => p.id !== host)!;
+    room.handle(room.players.get(host)!, { t: 'vote', arenaId: 'park' });
+    room.handle(guest, { t: 'vote', arenaId: 'ruins' });
+    expect(room.roomView().hostArenaId).toBe('park');
+    for (const p of room.players.values()) room.handle(p, { t: 'ready', ready: true });
+    room.handle(room.players.get(host)!, { t: 'start' });
+    expect(room.matchStart?.arenaId).toBe('park');
+    room.dispose();
+  });
+
   it('syncs avatar looks and profile edits through the lobby view', () => {
     const { room, host, sent } = makeRoom();
     const guest = [...room.players.values()].find((p) => p.id !== host)!;
