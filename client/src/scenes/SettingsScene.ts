@@ -263,7 +263,7 @@ export class SettingsScene extends Phaser.Scene {
 
     const lines = [
       'One shared chibi body. Identity comes from seven cosmetic slots:',
-      'skin, outfit, headwear, face, back, held item and trail.',
+      'skin, outfit, headwear, face, back, accessory and trail.',
       '',
       'Skins and faces can be previewed for free. Equip them by reaching',
       'their unlock level, then pressing EQUIP in the inventory.',

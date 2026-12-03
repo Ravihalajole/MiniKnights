@@ -7,7 +7,7 @@ import { DEFAULT_LOOK_ID, isValidLook, SKINS } from './character';
 import { sanitizeSkill } from './skills';
 import { WEAPONS } from './weapons';
 
-export const PROTOCOL_VERSION = 7;
+export const PROTOCOL_VERSION = 8;
 export const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const CODE_LENGTH = 4;
 export const MAX_NAME_LENGTH = 12;

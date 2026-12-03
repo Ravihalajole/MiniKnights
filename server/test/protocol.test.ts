@@ -2,6 +2,7 @@ import {
   BTN,
   ENT,
   PROTOCOL_VERSION,
+  MAX_LOOK,
   makeEnt,
   parseClientMessage,
   sanitizeName,
@@ -35,7 +36,7 @@ describe('protocol guards', () => {
       expect(hello.msg.skill).toBe(2);
     }
 
-    const badHello = parseClientMessage({ t: 'hello', v: PROTOCOL_VERSION, name: 'Ace', look: 0xfffffff });
+    const badHello = parseClientMessage({ t: 'hello', v: PROTOCOL_VERSION, name: 'Ace', look: MAX_LOOK + 1 });
     expect(badHello.ok).toBe(false);
 
     const profile = parseClientMessage({ t: 'profile', name: '  New  Name ', look, skill: 1 });

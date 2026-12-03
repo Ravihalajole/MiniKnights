@@ -13,7 +13,7 @@ import {
   getBack,
   getFace,
   getHeadwear,
-  getHeld,
+  getAccessory,
   getOutfit,
   getSkin,
   getTrail,
@@ -51,7 +51,7 @@ describe('layered looks', () => {
       headwear: 5,
       face: 5,
       back: 4,
-      held: 6,
+      accessory: 6,
       trail: 4,
     });
     expect(isValidLook(fancy)).toBe(true);
@@ -61,7 +61,7 @@ describe('layered looks', () => {
       headwear: 5,
       face: 5,
       back: 4,
-      held: 6,
+      accessory: 6,
       trail: 4,
     });
     expect(fancy).toBeLessThanOrEqual(MAX_LOOK);
@@ -92,7 +92,7 @@ describe('layered looks', () => {
   });
 
   it('strips cosmetics that are above the player level', () => {
-    const fancy = encodeLook({ skin: 5, outfit: 5, headwear: 5, face: 5, back: 4, held: 6, trail: 4 });
+    const fancy = encodeLook({ skin: 5, outfit: 5, headwear: 5, face: 5, back: 4, accessory: 6, trail: 4 });
     expect(clampLookToLevel(fancy, 1)).toBe(0);
     const bronze = encodeLook({ skin: 1 });
     expect(clampLookToLevel(bronze, 1)).toBe(0);
@@ -106,7 +106,7 @@ describe('layered looks', () => {
     expect(isLookUnlocked('skin', 1, 2)).toBe(true);
     expect(isLookUnlocked('headwear', 4, 12)).toBe(false);
     expect(isLookUnlocked('headwear', 4, 13)).toBe(true);
-    expect(isLookUnlocked('held', 6, 20)).toBe(true);
+    expect(isLookUnlocked('accessory', 6, 20)).toBe(true);
   });
 
   it('ships the six flat skins plus 33 detailed skins', () => {
@@ -121,13 +121,35 @@ describe('layered looks', () => {
     for (const face of FACES) expect(face.name).toBeTruthy();
   });
 
+  it('ships the six built-in hats plus 33 detailed hairstyles', () => {
+    const hair = lookSlotItems('headwear');
+    expect(hair).toHaveLength(39);
+    expect(hair.filter((item) => (item as { patternId?: string }).patternId !== undefined)).toHaveLength(33);
+    for (const item of hair) expect(item.name).toBeTruthy();
+  });
+
+  it('ships the six built-in backs plus 33 detailed backs', () => {
+    const backs = lookSlotItems('back');
+    expect(backs).toHaveLength(39);
+    expect(backs.filter((item) => (item as { patternId?: string }).patternId !== undefined)).toHaveLength(33);
+    for (const item of backs) expect(item.name).toBeTruthy();
+  });
+
+  it('ships a bare accessory plus 30 detailed accessories', () => {
+    const accessories = lookSlotItems('accessory');
+    expect(accessories).toHaveLength(31);
+    expect(getAccessory(0).patternId).toBeUndefined();
+    expect(accessories.filter((item) => (item as { patternId?: string }).patternId !== undefined)).toHaveLength(30);
+    for (const item of accessories) expect(item.name).toBeTruthy();
+  });
+
   it('gives every slot a named definition', () => {
     expect(getSkin(0).name).toBeTruthy();
     expect(getOutfit(0).name).toBeTruthy();
     expect(getHeadwear(0).name).toBeTruthy();
     expect(getFace(0).name).toBeTruthy();
     expect(getBack(0).name).toBeTruthy();
-    expect(getHeld(0).name).toBeTruthy();
+    expect(getAccessory(0).name).toBeTruthy();
     expect(getTrail(0).name).toBeTruthy();
     expect(getSkin(999).id).toBe(0);
   });

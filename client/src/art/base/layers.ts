@@ -1,10 +1,10 @@
 // base/layers.ts
 
 import {
+  getAccessory,
   getBack,
   getFace,
   getHeadwear,
-  getHeld,
   getOutfit,
   getSkin,
   getTrail,
@@ -24,6 +24,9 @@ import {
 import type { Skeleton } from './skeleton';
 import { asDetailedSkin, getSkinRenderer } from './skinDetails';
 import { asDetailedFace, getFaceRenderer } from './faceDetails';
+import { asDetailedHair, getHairRenderer } from './hairDetails';
+import { asDetailedBack, getBackRenderer } from './backDetails';
+import { asDetailedAccessory, getAccessoryRenderer } from './accessoryDetails';
 import './skinDetailsBatch1';
 import './skinDetailsBatch2';
 import './skinDetailsBatch3';
@@ -32,6 +35,17 @@ import './faceDetailsBatch1';
 import './faceDetailsBatch2';
 import './faceDetailsBatch3';
 import './faceDetailsBatch4';
+import './hairDetailsBatch1';
+import './hairDetailsBatch2';
+import './hairDetailsBatch3';
+import './hairDetailsBatch4';
+import './backDetailsBatch1';
+import './backDetailsBatch2';
+import './backDetailsBatch3';
+import './backDetailsBatch4';
+import './accessoryDetailsBatch1';
+import './accessoryDetailsBatch2';
+import './accessoryDetailsBatch3';
 
 export type LayerFn = (
   ctx: CanvasRenderingContext2D,
@@ -67,9 +81,22 @@ export const layerGroundShadow: LayerFn = (ctx, skeleton, palette) => {
   ctx.restore();
 };
 
-// 2. Back accessory (backpack, cape, wings, quiver, banner)
+// 2. Hair that falls behind the head and torso.
+export const layerHairBack: LayerFn = (ctx, skeleton, palette, look, dir) => {
+  const hair = getHeadwear(look.headwear);
+  const renderer = getHairRenderer(hair.patternId);
+  if (renderer?.drawBack === undefined) return;
+  renderer.drawBack(ctx, skeleton, asDetailedHair(hair)!, palette, dir);
+};
+
+// 3. Back accessory (backpack, cape, wings, quiver, banner)
 export const layerBackAccessory: LayerFn = (ctx, skeleton, palette, look, dir) => {
   const back = getBack(look.back);
+  const renderer = getBackRenderer(back.patternId);
+  if (renderer !== undefined) {
+    renderer(ctx, skeleton, asDetailedBack(back)!, palette, dir);
+    return;
+  }
   // The default look wears nothing on the back.
   if (back.kind === 'none') return;
   const { x: ax, y: ay } = skeleton.backAnchor;
@@ -407,91 +434,20 @@ export const layerArmsHands: LayerFn = (ctx, skeleton, palette, _look, dir) => {
   }
 };
 
-// 7. Held item (sword, staff, dagger, wrench, pistol, lantern)
-export const layerHeldItem: LayerFn = (ctx, skeleton, palette, look, dir) => {
-  const held = getHeld(look.held);
-  if (held.kind === 'none') {
-    return;
-  }
-  const o = palette.outline;
-  const hand = skeleton.rightHand;
-  const baseRot =
-    skeleton.state === 'attack'
-      ? dir === 'side'
-        ? 0.45
-        : -0.25
-      : skeleton.state === 'dash'
-        ? -0.75
-        : dir === 'side'
-          ? -0.25
-          : -0.15;
+// 7. Accessory parts drawn behind the torso (scarf tails, cape-like backs).
+export const layerAccessoryBack: LayerFn = (ctx, skeleton, palette, look, dir) => {
+  const acc = getAccessory(look.accessory);
+  const renderer = getAccessoryRenderer(acc.patternId);
+  if (renderer?.drawBack === undefined) return;
+  renderer.drawBack(ctx, skeleton, asDetailedAccessory(acc)!, palette, dir);
+};
 
-  ctx.save();
-  ctx.translate(hand.x, hand.y);
-  ctx.rotate(baseRot);
-
-  if (held.kind === 'sword') {
-    // Hilt + crossguard + rounded broad blade
-    drawCelRoundedRect(ctx, -1.0, -1.0, 2.0, 4.4, 0.8, held.accent, o, 0.85);
-    drawCelRoundedRect(ctx, -3.2, -2.4, 6.4, 1.8, 0.7, held.accent, o, 0.85);
-    ctx.beginPath();
-    ctx.moveTo(-1.8, -2.4);
-    ctx.lineTo(-1.5, -11.4);
-    ctx.quadraticCurveTo(0, -14.2, 1.5, -11.4);
-    ctx.lineTo(1.8, -2.4);
-    ctx.closePath();
-    ctx.fillStyle = held.primary.base;
-    ctx.fill();
-    ctx.save();
-    ctx.clip();
-    ctx.fillStyle = held.primary.light;
-    ctx.fillRect(-2.0, -14.2, 2.0, 12.0);
-    ctx.restore();
-    ctx.strokeStyle = o;
-    ctx.lineWidth = 0.95;
-    ctx.lineJoin = 'round';
-    ctx.stroke();
-  } else if (held.kind === 'staff') {
-    drawCelCapsule(ctx, 0, 5.5, 0, -11.5, 1.0, held.primary, o, 0.9);
-    drawCelEllipse(ctx, 0, -12.6, 2.7, 2.7, held.accent, o, 0.95);
-  } else if (held.kind === 'dagger') {
-    drawCelRoundedRect(ctx, -0.9, -0.8, 1.8, 3.2, 0.6, held.accent, o, 0.85);
-    drawCelRoundedRect(ctx, -2.2, -1.8, 4.4, 1.3, 0.5, held.accent, o, 0.8);
-    ctx.beginPath();
-    ctx.moveTo(-1.3, -1.8);
-    ctx.lineTo(0, -8.8);
-    ctx.lineTo(1.3, -1.8);
-    ctx.closePath();
-    ctx.fillStyle = held.primary.base;
-    ctx.fill();
-    ctx.strokeStyle = o;
-    ctx.lineWidth = 0.9;
-    ctx.lineJoin = 'round';
-    ctx.stroke();
-  } else if (held.kind === 'wrench') {
-    drawCelRoundedRect(ctx, -1.2, -8.8, 2.4, 11.4, 1.0, held.primary, o, 0.9);
-    drawCelRoundedRect(ctx, -1.4, -1.0, 2.8, 3.6, 0.9, held.accent, o, 0.85);
-    // U-shaped wrench jaw
-    drawCelEllipse(ctx, 0, -9.6, 3.0, 2.5, held.primary, o, 0.9);
-    ctx.beginPath();
-    ctx.arc(0, -10.8, 1.4, 0, Math.PI * 2);
-    ctx.fillStyle = palette.outline;
-    ctx.fill();
-  } else if (held.kind === 'pistol') {
-    ctx.rotate(dir === 'side' ? 0.35 : 0.1);
-    drawCelRoundedRect(ctx, -1.2, -1.2, 2.6, 4.6, 0.8, held.primary, o, 0.85);
-    drawCelRoundedRect(ctx, -1.6, -4.0, 8.2, 3.2, 1.0, held.primary, o, 0.9);
-    drawCelRoundedRect(ctx, 4.8, -3.5, 2.0, 2.2, 0.6, held.accent, o, 0.8);
-  } else if (held.kind === 'lantern') {
-    // Hanging glowing lantern
-    ctx.rotate(-baseRot);
-    drawCelCapsule(ctx, 0, 0.5, 0, 2.8, 0.5, held.primary, o, 0.7);
-    drawCelRoundedRect(ctx, -2.8, 2.6, 5.6, 6.2, 1.8, held.accent, o, 0.9);
-    drawCelRoundedRect(ctx, -3.2, 2.0, 6.4, 1.6, 0.7, held.primary, o, 0.85);
-    drawCelRoundedRect(ctx, -3.0, 8.2, 6.0, 1.4, 0.6, held.primary, o, 0.85);
-  }
-
-  ctx.restore();
+// 14. Accessory parts drawn over the face and torso (glasses, scarves, halos).
+export const layerAccessoryFront: LayerFn = (ctx, skeleton, palette, look, dir) => {
+  const acc = getAccessory(look.accessory);
+  const renderer = getAccessoryRenderer(acc.patternId);
+  if (renderer === undefined) return;
+  renderer.drawFront(ctx, skeleton, asDetailedAccessory(acc)!, palette, dir);
 };
 
 // 8. Head (oversized rounded egg-shaped head)
@@ -678,6 +634,11 @@ export const layerFace: LayerFn = (ctx, skeleton, palette, look, dir) => {
 // 10. Headwear (cap, beanie, helm, crown, horns)
 export const layerHeadwear: LayerFn = (ctx, skeleton, palette, look, dir) => {
   const hw = getHeadwear(look.headwear);
+  const renderer = getHairRenderer(hw.patternId);
+  if (renderer !== undefined) {
+    renderer.drawFront(ctx, skeleton, asDetailedHair(hw)!, palette, dir);
+    return;
+  }
   if (hw.kind === 'none') {
     return;
   }
@@ -831,19 +792,21 @@ export const layerFrontTrail: LayerFn = (ctx, skeleton, _palette, look, dir) => 
 
 const LAYERS_FRONT_OR_SIDE: readonly LayerFn[] = [
   layerGroundShadow,
+  layerHairBack,
+  layerAccessoryBack,
   layerBackAccessory,
   layerLegsFeet,
   layerTorsoOutfit,
   layerHarness,
   layerArmsHands,
-  layerHeldItem,
   layerHead,
   layerFace,
   layerHeadwear,
+  layerAccessoryFront,
   layerFrontTrail,
 ];
 
-// In 'up' (back) view, the back accessory renders over the torso/harness.
+// In 'up' (back) view, the back accessory and long hair render over the torso.
 const LAYERS_UP: readonly LayerFn[] = [
   layerGroundShadow,
   layerSkinBack,
@@ -852,12 +815,14 @@ const LAYERS_UP: readonly LayerFn[] = [
   layerHarness,
   layerSkinTorsoOverlay,
   layerArmsHands,
-  layerHeldItem,
+  layerAccessoryBack,
   layerBackAccessory,
+  layerHairBack,
   layerHead,
   layerSkinHeadOverlay,
   layerFace,
   layerHeadwear,
+  layerAccessoryFront,
   layerFrontTrail,
 ];
 

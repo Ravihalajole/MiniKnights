@@ -8,6 +8,7 @@ import {
   levelInfo,
   matchXp,
   sanitizeSkill,
+  type Look,
 } from '@shared';
 
 export interface ProfileStats {
@@ -63,6 +64,8 @@ const KEY = 'mk.profile.v1';
 const LEGACY_NAME_KEY = 'mk.name.v1';
 /** One-shot flag for the 0.9.2 move from the old all-zero (pack) default. */
 const LOOK_DEFAULT_KEY = 'mk.lookDefault.v1';
+/** Marks saves whose packed look uses the mixed-radix layout. */
+const LOOK_SCHEMA_KEY = 'mk.lookSchema.v2';
 export const HISTORY_LIMIT = 20;
 
 const EMPTY_STATS: ProfileStats = {
@@ -156,12 +159,38 @@ export function sanitizeProfile(input: unknown): Profile {
   };
 }
 
+/**
+ * Decode the pre-mixed-radix packed look (fixed bit fields, including the old
+ * held slot) so existing saves keep their knight. Held items no longer exist,
+ * so that digit is dropped.
+ */
+function decodeLegacyLook(value: unknown): Look {
+  const raw = typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0;
+  return {
+    skin: raw & 0x3f,
+    outfit: (raw >>> 6) & 0xf,
+    headwear: (raw >>> 10) & 0xf,
+    face: (raw >>> 14) & 0x3f,
+    back: (raw >>> 20) & 0xf,
+    accessory: 0,
+    trail: (raw >>> 28) & 0xf,
+  };
+}
+
 export function loadProfile(): Profile {
   if (cache) return cache;
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
-      const loaded = sanitizeProfile(JSON.parse(raw));
+      const parsed: unknown = JSON.parse(raw);
+      if (!localStorage.getItem(LOOK_SCHEMA_KEY)) {
+        if (parsed !== null && typeof parsed === 'object') {
+          const record = parsed as Record<string, unknown>;
+          record['look'] = encodeLook(decodeLegacyLook(record['look']));
+        }
+        localStorage.setItem(LOOK_SCHEMA_KEY, '1');
+      }
+      const loaded = sanitizeProfile(parsed);
       if (!localStorage.getItem(LOOK_DEFAULT_KEY)) {
         // Saves written before the bare default existed almost always hold the
         // untouched all-zero look, which the wardrobe drew as a backpack.
@@ -179,6 +208,7 @@ export function loadProfile(): Profile {
   let legacy = '';
   try {
     legacy = sanitizeProfileName(localStorage.getItem(LEGACY_NAME_KEY) ?? '');
+    localStorage.setItem(LOOK_SCHEMA_KEY, '1');
   } catch {
     /* storage unavailable */
   }
@@ -196,6 +226,7 @@ export function saveProfile(patch: Partial<Profile>): Profile {
   cache = next;
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
+    localStorage.setItem(LOOK_SCHEMA_KEY, '1');
     if (next.name) localStorage.setItem(LEGACY_NAME_KEY, next.name);
   } catch (err) {
     console.warn('[MK] profile write failed', err);

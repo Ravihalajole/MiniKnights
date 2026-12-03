@@ -22,6 +22,7 @@ class RecordingContext {
   lineTo(): void {}
   quadraticCurveTo(): void {}
   bezierCurveTo(): void {}
+  rect(): void {}
   arc(): void {
     this.calls++;
   }
@@ -66,18 +67,20 @@ describe('base character art', () => {
     }
   });
 
-  it('draws every cosmetic in every slot without throwing', () => {
+  it('draws every cosmetic in every slot and direction without throwing', () => {
     for (const { slot } of LOOK_SLOTS) {
       for (const item of lookSlotItems(slot)) {
         const look = decodeLook(encodeLook({ ...BASE, [slot]: item.id }));
-        expect(draw(look, 'down', 'idle', 0), `${slot}/${item.name}`).toBeGreaterThan(10);
+        for (const dir of DIRS) {
+          expect(draw(look, dir, 'idle', 0), `${slot}/${item.name}/${dir}`).toBeGreaterThan(10);
+        }
       }
     }
   });
 
   it('stacks a fully loaded look into one figure', () => {
     const look = decodeLook(
-      encodeLook({ skin: 5, outfit: 5, headwear: 5, face: 5, back: 4, held: 6, trail: 4 }),
+      encodeLook({ skin: 5, outfit: 5, headwear: 5, face: 5, back: 4, accessory: 6, trail: 4 }),
     );
     expect(draw(look, 'side', 'walk', 3)).toBeGreaterThan(20);
   });

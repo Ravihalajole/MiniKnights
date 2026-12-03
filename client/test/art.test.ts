@@ -96,7 +96,7 @@ describe('procedural art pass', () => {
   it('forges on-demand frames for a custom layered look', () => {
     const scene = fakeScene();
     generateAllTextures(scene as never);
-    const look = encodeLook({ skin: 3, outfit: 2, headwear: 4, face: 1, back: 2, held: 3, trail: 2 });
+    const look = encodeLook({ skin: 3, outfit: 2, headwear: 4, face: 1, back: 2, accessory: 3, trail: 2 });
     expect(scene._keys.has(playerKey('down', 'idle', 0, look))).toBe(false);
 
     ensurePlayerLook(scene as never, look);
