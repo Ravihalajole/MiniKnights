@@ -8,8 +8,6 @@ import {
   ENT_FLAG,
   EV,
   INTERP_DELAY_MS,
-  MAP_PX_H,
-  MAP_PX_W,
   PVP_INTERP_DELAY_MS,
   RENDER_SCALE,
   Tile,
@@ -121,7 +119,7 @@ export class NetGameScene extends Phaser.Scene {
   private coopView: CoopView | null = null;
   private arenaEntities: ArenaEntities | null = null;
   private arena!: ArenaView;
-  private lighting!: Lighting;
+  private lighting: Lighting | null = null;
   private quality!: QualityConfig;
   private juice!: Juice;
   private rig!: CameraRig;
@@ -158,12 +156,12 @@ export class NetGameScene extends Phaser.Scene {
   }
 
   preload(): void {
-    // The park background is a vector source, rasterized at the render scale.
+    // Load the park background as a plain image element. Phaser's SVG loader
+    // fetches the data URI, wraps it in a Blob and rasterizes it again, which
+    // can fail on an Android WebView and leave an empty (black) texture. The
+    // SVG already carries its width and height, so an image load is enough.
     if (session.net.match?.arenaId === 'park') {
-      this.load.svg('park_bg', PARK_BG_DATA_URI, {
-        width: MAP_PX_W * RENDER_SCALE,
-        height: MAP_PX_H * RENDER_SCALE,
-      });
+      this.load.image('park_bg', PARK_BG_DATA_URI);
     }
   }
 
@@ -224,12 +222,12 @@ export class NetGameScene extends Phaser.Scene {
     const cam = this.cameras.main;
     this.quality = qualityConfig();
     this.juice = new Juice(this, cam);
-    this.lighting = new Lighting(
-      this,
-      this.map,
-      this.quality.quality,
-      this.map.id === 'park' ? 'rgba(8, 10, 16, 0.22)' : undefined,
-    );
+    // The Park is a bright daytime scene with no torches. A darkness overlay
+    // only dims it, and skipping it also avoids a lightmap repaint every 80 ms.
+    this.lighting =
+      this.map.id === 'park'
+        ? null
+        : new Lighting(this, this.map, this.quality.quality);
     this.rig = new CameraRig(
       this,
       cam,
@@ -644,7 +642,7 @@ export class NetGameScene extends Phaser.Scene {
       this.arena.update(time);
       this.arenaEntities?.sync(ents, dt);
     }
-    this.lighting.update(time, rx, ry, this.cameras.main);
+    this.lighting?.update(time, rx, ry, this.cameras.main);
     this.ambient.update(dt, time);
     this.juice.update(dt);
 

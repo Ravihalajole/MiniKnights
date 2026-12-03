@@ -3,6 +3,7 @@ import { MAP_PX_H, MAP_PX_W, RENDER_SCALE, TILE_SIZE, Tile, type MapDef } from '
 import { C } from '../art/palette';
 import { ART_INV } from '../art/pixel';
 import { paintWallShadows } from '../art/tileShade';
+import { drawParkBackdrop } from './parkBackdrop';
 
 interface Torch {
   img: Phaser.GameObjects.Image;
@@ -12,7 +13,7 @@ interface Torch {
 /**
  * The SVG background is rasterized at runtime, which can fail silently on a
  * low-memory device and leave an empty texture. Sample a few pixels so the
- * arena can fall back to the regular tiled art instead of drawing a black map.
+ * arena can fall back to a drawn backdrop instead of showing a black map.
  */
 function textureUsable(scene: Phaser.Scene, key: string): boolean {
   if (!scene.textures.exists(key)) return false;
@@ -24,31 +25,39 @@ function textureUsable(scene: Phaser.Scene, key: string): boolean {
     | ImageBitmap
     | undefined;
   if (!source) return false;
-  const w = Number((source as { width?: number }).width ?? 0);
-  const h = Number((source as { height?: number }).height ?? 0);
+  const img = source as HTMLImageElement;
+  const w = Number(img.naturalWidth ?? img.width ?? 0);
+  const h = Number(img.naturalHeight ?? img.height ?? 0);
   if (w < 2 || h < 2) return false;
   if (typeof document === 'undefined') return true;
   try {
     const probe = document.createElement('canvas');
-    probe.width = 8;
-    probe.height = 8;
+    probe.width = 16;
+    probe.height = 16;
     const ctx = probe.getContext('2d', { willReadFrequently: true });
     if (!ctx) return true;
-    ctx.drawImage(source as CanvasImageSource, 0, 0, 8, 8);
-    const data = ctx.getImageData(0, 0, 8, 8).data;
+    ctx.drawImage(source as CanvasImageSource, 0, 0, 16, 16);
+    const data = ctx.getImageData(0, 0, 16, 16).data;
     let painted = 0;
     let luma = 0;
+    let bright = 0;
     for (let i = 0; i < data.length; i += 4) {
       const a = data[i + 3]!;
       if (a <= 8) continue;
       painted++;
-      luma += (data[i]! + data[i + 1]! + data[i + 2]!) / 3;
+      const l = (data[i]! + data[i + 1]! + data[i + 2]!) / 3;
+      luma += l;
+      if (l > 90) bright++;
     }
-    // Reject both an empty texture and one that rasterized to solid black.
-    return painted > 4 && luma / painted > 6;
+    // Reject an empty texture, a mostly transparent one, and one that
+    // rasterized dark (a failed SVG gradient often leaves black fills). The
+    // park art is a bright daytime scene, so a low average luma or too few
+    // bright pixels means the raster is broken.
+    return painted > 200 && luma / painted > 60 && bright / painted > 0.3;
   } catch {
-    // A tainted or cross-origin source cannot be probed; assume it is fine.
-    return true;
+    // A failed decode or a tainted canvas is not usable. The park art is a
+    // same-origin data URI, so an exception here means the raster is broken.
+    return false;
   }
 }
 
@@ -68,12 +77,22 @@ export class ArenaView {
   constructor(scene: Phaser.Scene, map: MapDef) {
     this.map = map;
     this.scene = scene;
-    this.isPark = map.id === 'park' && textureUsable(scene, 'park_bg');
+    this.isPark = map.id === 'park';
     if (this.isPark) {
       // Smooth-vector background. Sudden-death lava is drawn as individual
-      // tiles, so no full-size overlay texture is needed (and no large
-      // render target that can fail on a memory-tight phone).
-      scene.add.image(0, 0, 'park_bg').setOrigin(0, 0).setScale(ART_INV).setDepth(0);
+      // tiles, so no full-size overlay texture is needed (and no large render
+      // target that can fail on a memory-tight phone). If the rasterized SVG
+      // is missing or unusable, draw the same layout from the tile grid.
+      if (textureUsable(scene, 'park_bg')) {
+        scene.add
+          .image(0, 0, 'park_bg')
+          .setOrigin(0, 0)
+          .setDisplaySize(MAP_PX_W, MAP_PX_H)
+          .setDepth(0);
+      } else {
+        console.warn('[MK] park background unusable; drawing the fallback backdrop');
+        drawParkBackdrop(scene, map);
+      }
     } else {
       // The map is baked at the denser texture scale and displayed back at the
       // original world size, so every tile keeps its exact world footprint.
