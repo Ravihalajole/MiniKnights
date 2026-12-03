@@ -1,5 +1,16 @@
 import Phaser from 'phaser';
-import { ENT, ENT_FLAG, EV, RENDER_SCALE, getSkin, decodeLook, type Ent, type Ev, type MatchStart } from '@shared';
+import {
+  DEFAULT_LOOK_ID,
+  ENT,
+  ENT_FLAG,
+  EV,
+  RENDER_SCALE,
+  getSkin,
+  decodeLook,
+  type Ent,
+  type Ev,
+  type MatchStart,
+} from '@shared';
 import { C } from '../art/palette';
 import { ART_INV } from '../art/pixel';
 import { FRAMES, PLAYER_DISPLAY_SCALE, PLAYER_SHADOW_Y, ensurePlayerLook, playerKey, weaponKey } from '../art/sprites';
@@ -38,14 +49,14 @@ export class NetView {
     this.scene = scene;
     this.showShadows = showShadows;
     for (const p of match.players) {
-      this.lookById.set(p.id, p.look ?? 0);
+      this.lookById.set(p.id, p.look ?? DEFAULT_LOOK_ID);
       this.skillById.set(p.id, p.skill ?? 0);
       this.names.set(p.id, p.name);
     }
   }
 
   lookOf(id: number): number {
-    return this.lookById.get(id) ?? 0;
+    return this.lookById.get(id) ?? DEFAULT_LOOK_ID;
   }
 
   skillOf(id: number): number {

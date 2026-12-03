@@ -994,7 +994,7 @@ export const BACKS: readonly BackDef[] = [
   {
     // Appended last so every saved look keeps the cosmetic it was wearing.
     id: 5,
-    name: 'No Backpiece',
+    name: 'Default',
     rarity: 'common',
     unlockLevel: 1,
     kind: 'none',
@@ -1094,7 +1094,7 @@ export const DEFAULT_LOOK: Look = {
   outfit: 0,
   headwear: 0,
   face: 0,
-  // 'No Backpiece' is appended last so saved look ids never shift.
+  // 'Default' is appended last so saved look ids never shift.
   back: 5,
   held: 0,
   trail: 0,
@@ -1155,6 +1155,9 @@ export function encodeLook(look: Partial<Look>): number {
   }
   return packed >>> 0;
 }
+
+/** Packed form of {@link DEFAULT_LOOK}; the look a brand-new profile wears. */
+export const DEFAULT_LOOK_ID = encodeLook(DEFAULT_LOOK);
 
 export function decodeLook(value: number): Look {
   const raw = Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0;

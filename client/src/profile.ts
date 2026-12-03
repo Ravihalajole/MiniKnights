@@ -1,4 +1,5 @@
 import {
+  DEFAULT_LOOK_ID,
   MAX_NAME_LENGTH,
   clampLookToLevel,
   decodeLook,
@@ -60,6 +61,8 @@ export interface MatchReward {
 
 const KEY = 'mk.profile.v1';
 const LEGACY_NAME_KEY = 'mk.name.v1';
+/** One-shot flag for the 0.9.2 move from the old all-zero (pack) default. */
+const LOOK_DEFAULT_KEY = 'mk.lookDefault.v1';
 export const HISTORY_LIMIT = 20;
 
 const EMPTY_STATS: ProfileStats = {
@@ -75,7 +78,8 @@ const EMPTY_STATS: ProfileStats = {
 let cache: Profile | null = null;
 
 export function emptyProfile(): Profile {
-  return { name: '', look: 0, skill: 0, stats: { ...EMPTY_STATS }, history: [] };
+  // A fresh knight wears no backpack; packed 0 would mean the Utility Pack.
+  return { name: '', look: DEFAULT_LOOK_ID, skill: 0, stats: { ...EMPTY_STATS }, history: [] };
 }
 
 /** Trim, strip control characters and cap the player name at the server limit. */
@@ -137,7 +141,11 @@ export function sanitizeProfile(input: unknown): Profile {
   const raw = input as Record<string, unknown>;
   const look = raw['look'];
   const stats = sanitizeStats(raw['stats']);
-  const packed = isValidLook(look) ? look : typeof look === 'number' ? encodeLook(decodeLook(look)) : 0;
+  const packed = isValidLook(look)
+    ? look
+    : typeof look === 'number'
+      ? encodeLook(decodeLook(look))
+      : DEFAULT_LOOK_ID;
   return {
     name: sanitizeProfileName(raw['name']),
     // A tampered save must not wear cosmetics above its level.
@@ -153,7 +161,15 @@ export function loadProfile(): Profile {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
-      cache = sanitizeProfile(JSON.parse(raw));
+      const loaded = sanitizeProfile(JSON.parse(raw));
+      if (!localStorage.getItem(LOOK_DEFAULT_KEY)) {
+        // Saves written before the bare default existed almost always hold the
+        // untouched all-zero look, which the wardrobe drew as a backpack.
+        if (loaded.look === 0) loaded.look = DEFAULT_LOOK_ID;
+        localStorage.setItem(LOOK_DEFAULT_KEY, '1');
+        localStorage.setItem(KEY, JSON.stringify(loaded));
+      }
+      cache = loaded;
       return cache;
     }
   } catch (err) {

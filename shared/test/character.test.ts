@@ -80,6 +80,17 @@ describe('layered looks', () => {
     expect(sanitizeLook(999)).toBeLessThanOrEqual(MAX_LOOK);
   });
 
+  it('starts bare, with the backpack kept as a level-1 choice', () => {
+    const back = getBack(DEFAULT_LOOK.back);
+    expect(back.kind).toBe('none');
+    expect(back.unlockLevel).toBe(1);
+    const pack = getBack(0);
+    expect(pack.kind).toBe('backpack');
+    expect(pack.unlockLevel).toBe(1);
+    // The default id is appended, so existing saves keep their cosmetic.
+    expect(DEFAULT_LOOK.back).toBe(5);
+  });
+
   it('strips cosmetics that are above the player level', () => {
     const fancy = encodeLook({ skin: 5, outfit: 5, headwear: 5, face: 5, back: 4, held: 6, trail: 4 });
     expect(clampLookToLevel(fancy, 1)).toBe(0);

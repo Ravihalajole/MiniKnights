@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { encodeLook, levelInfo } from '@shared';
+import { DEFAULT_LOOK_ID, decodeLook, encodeLook, getBack, levelInfo } from '@shared';
 import {
   emptyProfile,
   loadProfile,
@@ -29,8 +29,23 @@ describe('profile storage', () => {
   it('migrates the legacy callsign', () => {
     store.set('mk.name.v1', 'OldTimer');
     expect(loadProfile().name).toBe('OldTimer');
-    expect(loadProfile().look).toBe(0);
+    expect(loadProfile().look).toBe(DEFAULT_LOOK_ID);
     expect(loadProfile().stats.matches).toBe(0);
+    // A new knight wears nothing on their back.
+    expect(getBack(decodeLook(DEFAULT_LOOK_ID).back).kind).toBe('none');
+  });
+
+  it('moves the old all-zero default onto the bare back once', () => {
+    store.set('mk.profile.v1', JSON.stringify({ name: 'Vet', look: 0, stats: { xp: 9000 } }));
+    const loaded = loadProfile();
+    expect(loaded.look).toBe(DEFAULT_LOOK_ID);
+    // The migration is written back so it only happens once.
+    expect(JSON.parse(store.get('mk.profile.v1')!).look).toBe(DEFAULT_LOOK_ID);
+    resetProfileCache();
+    // Picking the Utility Pack afterwards sticks.
+    saveProfile({ look: 0 });
+    resetProfileCache();
+    expect(loadProfile().look).toBe(0);
   });
 
   it('sanitises names, looks and stats', () => {
@@ -57,7 +72,8 @@ describe('profile storage', () => {
   });
 
   it('persists look and stats together', () => {
-    const look = encodeLook({ color: 1, pattern: 1, hat: 2 });
+    // A real (level 2) look: level 1 would clamp it back to the default.
+    const look = encodeLook({ skin: 1 });
     saveProfile({ name: 'Pilot', look, stats: { xp: 300 } });
     expect(store.has('mk.profile.v1')).toBe(true);
     expect(store.get('mk.name.v1')).toBe('Pilot');

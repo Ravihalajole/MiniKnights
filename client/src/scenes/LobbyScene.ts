@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import {
   ARENA_IDS,
   ARENA_NAMES,
+  DEFAULT_LOOK_ID,
   SKILLS,
   VIEW_H,
   VIEW_W,
@@ -264,9 +265,9 @@ export class LobbyScene extends Phaser.Scene {
     bg.strokeRect(320.5, y + 0.5, 599, ROW_H - 5);
     this.list.add(bg);
 
-    ensurePlayerLook(this, p.look ?? 0);
+    ensurePlayerLook(this, p.look ?? DEFAULT_LOOK_ID);
     this.list.add(
-      this.add.image(858, y + 18, playerKey('down', 'idle', 0, p.look ?? 0)).setScale(0.92 * PLAYER_UI_SCALE),
+      this.add.image(858, y + 18, playerKey('down', 'idle', 0, p.look ?? DEFAULT_LOOK_ID)).setScale(0.92 * PLAYER_UI_SCALE),
     );
 
     const name = `${p.name}${p.id === selfId ? ' (YOU)' : ''}`;

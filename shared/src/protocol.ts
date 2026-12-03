@@ -3,7 +3,7 @@
  * Every client message is validated here before the server touches game state.
  */
 
-import { isValidLook, SKINS } from './character';
+import { DEFAULT_LOOK_ID, isValidLook, SKINS } from './character';
 import { sanitizeSkill } from './skills';
 import { WEAPONS } from './weapons';
 
@@ -385,7 +385,7 @@ export function parseClientMessage(raw: unknown): ParseResult {
       if (obj['v'] !== PROTOCOL_VERSION) return bad('VERSION', false);
       const name = sanitizeName(obj['name']);
       if (!name) return bad('BAD_FIELD');
-      const look = obj['look'] === undefined ? 0 : obj['look'];
+      const look = obj['look'] === undefined ? DEFAULT_LOOK_ID : obj['look'];
       if (!isValidLook(look)) return bad('BAD_FIELD');
       const skill = obj['skill'] === undefined ? 0 : sanitizeSkill(obj['skill']);
       const token = obj['token'];

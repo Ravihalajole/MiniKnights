@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import {
   CODE_ALPHABET,
   CODE_LENGTH,
+  DEFAULT_LOOK_ID,
   PROTOCOL_VERSION,
   errorText,
   isCode,
@@ -130,7 +131,7 @@ export class Manager {
     }
 
     const token = newToken();
-    session.hello = { name: msg.name, look: msg.look ?? 0, skill: msg.skill ?? 0 };
+    session.hello = { name: msg.name, look: msg.look ?? DEFAULT_LOOK_ID, skill: msg.skill ?? 0 };
     session.token = token;
     conn.send({
       t: 'welcome',
