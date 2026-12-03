@@ -22,7 +22,7 @@
    (torches, lava, muzzle flashes). Glows are additive, shadows are simple ellipses.
 4. **One body, layered looks.** Every player uses the same smooth chibi base body (blank face,
    oversized head, stubby limbs, harness and backpack). Silhouette changes come from stacked
-   cosmetic layers — outfit, headwear, face, back gear, held item and trail — never from a
+   cosmetic layers — outfit, headwear, face, back gear, accessory and trail — never from a
    different body. World props stay chunky at 32 px while characters are authored at 48 px with
    chibi proportions, so each layer still reads at a glance on a phone.
 
@@ -138,7 +138,7 @@ heads tall, a wide body and stubby limbs. Every layer is drawn from the shared p
 | Body | oval 20×14 centred (24, 27) | wide egg; outfit layer paints the cloth |
 | Head | disc r≈8 centred (24, 13) | ~40% of the height; headwear sits over it |
 | Face | 2×3 eyes, 1-px glint | blank, dots, happy, fierce, visor or wink |
-| Layers | 8–16×10–18 | back accessory, held item and trail behind/around the body |
+| Layers | 8–16×10–18 | back accessory, accessory and trail behind/around the body |
 | Weapon | 12×4 in hand | matches equipped weapon silhouette |
 | Outline | 1 px, `Void` | baked around the whole figure; 4-way on props |
 
@@ -233,7 +233,7 @@ never replaces the body.
 - `client/src/art/base/shapes.ts` — cel ellipse, egg, capsule, barrel and rounded-rect fills with
   outline widths and shadow bands.
 - `client/src/art/base/layers.ts` — draw order per direction: back accessory, legs/feet, torso
-  outfit, harness, head, face, headwear, arms/hands, held item, trail, shadow.
+  outfit, harness, head, face, headwear, arms/hands, accessory, trail, shadow.
 - `client/src/art/base/character.ts` — composes the layers for one frame and renders previews.
 - `client/src/art/base/skinDetails.ts` — registry for optional detailed-skin pattern renderers.
 - `client/src/art/base/skinDetailsBatch1–4.ts` — the 33 pattern renderers.
@@ -271,7 +271,7 @@ old class/bitmap sprite tests. `client/test/art.test.ts` forges the default look
 look and checks every audited player key.
 
 **Manual check (needs a device):** walk a full circle — legs must alternate cleanly, the feet
-must not float, and the held item must stay aligned. Browse every slot in Profile: each layer
+must not float, and the accessory must stay aligned. Browse every slot in Profile: each layer
 must sit correctly in all three directions, and switching looks must not stutter.
 
 ### 3.5 Tile generation & autotiling

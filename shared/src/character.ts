@@ -3,10 +3,10 @@
  * movement/health stats; identity comes from the layered cosmetic slots below.
  *
  * A "look" is packed into one integer so it can ride the wire alongside a
- * player without bloating snapshots. The slots are mixed-radix digits (in the
- * order skin, outfit, headwear, face, back, accessory, trail), so each catalog
- * can grow without wasting bits. The full look still fits in a safe integer:
- * 39 × 6 × 39 × 39 × 39 × 31 × 5 values.
+ * player without bloating snapshots. Each slot is a base-{@link LOOK_RADIX}
+ * digit (in the order skin, outfit, headwear, face, back, accessory, trail).
+ * The radix is fixed with headroom so adding catalog entries never changes a
+ * saved look; seven digits fit in 42 bits, well inside a safe integer.
  */
 
 export interface ToneRamp {
@@ -41,6 +41,12 @@ export interface OutfitDef extends CosmeticDef {
   readonly kind: OutfitKind;
   readonly primary: ToneRamp;
   readonly accent: ToneRamp;
+  /** Client-only outfit renderer id; absent on the six built-in outfits. */
+  readonly patternId?: string;
+  /** Optional third color used by the outfit renderer. */
+  readonly secondary?: ToneRamp;
+  /** Optional trouser/skirt ramp; defaults to the primary ramp. */
+  readonly legRamp?: ToneRamp;
 }
 
 export type HeadwearKind = 'none' | 'cap' | 'beanie' | 'helm' | 'crown' | 'horns';
@@ -561,6 +567,405 @@ export const OUTFITS: readonly OutfitDef[] = [
     kind: 'poncho',
     primary: { base: '#b85c48', shadow: '#8c3f30', light: '#d67b67' },
     accent: { base: '#ebd5a7', shadow: '#c7ae7d', light: '#faecc8' },
+  },
+  {
+    id: 6,
+    name: 'Oversized Tee & Cargo Pants',
+    rarity: 'common',
+    unlockLevel: 2,
+    kind: 'tunic',
+    patternId: 'tee_cargo',
+    primary: { base: '#2c303a', shadow: '#181a21', light: '#474d5e' },
+    accent: { base: '#e8586a', shadow: '#bd3546', light: '#ff8a99' },
+    legRamp: { base: '#6b7a58', shadow: '#4b573c', light: '#8c9e76' },
+  },
+  {
+    id: 7,
+    name: 'Cable Sweater & Mini Skirt',
+    rarity: 'rare',
+    unlockLevel: 5,
+    kind: 'tunic',
+    patternId: 'cable_skirt',
+    primary: { base: '#f5ead6', shadow: '#d6c6ab', light: '#ffffff' },
+    accent: { base: '#d98a9c', shadow: '#b06376', light: '#f2b1c0' },
+    legRamp: { base: '#495a78', shadow: '#2f3c54', light: '#687b9e' },
+  },
+  {
+    id: 8,
+    name: 'Full Tracksuit Set',
+    rarity: 'common',
+    unlockLevel: 3,
+    kind: 'jacket',
+    patternId: 'full_tracksuit',
+    primary: { base: '#3d6699', shadow: '#27456b', light: '#5d88bd' },
+    accent: { base: '#ffffff', shadow: '#d6dee8', light: '#ffffff' },
+    legRamp: { base: '#3d6699', shadow: '#27456b', light: '#5d88bd' },
+  },
+  {
+    id: 9,
+    name: 'Denim Jacket & Jeans',
+    rarity: 'common',
+    unlockLevel: 2,
+    kind: 'jacket',
+    patternId: 'denim_jeans',
+    primary: { base: '#4c78a8', shadow: '#33547a', light: '#6e9bc9' },
+    accent: { base: '#ffffff', shadow: '#dce2e8', light: '#ffffff' },
+    secondary: { base: '#d99e43', shadow: '#ad7826', light: '#f2be6b' },
+    legRamp: { base: '#3e628c', shadow: '#284261', light: '#5c83b0' },
+  },
+  {
+    id: 10,
+    name: 'Varsity Jacket & Chinos',
+    rarity: 'rare',
+    unlockLevel: 6,
+    kind: 'jacket',
+    patternId: 'varsity_chinos',
+    primary: { base: '#b83b46', shadow: '#8a252e', light: '#db5e69' },
+    accent: { base: '#f7f2e6', shadow: '#d6cfc0', light: '#ffffff' },
+    legRamp: { base: '#c9b28b', shadow: '#a18b66', light: '#e6d3b3' },
+  },
+  {
+    id: 11,
+    name: 'Pastel Cardigan & Shorts',
+    rarity: 'common',
+    unlockLevel: 3,
+    kind: 'jacket',
+    patternId: 'pastel_cardigan',
+    primary: { base: '#c7b5eb', shadow: '#9f8ac9', light: '#e3d6ff' },
+    accent: { base: '#ffd1e0', shadow: '#d9a3b5', light: '#ffebf2' },
+    legRamp: { base: '#8fa3bf', shadow: '#687c99', light: '#b3c7e3' },
+  },
+  {
+    id: 12,
+    name: 'Cyber Techwear Vest',
+    rarity: 'epic',
+    unlockLevel: 11,
+    kind: 'vest',
+    patternId: 'cyber_techwear',
+    primary: { base: '#252833', shadow: '#12141c', light: '#42475c' },
+    accent: { base: '#3df5ff', shadow: '#14b8c4', light: '#b8fcff' },
+    secondary: { base: '#ff6b35', shadow: '#cc4514', light: '#ff9e7a' },
+    legRamp: { base: '#2e3240', shadow: '#181a24', light: '#4b5166' },
+  },
+  {
+    id: 13,
+    name: 'Sailor School Uniform',
+    rarity: 'rare',
+    unlockLevel: 5,
+    kind: 'tunic',
+    patternId: 'sailor_uniform',
+    primary: { base: '#2e4770', shadow: '#1b2c4a', light: '#4a6899' },
+    accent: { base: '#ffffff', shadow: '#dce2eb', light: '#ffffff' },
+    secondary: { base: '#e04858', shadow: '#b32d3b', light: '#ff7d8b' },
+    legRamp: { base: '#2e4770', shadow: '#1b2c4a', light: '#4a6899' },
+  },
+  {
+    id: 14,
+    name: 'Overalls & Striped Shirt',
+    rarity: 'common',
+    unlockLevel: 4,
+    kind: 'vest',
+    patternId: 'overalls_striped',
+    primary: { base: '#4876a8', shadow: '#2f527a', light: '#6a99cc' },
+    accent: { base: '#f7f4eb', shadow: '#d6d0c3', light: '#ffffff' },
+    secondary: { base: '#e85858', shadow: '#bd3535', light: '#ff8a8a' },
+    legRamp: { base: '#4876a8', shadow: '#2f527a', light: '#6a99cc' },
+  },
+  {
+    id: 15,
+    name: 'Belted Trench & Loungewear',
+    rarity: 'rare',
+    unlockLevel: 8,
+    kind: 'robe',
+    patternId: 'belted_trench',
+    primary: { base: '#cfa776', shadow: '#a68051', light: '#ebd0ab' },
+    accent: { base: '#7d562d', shadow: '#57391a', light: '#a17445' },
+    secondary: { base: '#3d404a', shadow: '#24262e', light: '#5c6170' },
+    legRamp: { base: '#3d404a', shadow: '#24262e', light: '#5c6170' },
+  },
+  {
+    id: 16,
+    name: 'Puffer Vest & Hoodie',
+    rarity: 'common',
+    unlockLevel: 4,
+    kind: 'vest',
+    patternId: 'puffer_vest_hoodie',
+    primary: { base: '#e86848', shadow: '#bd4528', light: '#ff967d' },
+    accent: { base: '#6e7585', shadow: '#4a505e', light: '#9299ab' },
+    legRamp: { base: '#8c92a1', shadow: '#636875', light: '#b0b6c4' },
+  },
+  {
+    id: 17,
+    name: 'Bowling Shirt & Trousers',
+    rarity: 'rare',
+    unlockLevel: 6,
+    kind: 'tunic',
+    patternId: 'bowling_shirt',
+    primary: { base: '#f7efd9', shadow: '#d6cbb0', light: '#ffffff' },
+    accent: { base: '#3da89c', shadow: '#247d73', light: '#6cc9be' },
+    secondary: { base: '#e05848', shadow: '#b33829', light: '#ff887a' },
+    legRamp: { base: '#383d4a', shadow: '#20232c', light: '#575e70' },
+  },
+  {
+    id: 18,
+    name: 'Cropped Hoodie & Joggers',
+    rarity: 'common',
+    unlockLevel: 3,
+    kind: 'jacket',
+    patternId: 'cropped_hoodie_joggers',
+    primary: { base: '#e88a9e', shadow: '#bd6276', light: '#ffb3c4' },
+    accent: { base: '#ffd9e2', shadow: '#deb2bc', light: '#ffffff' },
+    legRamp: { base: '#3d4252', shadow: '#242733', light: '#5c637a' },
+  },
+  {
+    id: 19,
+    name: 'Open Flannel & Tank Top',
+    rarity: 'common',
+    unlockLevel: 4,
+    kind: 'jacket',
+    patternId: 'flannel_tank',
+    primary: { base: '#c94238', shadow: '#992820', light: '#e8665d' },
+    accent: { base: '#2b282e', shadow: '#141217', light: '#4d4854' },
+    secondary: { base: '#e8b954', shadow: '#bd8f31', light: '#ffd478' },
+    legRamp: { base: '#4c6d94', shadow: '#324b69', light: '#6c8eb8' },
+  },
+  {
+    id: 20,
+    name: 'Tailored Blazer & Slacks',
+    rarity: 'rare',
+    unlockLevel: 7,
+    kind: 'jacket',
+    patternId: 'tailored_blazer',
+    primary: { base: '#323c52', shadow: '#1c2230', light: '#4e5c7d' },
+    accent: { base: '#f5f2eb', shadow: '#d4cfc4', light: '#ffffff' },
+    legRamp: { base: '#323c52', shadow: '#1c2230', light: '#4e5c7d' },
+  },
+  {
+    id: 21,
+    name: 'Cozy Onesie Romper',
+    rarity: 'common',
+    unlockLevel: 2,
+    kind: 'mannequin',
+    patternId: 'cozy_onesie_romper',
+    primary: { base: '#99d1c4', shadow: '#6da89a', light: '#c2ede3' },
+    accent: { base: '#f5ead6', shadow: '#d6c6ab', light: '#ffffff' },
+    legRamp: { base: '#99d1c4', shadow: '#6da89a', light: '#c2ede3' },
+  },
+  {
+    id: 22,
+    name: 'Mesh Top & Wide Pants',
+    rarity: 'rare',
+    unlockLevel: 6,
+    kind: 'tunic',
+    patternId: 'mesh_wide_pants',
+    primary: { base: '#292633', shadow: '#15131c', light: '#474259' },
+    accent: { base: '#c982d9', shadow: '#9e5cb0', light: '#e8aaf5' },
+    legRamp: { base: '#383445', shadow: '#1f1c29', light: '#575269' },
+  },
+  {
+    id: 23,
+    name: 'Moto Jacket & Slim Boots',
+    rarity: 'rare',
+    unlockLevel: 8,
+    kind: 'jacket',
+    patternId: 'moto_leather',
+    primary: { base: '#26242b', shadow: '#121114', light: '#45414f' },
+    accent: { base: '#d94858', shadow: '#ab2a38', light: '#f57886' },
+    legRamp: { base: '#211f26', shadow: '#0e0d12', light: '#3d3a45' },
+  },
+  {
+    id: 24,
+    name: 'Apron Dungaree Dress',
+    rarity: 'rare',
+    unlockLevel: 5,
+    kind: 'vest',
+    patternId: 'apron_dungaree',
+    primary: { base: '#5e82b0', shadow: '#3e5c82', light: '#82a6d4' },
+    accent: { base: '#fff7ed', shadow: '#ded3c5', light: '#ffffff' },
+    legRamp: { base: '#5e82b0', shadow: '#3e5c82', light: '#82a6d4' },
+  },
+  {
+    id: 25,
+    name: 'Ribbed Lounge Set',
+    rarity: 'common',
+    unlockLevel: 2,
+    kind: 'tunic',
+    patternId: 'ribbed_lounge',
+    primary: { base: '#c49a7c', shadow: '#9c7559', light: '#e3bc9f' },
+    accent: { base: '#ebd5c3', shadow: '#c9b09b', light: '#fff2e8' },
+    legRamp: { base: '#c49a7c', shadow: '#9c7559', light: '#e3bc9f' },
+  },
+  {
+    id: 26,
+    name: 'Workwear Coverall',
+    rarity: 'common',
+    unlockLevel: 4,
+    kind: 'tunic',
+    patternId: 'workwear_coverall',
+    primary: { base: '#4a6b82', shadow: '#30495c', light: '#6c8fa8' },
+    accent: { base: '#e08b3e', shadow: '#b56722', light: '#f7ad68' },
+    legRamp: { base: '#4a6b82', shadow: '#30495c', light: '#6c8fa8' },
+  },
+  {
+    id: 27,
+    name: 'Rugby Polo & Chino Shorts',
+    rarity: 'common',
+    unlockLevel: 3,
+    kind: 'tunic',
+    patternId: 'rugby_polo',
+    primary: { base: '#2e6b52', shadow: '#1b4735', light: '#4c8f73' },
+    accent: { base: '#f5efe2', shadow: '#d4ccbc', light: '#ffffff' },
+    secondary: { base: '#d99b38', shadow: '#ad7620', light: '#f5bc5d' },
+    legRamp: { base: '#d4be98', shadow: '#ad9672', light: '#edd9b7' },
+  },
+  {
+    id: 28,
+    name: 'Windbreaker Anorak Set',
+    rarity: 'rare',
+    unlockLevel: 6,
+    kind: 'jacket',
+    patternId: 'windbreaker_anorak',
+    primary: { base: '#3b999e', shadow: '#246e73', light: '#5ec2c7' },
+    accent: { base: '#ff7847', shadow: '#cf5225', light: '#ffa07d' },
+    legRamp: { base: '#2d3540', shadow: '#191e26', light: '#485363' },
+  },
+  {
+    id: 29,
+    name: 'Kimono Robe & Tunic',
+    rarity: 'epic',
+    unlockLevel: 10,
+    kind: 'robe',
+    patternId: 'kimono_robe',
+    primary: { base: '#8c3b52', shadow: '#632335', light: '#b35670' },
+    accent: { base: '#f0c96b', shadow: '#c49e41', light: '#ffe39e' },
+    secondary: { base: '#f5efe6', shadow: '#d6cec0', light: '#ffffff' },
+    legRamp: { base: '#363240', shadow: '#1f1c26', light: '#544e63' },
+  },
+  {
+    id: 30,
+    name: 'Quilted Liner & Corduroys',
+    rarity: 'common',
+    unlockLevel: 4,
+    kind: 'jacket',
+    patternId: 'quilted_corduroys',
+    primary: { base: '#637d5c', shadow: '#44593e', light: '#85a17d' },
+    accent: { base: '#e8d8b8', shadow: '#c7b593', light: '#fff2d9' },
+    legRamp: { base: '#b87d4b', shadow: '#8f5c31', light: '#d99e6c' },
+  },
+  {
+    id: 31,
+    name: 'Racer Jacket & Joggers',
+    rarity: 'rare',
+    unlockLevel: 7,
+    kind: 'jacket',
+    patternId: 'racer_joggers',
+    primary: { base: '#d9453b', shadow: '#ab2a22', light: '#f56e64' },
+    accent: { base: '#f7c93b', shadow: '#d1a21b', light: '#ffe07d' },
+    secondary: { base: '#2b3347', shadow: '#171c29', light: '#47526e' },
+    legRamp: { base: '#2b3347', shadow: '#171c29', light: '#47526e' },
+  },
+  {
+    id: 32,
+    name: 'Cottagecore Blouse & Skirt',
+    rarity: 'rare',
+    unlockLevel: 6,
+    kind: 'tunic',
+    patternId: 'cottagecore_midi',
+    primary: { base: '#faf2e4', shadow: '#dbd0bc', light: '#ffffff' },
+    accent: { base: '#75a368', shadow: '#527a47', light: '#99c78b' },
+    secondary: { base: '#f29eb0', shadow: '#d17589', light: '#ffc7d3' },
+    legRamp: { base: '#87b579', shadow: '#5f8c52', light: '#add9a0' },
+  },
+  {
+    id: 33,
+    name: 'Sleeveless Hoodie & Shorts',
+    rarity: 'common',
+    unlockLevel: 2,
+    kind: 'vest',
+    patternId: 'sleeveless_hoodie',
+    primary: { base: '#576275', shadow: '#39414f', light: '#77849c' },
+    accent: { base: '#e8c458', shadow: '#bfa039', light: '#ffe082' },
+    legRamp: { base: '#3d4554', shadow: '#242933', light: '#5a6478' },
+  },
+  {
+    id: 34,
+    name: 'Sweater-Vest & Button-Up',
+    rarity: 'common',
+    unlockLevel: 4,
+    kind: 'vest',
+    patternId: 'sweater_vest_shirt',
+    primary: { base: '#496a8c', shadow: '#2e4761', light: '#6a8eb3' },
+    accent: { base: '#f7f4eb', shadow: '#d6d0c3', light: '#ffffff' },
+    secondary: { base: '#c94c4c', shadow: '#9e3131', light: '#e87272' },
+    legRamp: { base: '#4d4642', shadow: '#302b28', light: '#6e645e' },
+  },
+  {
+    id: 35,
+    name: 'Y2K Baby Tee & Baggy Jeans',
+    rarity: 'rare',
+    unlockLevel: 5,
+    kind: 'tunic',
+    patternId: 'y2k_baby_tee',
+    primary: { base: '#ff9ec2', shadow: '#d67499', light: '#ffc7dc' },
+    accent: { base: '#ffffff', shadow: '#dce2eb', light: '#ffffff' },
+    legRamp: { base: '#5c84b5', shadow: '#3d5e87', light: '#80a8d9' },
+  },
+  {
+    id: 36,
+    name: 'Poncho Cape & Base Layers',
+    rarity: 'rare',
+    unlockLevel: 6,
+    kind: 'poncho',
+    patternId: 'poncho_cape',
+    primary: { base: '#b86342', shadow: '#8c4428', light: '#db8563' },
+    accent: { base: '#ebd5b0', shadow: '#c7b089', light: '#fff0d4' },
+    secondary: { base: '#3b373d', shadow: '#221f24', light: '#59545c' },
+    legRamp: { base: '#3b373d', shadow: '#221f24', light: '#59545c' },
+  },
+  {
+    id: 37,
+    name: 'Carpenter Jeans & Pocket Tee',
+    rarity: 'common',
+    unlockLevel: 3,
+    kind: 'tunic',
+    patternId: 'carpenter_pocket_tee',
+    primary: { base: '#f2ece1', shadow: '#d4ccc0', light: '#ffffff' },
+    accent: { base: '#42668f', shadow: '#294566', light: '#648ab5' },
+    legRamp: { base: '#6287b0', shadow: '#416085', light: '#86abd4' },
+  },
+  {
+    id: 38,
+    name: 'Minimalist Monochrome Set',
+    rarity: 'common',
+    unlockLevel: 2,
+    kind: 'tunic',
+    patternId: 'monochrome_minimal',
+    primary: { base: '#d9d6cf', shadow: '#b5b2aa', light: '#f2f0eb' },
+    accent: { base: '#2b2a2e', shadow: '#141317', light: '#4c4a52' },
+    legRamp: { base: '#2b2a2e', shadow: '#141317', light: '#4c4a52' },
+  },
+  {
+    id: 39,
+    name: 'Cheer Pleated Skirt & Top',
+    rarity: 'rare',
+    unlockLevel: 5,
+    kind: 'tunic',
+    patternId: 'cheer_uniform',
+    primary: { base: '#ffffff', shadow: '#dce2eb', light: '#ffffff' },
+    accent: { base: '#e84863', shadow: '#bd2b44', light: '#ff7d93' },
+    secondary: { base: '#3d68b8', shadow: '#244585', light: '#628ee0' },
+    legRamp: { base: '#e84863', shadow: '#bd2b44', light: '#ff7d93' },
+  },
+  {
+    id: 40,
+    name: 'Rain Poncho & Boots',
+    rarity: 'common',
+    unlockLevel: 3,
+    kind: 'poncho',
+    patternId: 'rain_poncho_boots',
+    primary: { base: '#f5cc3b', shadow: '#cfa51b', light: '#ffe378' },
+    accent: { base: '#fff7c2', shadow: '#e0d489', light: '#ffffff' },
+    legRamp: { base: '#3d4554', shadow: '#242933', light: '#5a6478' },
   },
 ];
 
@@ -2030,11 +2435,13 @@ const SLOT_ORDER: readonly LookSlot[] = [
 ];
 
 /**
- * Slots are packed as mixed-radix digits, not fixed bit fields: the catalogs
- * outgrew the 32 bits the old layout had. The whole look still fits in one
- * safe integer (and even in a signed 32-bit int).
+ * Fixed radix for every slot. Catalogs may grow up to 64 entries without
+ * changing how an existing look is packed. 64^7 = 2^42, a safe integer.
  */
-export const MAX_LOOK = SLOT_ORDER.reduce((acc, slot) => acc * lookSlotItems(slot).length, 1) - 1;
+export const LOOK_RADIX = 64;
+
+/** Highest value the seven-digit packing can hold. */
+export const MAX_LOOK = LOOK_RADIX ** SLOT_ORDER.length - 1;
 
 export const LOOK_SLOTS: readonly { slot: LookSlot; label: string }[] = [
   { slot: 'skin', label: 'SKIN' },
@@ -2070,7 +2477,7 @@ export function encodeLook(look: Partial<Look>): number {
   for (const slot of SLOT_ORDER) {
     const items = lookSlotItems(slot);
     const value = clampIndex(look[slot] ?? 0, items.length - 1);
-    packed = packed * items.length + value;
+    packed = packed * LOOK_RADIX + value;
   }
   return packed;
 }
@@ -2084,8 +2491,8 @@ export function decodeLook(value: number): Look {
   for (let i = SLOT_ORDER.length - 1; i >= 0; i -= 1) {
     const slot = SLOT_ORDER[i]!;
     const items = lookSlotItems(slot);
-    out[slot] = Math.min(items.length - 1, remaining % items.length);
-    remaining = Math.floor(remaining / items.length);
+    out[slot] = Math.min(items.length - 1, remaining % LOOK_RADIX);
+    remaining = Math.floor(remaining / LOOK_RADIX);
   }
   return out;
 }

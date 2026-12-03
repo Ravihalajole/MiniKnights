@@ -13,7 +13,7 @@ import {
 } from '@shared';
 import { C } from '../art/palette';
 import { ART_INV } from '../art/pixel';
-import { FRAMES, PLAYER_DISPLAY_SCALE, PLAYER_SHADOW_Y, ensurePlayerLook, playerKey, weaponKey } from '../art/sprites';
+import { FRAMES, PLAYER_DISPLAY_SCALE, PLAYER_ORIGIN_Y, PLAYER_SHADOW_Y, ensurePlayerLook, playerKey, weaponKey } from '../art/sprites';
 import { IDLE_FRAME_TIME, frameTime } from '../art/anim';
 import { Sfx } from '../audio/sfx';
 import { buzz } from '../haptics';
@@ -110,6 +110,7 @@ export class NetView {
       const sprite = this.scene.add
         .sprite(e[2], e[3], playerKey('down', 'idle', 0, look))
         .setScale(PLAYER_DISPLAY_SCALE)
+        .setOrigin(0.5, PLAYER_ORIGIN_Y)
         .setDepth(15);
       const weapon = this.scene.add
         .image(e[2], e[3], weaponKey('pistol'))

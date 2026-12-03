@@ -17,6 +17,7 @@ import { FRAMES, paintLookThumb, paintPlayerPreview } from '../art/sprites';
 import { Sfx } from '../audio/sfx';
 import { session } from '../net/Session';
 import { loadProfile, profileLevel, saveProfile } from '../profile';
+import { loadSettings } from '../settings';
 import { drawIcon, iconButton } from '../ui/icons';
 import { button, label, panel } from '../ui/theme';
 import { centerUiCamera, uiWidth } from '../view';
@@ -63,7 +64,8 @@ export class InventoryScene extends Phaser.Scene {
 
   create(data: { from?: string } = {}): void {
     this.from = data.from ?? 'Menu';
-    this.level = profileLevel();
+    // The hidden developer unlock treats every cosmetic as level 1.
+    this.level = loadSettings().devUnlock ? 999 : profileLevel();
     this.savedLook = loadProfile().look;
     this.previewLook = this.savedLook;
     this.previewKeys = [];

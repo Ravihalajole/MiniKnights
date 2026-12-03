@@ -1,4 +1,5 @@
 import {
+  DEFAULT_LOOK,
   DEFAULT_LOOK_ID,
   MAX_NAME_LENGTH,
   clampLookToLevel,
@@ -9,7 +10,9 @@ import {
   matchXp,
   sanitizeSkill,
   type Look,
+  type LookSlot,
 } from '@shared';
+import { loadSettings } from './settings';
 
 export interface ProfileStats {
   /** Finished online matches. */
@@ -65,7 +68,9 @@ const LEGACY_NAME_KEY = 'mk.name.v1';
 /** One-shot flag for the 0.9.2 move from the old all-zero (pack) default. */
 const LOOK_DEFAULT_KEY = 'mk.lookDefault.v1';
 /** Marks saves whose packed look uses the mixed-radix layout. */
-const LOOK_SCHEMA_KEY = 'mk.lookSchema.v2';
+const LOOK_SCHEMA_V2_KEY = 'mk.lookSchema.v2';
+/** Marks saves whose packed look uses the fixed-radix layout. */
+const LOOK_SCHEMA_KEY = 'mk.lookSchema.v3';
 export const HISTORY_LIMIT = 20;
 
 const EMPTY_STATS: ProfileStats = {
@@ -149,10 +154,12 @@ export function sanitizeProfile(input: unknown): Profile {
     : typeof look === 'number'
       ? encodeLook(decodeLook(look))
       : DEFAULT_LOOK_ID;
+  const devUnlock = loadSettings().devUnlock;
   return {
     name: sanitizeProfileName(raw['name']),
-    // A tampered save must not wear cosmetics above its level.
-    look: clampLookToLevel(packed, levelInfo(stats.xp).level),
+    // A tampered save must not wear cosmetics above its level, unless the
+    // hidden developer unlock is on for testing.
+    look: devUnlock ? packed : clampLookToLevel(packed, levelInfo(stats.xp).level),
     skill: sanitizeSkill(raw['skill']),
     stats,
     history: sanitizeHistory(raw['history']),
@@ -177,6 +184,29 @@ function decodeLegacyLook(value: unknown): Look {
   };
 }
 
+/** Catalog sizes when the short-lived mixed-radix layout was in use. */
+const V2_RADICES: readonly (readonly [LookSlot, number])[] = [
+  ['skin', 39],
+  ['outfit', 6],
+  ['headwear', 39],
+  ['face', 39],
+  ['back', 39],
+  ['accessory', 31],
+  ['trail', 5],
+];
+
+/** Decode a 0.9.3 mixed-radix look so those saves survive the fixed-radix move. */
+function decodeV2Look(value: unknown): Look {
+  let remaining = typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0;
+  const out: Look = { ...DEFAULT_LOOK };
+  for (let i = V2_RADICES.length - 1; i >= 0; i -= 1) {
+    const [slot, radix] = V2_RADICES[i]!;
+    out[slot] = remaining % radix;
+    remaining = Math.floor(remaining / radix);
+  }
+  return out;
+}
+
 export function loadProfile(): Profile {
   if (cache) return cache;
   try {
@@ -186,7 +216,12 @@ export function loadProfile(): Profile {
       if (!localStorage.getItem(LOOK_SCHEMA_KEY)) {
         if (parsed !== null && typeof parsed === 'object') {
           const record = parsed as Record<string, unknown>;
-          record['look'] = encodeLook(decodeLegacyLook(record['look']));
+          // v2 saves carry the short-lived mixed-radix layout; anything older
+          // still uses the original fixed bit fields.
+          const look = localStorage.getItem(LOOK_SCHEMA_V2_KEY)
+            ? decodeV2Look(record['look'])
+            : decodeLegacyLook(record['look']);
+          record['look'] = encodeLook(look);
         }
         localStorage.setItem(LOOK_SCHEMA_KEY, '1');
       }

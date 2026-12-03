@@ -20,6 +20,10 @@ export interface Settings {
   haptics: boolean;
   /** Per-button nudge from its default slot, in design pixels. */
   controlOffsets: ControlOffsets;
+  /** Hidden developer option: the DEV panel has been revealed. */
+  devRevealed: boolean;
+  /** Hidden developer option: ignore cosmetic level locks. */
+  devUnlock: boolean;
 }
 
 const KEY = 'mk.settings.v1';
@@ -37,6 +41,8 @@ const DEFAULTS: Settings = {
   aimAssist: true,
   haptics: true,
   controlOffsets: {},
+  devRevealed: false,
+  devUnlock: false,
 };
 
 let cache: Settings | null = null;
@@ -56,6 +62,8 @@ export function sanitizeSettings(input: Partial<Settings>): Settings {
   merged.fireRadius = clamp(merged.fireRadius, MIN_FIRE_RANGE, MAX_FIRE_RANGE);
   merged.aimAssist = Boolean(merged.aimAssist);
   merged.haptics = Boolean(merged.haptics);
+  merged.devRevealed = Boolean(merged.devRevealed);
+  merged.devUnlock = Boolean(merged.devUnlock);
   merged.controlOffsets = sanitizeOffsets(merged.controlOffsets);
   return merged;
 }

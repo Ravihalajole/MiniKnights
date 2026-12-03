@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { FRAMES, PLAYER_DISPLAY_SCALE, PLAYER_SHADOW_Y, ensurePlayerLook, playerKey, weaponKey, type AnimState, type Dir } from '../art/sprites';
+import { FRAMES, PLAYER_DISPLAY_SCALE, PLAYER_ORIGIN_Y, PLAYER_SHADOW_Y, ensurePlayerLook, playerKey, weaponKey, type AnimState, type Dir } from '../art/sprites';
 import { ART_INV } from '../art/pixel';
 import { IDLE_FRAME_TIME, frameTime } from '../art/anim';
 import type { Player } from './Player';
@@ -25,6 +25,7 @@ export class PlayerView {
     this.sprite = scene.add
       .sprite(x, y, playerKey('down', 'idle', 0, look))
       .setScale(PLAYER_DISPLAY_SCALE)
+      .setOrigin(0.5, PLAYER_ORIGIN_Y)
       .setDepth(15);
     this.weaponSprite = scene.add
       .image(x, y, weaponKey('pistol'))

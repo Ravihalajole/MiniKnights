@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { MAX_DAMAGE_NUMBERS, MAX_PARTICLES, RENDER_SCALE } from '@shared';
 import { C } from '../art/palette';
 import { ART_INV } from '../art/pixel';
+import { PLAYER_ORIGIN_Y } from '../art/sprites';
 import { qualityConfig } from '../quality';
 import { loadSettings } from '../settings';
 
@@ -229,6 +230,7 @@ export class Juice {
       .setTint(tint)
       .setAlpha(0.5)
       .setScale(ART_INV)
+      .setOrigin(0.5, PLAYER_ORIGIN_Y)
       .setDepth(18);
     this.scene.tweens.add({ targets: img, alpha: 0, duration: 180, onComplete: () => img.destroy() });
   }

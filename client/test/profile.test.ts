@@ -48,6 +48,43 @@ describe('profile storage', () => {
     expect(loadProfile().look).toBe(0);
   });
 
+  it('migrates the old bit-field look and drops the retired held slot', () => {
+    const legacy = 3 | (2 << 6) | (4 << 10) | (1 << 14) | (2 << 20) | (3 << 24) | (2 << 28);
+    store.set('mk.profile.v1', JSON.stringify({ name: 'Vet', look: legacy, stats: { xp: 10_000_000 } }));
+    const loaded = loadProfile();
+    expect(decodeLook(loaded.look)).toMatchObject({
+      skin: 3,
+      outfit: 2,
+      headwear: 4,
+      face: 1,
+      back: 2,
+      accessory: 0,
+      trail: 2,
+    });
+    expect(store.get('mk.lookSchema.v3')).toBe('1');
+  });
+
+  it('migrates a 0.9.3 mixed-radix look to the fixed-radix layout', () => {
+    // [skin, outfit, headwear, face, back, accessory, trail] with the old sizes.
+    let v2 = 0;
+    for (const [value, radix] of [[0, 39], [1, 6], [0, 39], [0, 39], [5, 39], [0, 31], [0, 5]]) {
+      v2 = v2 * (radix as number) + (value as number);
+    }
+    store.set('mk.lookSchema.v2', '1');
+    store.set('mk.profile.v1', JSON.stringify({ name: 'Vet', look: v2, stats: { xp: 0 } }));
+    const loaded = loadProfile();
+    expect(decodeLook(loaded.look)).toMatchObject({
+      skin: 0,
+      outfit: 1,
+      headwear: 0,
+      face: 0,
+      back: 5,
+      accessory: 0,
+      trail: 0,
+    });
+    expect(store.get('mk.lookSchema.v3')).toBe('1');
+  });
+
   it('sanitises names, looks and stats', () => {
     expect(sanitizeProfileName('  Sir\u0000  Knight  ')).toBe('Sir Knight');
     expect(sanitizeProfileName('x'.repeat(40)).length).toBe(12);

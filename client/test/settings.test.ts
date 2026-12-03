@@ -36,6 +36,13 @@ describe('control settings sanitising', () => {
     expect(sanitizeSettings({ aimAssist: 0 as unknown as boolean }).aimAssist).toBe(false);
   });
 
+  it('keeps the hidden developer flags off by default', () => {
+    expect(sanitizeSettings({}).devRevealed).toBe(false);
+    expect(sanitizeSettings({}).devUnlock).toBe(false);
+    expect(sanitizeSettings({ devRevealed: true }).devRevealed).toBe(true);
+    expect(sanitizeSettings({ devUnlock: 0 as unknown as boolean }).devUnlock).toBe(false);
+  });
+
   it('sanitises per-button offsets', () => {
     const kept = sanitizeSettings({ controlOffsets: { dash: { x: 12, y: -8 } } });
     expect(kept.controlOffsets).toEqual({ dash: { x: 12, y: -8 } });

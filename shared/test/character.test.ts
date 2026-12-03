@@ -6,6 +6,7 @@ import {
   FACES,
   LOOK_SLOTS,
   MAX_LOOK,
+  OUTFITS,
   SKILLS,
   clampLookToLevel,
   decodeLook,
@@ -113,6 +114,12 @@ describe('layered looks', () => {
     expect(SKINS).toHaveLength(39);
     expect(SKINS.filter((skin) => skin.patternId !== undefined)).toHaveLength(33);
     for (const skin of SKINS) expect(skin.name).toBeTruthy();
+  });
+
+  it('ships the six built-in outfits plus 35 detailed outfits', () => {
+    expect(OUTFITS).toHaveLength(41);
+    expect(OUTFITS.filter((outfit) => outfit.patternId !== undefined)).toHaveLength(35);
+    for (const outfit of OUTFITS) expect(outfit.name).toBeTruthy();
   });
 
   it('ships the six built-in faces plus 33 detailed faces', () => {

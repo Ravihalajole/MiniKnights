@@ -14,7 +14,7 @@ import {
   type S2C,
 } from '@shared';
 import { C, css } from '../art/palette';
-import { PLAYER_UI_SCALE, ensurePlayerLook, playerKey } from '../art/sprites';
+import { PLAYER_ORIGIN_Y, PLAYER_UI_SCALE, ensurePlayerLook, playerKey } from '../art/sprites';
 import { Sfx } from '../audio/sfx';
 import { saveProfile } from '../profile';
 import { session } from '../net/Session';
@@ -267,7 +267,10 @@ export class LobbyScene extends Phaser.Scene {
 
     ensurePlayerLook(this, p.look ?? DEFAULT_LOOK_ID);
     this.list.add(
-      this.add.image(858, y + 18, playerKey('down', 'idle', 0, p.look ?? DEFAULT_LOOK_ID)).setScale(0.92 * PLAYER_UI_SCALE),
+      this.add
+        .image(858, y + 18, playerKey('down', 'idle', 0, p.look ?? DEFAULT_LOOK_ID))
+        .setScale(0.92 * PLAYER_UI_SCALE)
+        .setOrigin(0.5, PLAYER_ORIGIN_Y),
     );
 
     const name = `${p.name}${p.id === selfId ? ' (YOU)' : ''}`;

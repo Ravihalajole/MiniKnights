@@ -4,6 +4,7 @@ import { C } from '../art/palette';
 import { Sfx } from '../audio/sfx';
 import { buzz } from '../haptics';
 import { applyTouchSettings } from '../input/TouchControls';
+import { saveProfile } from '../profile';
 import { loadSettings, saveSettings, type Settings } from '../settings';
 import { iconButton } from '../ui/icons';
 import { button, label, panel, textStyle } from '../ui/theme';
@@ -34,6 +35,7 @@ interface Option<T> {
 export class SettingsScene extends Phaser.Scene {
   private from = 'Menu';
   private tab: Tab = 'audio';
+  private devTaps = 0;
 
   constructor() {
     super('Settings');
@@ -257,8 +259,23 @@ export class SettingsScene extends Phaser.Scene {
   }
 
   private drawAbout(x: number, y: number): void {
+    const s = loadSettings();
     label(this, x + 24, y + 18, 'ABOUT', { size: 18, color: C.gold, bold: true, letterSpacing: 3 });
-    label(this, x + 24, y + 58, `MINIKNIGHTS  v${GAME_VERSION}`, { size: 16, color: C.bone, bold: true });
+    const version = label(this, x + 24, y + 58, `MINIKNIGHTS  v${GAME_VERSION}`, {
+      size: 16,
+      color: C.bone,
+      bold: true,
+    });
+    // Hidden developer reveal: tap the version line seven times.
+    version.setInteractive({ useHandCursor: true });
+    version.on('pointerdown', () => {
+      this.devTaps += 1;
+      if (this.devTaps < 7) return;
+      this.devTaps = 0;
+      Sfx.play('ui_confirm');
+      saveSettings({ devRevealed: true });
+      this.scene.restart({ from: this.from, tab: this.tab });
+    });
     label(this, x + 24, y + 86, 'One body, many looks.', { size: 11, color: C.silver });
 
     const lines = [
@@ -274,7 +291,22 @@ export class SettingsScene extends Phaser.Scene {
       label(this, x + 24, y + 128 + i * 20, line, { size: 10, color: i === 0 ? C.silver : C.steel });
     });
 
-    label(this, x + 24, y + 350, 'SAVED ON THIS PHONE', {
+    if (s.devRevealed) {
+      this.row(x + 24, y + 282, 'DEVELOPER');
+      this.options(x + 250, y + 282, [
+        { label: 'OFF', value: false },
+        { label: 'ON', value: true },
+      ], s.devUnlock, (value) => this.set({ devUnlock: value }));
+      label(
+        this,
+        x + 24,
+        y + 326,
+        'UNLOCK ALL: every cosmetic can be equipped regardless of level.',
+        { size: 9, color: s.devUnlock ? C.gold : C.steel },
+      ).setWordWrapWidth(w(x) - 48);
+    }
+
+    label(this, x + 24, y + 366, 'SAVED ON THIS PHONE', {
       size: 9,
       color: C.steel,
       letterSpacing: 1,
@@ -319,6 +351,8 @@ export class SettingsScene extends Phaser.Scene {
 
   private set(patch: Partial<Settings>): void {
     saveSettings(patch);
+    // Turning the developer unlock off drops any above-level cosmetics again.
+    if (patch.devUnlock === false) saveProfile({});
     applyTouchSettings();
     if (patch.muted === false) Sfx.setMuted(false);
     if (patch.volume !== undefined) Sfx.setVolume(patch.volume);

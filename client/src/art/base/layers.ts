@@ -27,6 +27,7 @@ import { asDetailedFace, getFaceRenderer } from './faceDetails';
 import { asDetailedHair, getHairRenderer } from './hairDetails';
 import { asDetailedBack, getBackRenderer } from './backDetails';
 import { asDetailedAccessory, getAccessoryRenderer } from './accessoryDetails';
+import { asDetailedOutfit, getOutfitRenderer } from './outfitDetails';
 import './skinDetailsBatch1';
 import './skinDetailsBatch2';
 import './skinDetailsBatch3';
@@ -46,6 +47,9 @@ import './backDetailsBatch4';
 import './accessoryDetailsBatch1';
 import './accessoryDetailsBatch2';
 import './accessoryDetailsBatch3';
+import './outfitDetailsBatch1';
+import './outfitDetailsBatch2';
+import './outfitDetailsBatch3';
 
 export type LayerFn = (
   ctx: CanvasRenderingContext2D,
@@ -221,7 +225,7 @@ export const layerSkinBack: LayerFn = (ctx, skeleton, palette, look, dir) => {
 };
 
 // 3. Legs & feet
-export const layerLegsFeet: LayerFn = (ctx, skeleton, palette, _look, dir) => {
+export const layerLegsFeet: LayerFn = (ctx, skeleton, palette, look, dir) => {
   const o = palette.outline;
   if (dir === 'side') {
     // Far leg slightly darker for clear silhouette separation
@@ -272,11 +276,18 @@ export const layerLegsFeet: LayerFn = (ctx, skeleton, palette, _look, dir) => {
       dir
     );
   }
+
+  // Detailed outfits paint trousers, skirts and boots over the bare legs.
+  const outfit = getOutfit(look.outfit);
+  const renderer = getOutfitRenderer(outfit.patternId);
+  renderer?.drawLegs?.(ctx, skeleton, asDetailedOutfit(outfit)!, palette, dir);
 };
 
 // 4. Torso & outfit
 export const layerTorsoOutfit: LayerFn = (ctx, skeleton, palette, look, dir) => {
   const outfit = getOutfit(look.outfit);
+  // Detailed outfits own the torso pass (see layerOutfitDetails).
+  if (getOutfitRenderer(outfit.patternId) !== undefined) return;
   const o = palette.outline;
   const cx = skeleton.torsoCenter.x;
   const topY = skeleton.torsoTop.y;
@@ -391,6 +402,16 @@ function drawSingleArm(
   drawCelEllipse(ctx, hx, hy, 2.35, 2.15, ramp, outline, 1.05);
 }
 
+function drawSingleHand(
+  ctx: CanvasRenderingContext2D,
+  hx: number,
+  hy: number,
+  ramp: ToneRamp,
+  outline: string
+): void {
+  drawCelEllipse(ctx, hx, hy, 2.35, 2.15, ramp, outline, 1.05);
+}
+
 // 5b. Detailed skin torso overlay (zippers, collars, cuffs, buttons)
 export const layerSkinTorsoOverlay: LayerFn = (ctx, skeleton, palette, look, dir) => {
   const skin = asDetailedSkin(getSkin(look.skin));
@@ -431,6 +452,27 @@ export const layerArmsHands: LayerFn = (ctx, skeleton, palette, _look, dir) => {
       palette.body,
       o
     );
+  }
+};
+
+// 6b. Detailed outfit torso and sleeves, drawn over the bare arms.
+export const layerOutfitDetails: LayerFn = (ctx, skeleton, palette, look, dir) => {
+  const outfit = getOutfit(look.outfit);
+  const renderer = getOutfitRenderer(outfit.patternId);
+  if (renderer === undefined) return;
+  renderer.drawTorsoAndArms(ctx, skeleton, asDetailedOutfit(outfit)!, palette, dir);
+};
+
+// 6c. Keep the mitten hands on top of long sleeves and jacket torsos.
+export const layerHands: LayerFn = (ctx, skeleton, palette, look, dir) => {
+  const outfit = getOutfit(look.outfit);
+  if (getOutfitRenderer(outfit.patternId) === undefined) return;
+  const o = palette.outline;
+  if (dir === 'side') {
+    drawSingleHand(ctx, skeleton.rightHand.x, skeleton.rightHand.y, palette.body, o);
+  } else {
+    drawSingleHand(ctx, skeleton.leftHand.x, skeleton.leftHand.y, palette.body, o);
+    drawSingleHand(ctx, skeleton.rightHand.x, skeleton.rightHand.y, palette.body, o);
   }
 };
 
@@ -799,6 +841,8 @@ const LAYERS_FRONT_OR_SIDE: readonly LayerFn[] = [
   layerTorsoOutfit,
   layerHarness,
   layerArmsHands,
+  layerOutfitDetails,
+  layerHands,
   layerHead,
   layerFace,
   layerHeadwear,
@@ -815,6 +859,8 @@ const LAYERS_UP: readonly LayerFn[] = [
   layerHarness,
   layerSkinTorsoOverlay,
   layerArmsHands,
+  layerOutfitDetails,
+  layerHands,
   layerAccessoryBack,
   layerBackAccessory,
   layerHairBack,

@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { DASH_COOLDOWN, VIEW_H, VIEW_W, WEAPONS, getSkill } from '@shared';
 import { C, css } from '../art/palette';
-import { PLAYER_UI_SCALE, ensurePlayerLook, playerKey } from '../art/sprites';
+import { PLAYER_ORIGIN_Y, PLAYER_UI_SCALE, ensurePlayerLook, playerKey } from '../art/sprites';
 import { Minimap } from '../game/Minimap';
 import { TouchControls } from '../input/TouchControls';
 import { label, panel, textStyle } from '../ui/theme';
@@ -50,6 +50,7 @@ export class HudScene extends Phaser.Scene {
     this.add
       .image(46, 50, playerKey('down', 'idle', 0, look))
       .setScale(1.45 * PLAYER_UI_SCALE)
+      .setOrigin(0.5, PLAYER_ORIGIN_Y)
       .setDepth(2);
     label(this, 78, 24, skill.name.toUpperCase(), {
       size: 13,

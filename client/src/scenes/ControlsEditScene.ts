@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { VIEW_H, VIEW_W } from '@shared';
 import { C } from '../art/palette';
-import { PLAYER_DISPLAY_SCALE, ensurePlayerLook, playerKey } from '../art/sprites';
+import { PLAYER_DISPLAY_SCALE, PLAYER_ORIGIN_Y, ensurePlayerLook, playerKey } from '../art/sprites';
 import { ART_INV } from '../art/pixel';
 import { Sfx } from '../audio/sfx';
 import { applyTouchSettings } from '../input/TouchControls';
@@ -110,6 +110,7 @@ export class ControlsEditScene extends Phaser.Scene {
     this.add
       .image(VIEW_W / 2, VIEW_H / 2 + 40, playerKey('down', 'idle', 0, look))
       .setScale(PLAYER_DISPLAY_SCALE)
+      .setOrigin(0.5, PLAYER_ORIGIN_Y)
       .setDepth(-1);
   }
 

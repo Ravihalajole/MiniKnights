@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { VIEW_H, VIEW_W, getSkill, type ChoiceItem, type DungeonFloor } from '@shared';
 import { C, css } from '../art/palette';
-import { PLAYER_UI_SCALE, ensurePlayerLook, playerKey } from '../art/sprites';
+import { PLAYER_ORIGIN_Y, PLAYER_UI_SCALE, ensurePlayerLook, playerKey } from '../art/sprites';
 import { TouchControls } from '../input/TouchControls';
 import { session } from '../net/Session';
 import { button, label, panel } from '../ui/theme';
@@ -61,7 +61,11 @@ export class CoopHudScene extends Phaser.Scene {
     const look = this.gameScene.look;
     panel(this, 18, 16, 274, 74, C.ink, 0.86);
     ensurePlayerLook(this, look);
-    this.add.image(46, 52, playerKey('down', 'idle', 0, look)).setScale(1.45 * PLAYER_UI_SCALE).setDepth(2);
+    this.add
+      .image(46, 52, playerKey('down', 'idle', 0, look))
+      .setScale(1.45 * PLAYER_UI_SCALE)
+      .setOrigin(0.5, PLAYER_ORIGIN_Y)
+      .setDepth(2);
     label(this, 78, 24, skill.name.toUpperCase(), { size: 13, color: C.gold, bold: true, letterSpacing: 1 });
     this.hpText = label(this, 278, 22, '', { size: 9, color: C.bone, align: 'right' }).setOrigin(1, 0);
     this.hpBar = this.add.graphics();

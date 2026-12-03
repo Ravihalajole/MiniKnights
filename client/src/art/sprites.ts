@@ -17,6 +17,14 @@ const GROUND = 44;
  * sheet. The world still treats the figure as 48 units tall.
  */
 export const PLAYER_GRID = 48;
+/**
+ * Tall hats and hair (traffic cone, spiral curl, propeller beanie…) reach
+ * about seven grid units above the 48×48 design box. Frames keep that headroom
+ * so nothing is clipped; the extra pixels sit above the original grid and do
+ * not move the feet.
+ */
+export const PLAYER_TOP_PAD = 10;
+export const PLAYER_FRAME_H = PLAYER_GRID + PLAYER_TOP_PAD;
 /** Storage multiplier for the animation frames. */
 export const PLAYER_FRAME_SCALE = RENDER_SCALE;
 /** Storage multiplier for the large profile portrait (3× design, then denser). */
@@ -25,6 +33,11 @@ export const PLAYER_FRAME_TEX = Math.round(PLAYER_GRID * PLAYER_FRAME_SCALE);
 export const PLAYER_TEX = Math.round(PLAYER_GRID * PLAYER_ART_SCALE);
 export const PLAYER_WORLD_PX = 48;
 export const PLAYER_DISPLAY_SCALE = PLAYER_WORLD_PX / PLAYER_FRAME_TEX;
+/**
+ * Origin Y that keeps the body centred on the original grid despite the extra
+ * top padding: grid y=24 is the old texture centre.
+ */
+export const PLAYER_ORIGIN_Y = (PLAYER_GRID / 2 + PLAYER_TOP_PAD) / PLAYER_FRAME_H;
 /** World-space offset from the sprite centre down to the boot soles. */
 export const PLAYER_SHADOW_Y = GROUND - PLAYER_GRID / 2;
 /** Legacy 32-unit scale: UI code multiplies its old pixel targets by this. */
@@ -47,8 +60,9 @@ function paintFrame(scene: Phaser.Scene, look: Look, lookValue: number, dir: Dir
     scene,
     playerKey(dir, state, frame, lookValue),
     PLAYER_GRID,
-    PLAYER_GRID,
+    PLAYER_FRAME_H,
     (ctx) => {
+      ctx.translate(0, PLAYER_TOP_PAD);
       drawBaseCharacter(ctx, { dir, state, frame, look });
     },
     { artScale: PLAYER_FRAME_SCALE, superSample: 2 },
@@ -85,8 +99,9 @@ export function paintPlayerPreview(scene: Phaser.Scene, lookValue: number, frame
     scene,
     key,
     PLAYER_GRID,
-    PLAYER_GRID,
+    PLAYER_FRAME_H,
     (ctx) => {
+      ctx.translate(0, PLAYER_TOP_PAD);
       drawBaseCharacter(ctx, { dir: 'down', state: 'idle', frame, look });
     },
     { artScale: PLAYER_ART_SCALE, superSample: 2 },
@@ -103,12 +118,17 @@ export function paintLookThumb(scene: Phaser.Scene, lookValue: number, dir: Dir 
   const key = `th_${packed}_${dir}`;
   if (scene.textures.exists(key)) return key;
   const look = resolveLook(packed);
+  // Thumbnails are square; shrink about the boot line so tall hats still fit.
+  const fit = PLAYER_GRID / PLAYER_FRAME_H;
   makeTexture(
     scene,
     key,
     PLAYER_GRID,
     PLAYER_GRID,
     (ctx) => {
+      ctx.translate(0, PLAYER_GRID);
+      ctx.scale(fit, fit);
+      ctx.translate(0, -PLAYER_GRID);
       drawBaseCharacter(ctx, { dir, state: 'idle', frame: 0, look });
     },
     { artScale: 3, superSample: 2 },

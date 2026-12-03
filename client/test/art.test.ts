@@ -34,6 +34,7 @@ class FakeContext {
   lineTo(): void {}
   quadraticCurveTo(): void {}
   bezierCurveTo(): void {}
+  strokeRect(): void {}
   closePath(): void {}
   clip(): void {}
   rotate(): void {}
