@@ -35,6 +35,7 @@ export function makeFighter(p: PlayerEnt): Fighter {
     chasmCd: 0,
     padCd: 0,
     teleportHold: 0,
+    history: [],
   };
 }
 
@@ -101,4 +102,5 @@ export function resetBody(f: Fighter, spawn: { x: number; y: number }): void {
   f.chasmCd = 0;
   f.padCd = 0;
   f.teleportHold = 0;
+  f.history = [];
 }

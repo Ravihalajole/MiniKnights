@@ -34,6 +34,8 @@ export interface Fighter {
   chasmCd: number;
   padCd: number;
   teleportHold: number;
+  /** Recent authoritative positions, used to rewind targets for lag compensation. */
+  history: { t: number; x: number; y: number }[];
 }
 
 export interface Bullet {
@@ -50,6 +52,8 @@ export interface Bullet {
   pierce: number;
   ricochet: boolean;
   color: number;
+  /** Shooter's reported view lag at fire time, in ms. */
+  lag: number;
 }
 
 export interface FirePatch {
@@ -116,6 +120,8 @@ export interface ArenaHost {
   center: { x: number; y: number };
   fighterById(id: number): Fighter | undefined;
   aliveFighters(): Fighter[];
+  /** Where this fighter was `lagMs` ago; used to rewind targets for a shot. */
+  positionAt(f: Fighter, lagMs: number): { x: number; y: number };
   /** Concealed by a bush: not visible to, or aim-assistable by, other players. */
   isHidden(f: Fighter): boolean;
   weaponOf(f: Fighter): WeaponDef;

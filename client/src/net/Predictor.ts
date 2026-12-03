@@ -43,12 +43,19 @@ export class Predictor {
   /** Visual-only correction so a small reconciliation error glides instead of snapping. */
   private visualX = 0;
   private visualY = 0;
+  /** Body position before the last fixed step, used to smooth the 30 Hz staircase. */
+  private prevX: number;
+  private prevY: number;
+  /** Fraction of a tick elapsed since that step. */
+  private alpha = 1;
 
   constructor(map: MapDef, x: number, y: number, speed: number) {
     this.collision = isDungeon(map) ? makeDungeonCollision(map) : makeMapCollision(map);
     this.body = makeBody(x, y);
     this.spawnX = x;
     this.spawnY = y;
+    this.prevX = x;
+    this.prevY = y;
     this.speed = speed;
   }
 
@@ -59,6 +66,26 @@ export class Predictor {
     this.spawnY = y;
     this.visualX = 0;
     this.visualY = 0;
+    this.prevX = x;
+    this.prevY = y;
+    this.alpha = 1;
+  }
+
+  /**
+   * Render between the previous and current fixed step. At 60 fps the body only
+   * moves on every other frame, which reads as a staircase; blending the two
+   * steps hides it without the full tick of delay a fixed interpolation adds.
+   */
+  setRenderAlpha(alpha: number): void {
+    this.alpha = Math.max(0, Math.min(1, alpha));
+  }
+
+  /** Collapse the smoothing window after a frame ran more than one tick. */
+  afterSteps(steps: number): void {
+    if (steps > 1) {
+      this.prevX = this.body.x;
+      this.prevY = this.body.y;
+    }
   }
 
   /** Match the server's effective speed (perks, blessings, hazard slow). */
@@ -77,6 +104,8 @@ export class Predictor {
     if (!this.alive) return;
     this.pending.push(cmd);
     if (this.pending.length > MAX_PENDING) this.pending.shift();
+    this.prevX = this.body.x;
+    this.prevY = this.body.y;
     stepBody(
       this.body,
       { mx: cmd.mx, my: cmd.my, dash: (cmd.btn & BTN.DASH) !== 0 },
@@ -91,13 +120,13 @@ export class Predictor {
     this.pending = [];
   }
 
-  /** Where the local sprite should be drawn: predicted body plus the decaying error. */
+  /** Where the local sprite should be drawn: smoothed body plus the decaying error. */
   get renderX(): number {
-    return this.body.x + this.visualX;
+    return this.prevX + (this.body.x - this.prevX) * this.alpha + this.visualX;
   }
 
   get renderY(): number {
-    return this.body.y + this.visualY;
+    return this.prevY + (this.body.y - this.prevY) * this.alpha + this.visualY;
   }
 
   /** Ease the visual correction out over roughly 50 ms. */
@@ -122,6 +151,10 @@ export class Predictor {
   ): void {
     const beforeX = this.body.x;
     const beforeY = this.body.y;
+    // Where the sprite was actually drawn this frame, including the step blend.
+    const drawnX = this.prevX + (beforeX - this.prevX) * this.alpha;
+    const drawnY = this.prevY + (beforeY - this.prevY) * this.alpha;
+    const teleport = Math.hypot(x - beforeX, y - beforeY) > 80;
     this.pending = this.pending.filter((cmd) => cmd.seq > ack);
     this.body.x = x;
     this.body.y = y;
@@ -141,7 +174,14 @@ export class Predictor {
       this.body.vy = 0;
       this.visualX = 0;
       this.visualY = 0;
+      this.prevX = this.body.x;
+      this.prevY = this.body.y;
       return;
+    }
+    if (teleport) {
+      // A respawn or round reset should read as a hard cut, not a long slide.
+      this.visualX = 0;
+      this.visualY = 0;
     }
     for (const cmd of this.pending) {
       stepBody(
@@ -153,11 +193,14 @@ export class Predictor {
       );
     }
 
-    // Keep the drawn position where the player already saw it, then let
-    // decayVisual() ease it onto the corrected body. Large corrections (a
-    // respawn or round reset) still read as a snap rather than a long slide.
-    this.visualX += beforeX - this.body.x;
-    this.visualY += beforeY - this.body.y;
+    if (!teleport) {
+      // Keep the drawn position where the player already saw it, then let
+      // decayVisual() ease it onto the corrected body.
+      this.visualX += drawnX - this.body.x;
+      this.visualY += drawnY - this.body.y;
+    }
+    this.prevX = this.body.x;
+    this.prevY = this.body.y;
     const err = Math.hypot(this.visualX, this.visualY);
     const MAX_VISUAL_ERROR = 40;
     if (err > MAX_VISUAL_ERROR) {

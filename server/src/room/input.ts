@@ -1,3 +1,4 @@
+import { LAG_COMP_MAX_MS } from '@shared';
 import type { PlayerEnt } from './state';
 
 export interface InputCmd {
@@ -8,6 +9,8 @@ export interface InputCmd {
   ay: number;
   btn: number;
   dt: number;
+  /** Shooter's view lag in ms, used to rewind targets for hit resolution. */
+  lag?: number;
 }
 
 /**
@@ -46,5 +49,8 @@ export function takeInput(p: PlayerEnt): void {
   }
   const cmd = queue.shift()!;
   p.input = cmd;
+  if (typeof cmd.lag === 'number') {
+    p.lagMs = Math.max(0, Math.min(LAG_COMP_MAX_MS, cmd.lag));
+  }
   p.ackSeq = Math.max(p.ackSeq, cmd.seq);
 }

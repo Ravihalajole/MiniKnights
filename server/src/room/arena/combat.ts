@@ -58,6 +58,7 @@ export function tryFire(host: ArenaHost, f: Fighter): void {
       pierce: w.pierce ?? 0,
       ricochet: hasPerk(f, 'ricochet'),
       color: w.color,
+      lag: f.p.lagMs,
     });
   }
   // A shot breaks bush concealment for a moment, as the rustle gives it away.
@@ -121,7 +122,11 @@ export function stepBullets(host: ArenaHost, dt: number): void {
     }
     for (const f of host.fighters) {
       if (f.p.id === b.owner || inShield(f)) continue;
-      const t = segmentCircle(x0, y0, x1, y1, f.p.body.x, f.p.body.y, PLAYER_RADIUS + 2);
+      // Resolve against the target's position as the shooter saw it. A
+      // projectile keeps the lag it was fired with, so the rewind follows the
+      // bullet across its flight instead of freezing the target at fire time.
+      const p = host.positionAt(f, b.lag);
+      const t = segmentCircle(x0, y0, x1, y1, p.x, p.y, PLAYER_RADIUS + 2);
       if (t !== null && t < bestT) {
         bestT = t;
         hitFighter = f;

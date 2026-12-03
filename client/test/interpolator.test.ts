@@ -38,13 +38,32 @@ describe('Interpolator', () => {
     expect(wrapped).toBe(true);
   });
 
-  it('extrapolates at most 90 ms when snapshots starve', () => {
+  it('extrapolates non-player bodies at most 90 ms when snapshots starve', () => {
     const it = new Interpolator();
-    const ent = makeEnt(2, ENT.Player, 0, 0, 100, 0, 0, 100, 100, 0, 0, 0);
+    const ent = makeEnt(2, ENT.Bullet, 0, 0, 100, 0, 0, 100, 100, 0, 0, 0);
     it.push({ tick: 1, time: 1000, ents: [ent] });
-    it.push({ tick: 2, time: 1100, ents: [makeEnt(2, ENT.Player, 100, 0, 100, 0, 0, 100, 100, 0, 0, 0)] });
+    it.push({ tick: 2, time: 1100, ents: [makeEnt(2, ENT.Bullet, 100, 0, 100, 0, 0, 100, 100, 0, 0, 0)] });
     const far = it.sample(1000 + 1000 + 100).get(2)!;
     expect(far[2]).toBeCloseTo(100 + 100 * 0.09, 3);
+  });
+
+  it('holds a player at its last known position instead of snapping back', () => {
+    const it = new Interpolator();
+    it.push({ tick: 1, time: 1000, ents: [player(2, 100, 100)] });
+    it.push({ tick: 2, time: 1100, ents: [player(2, 140, 100)] });
+    const far = it.sample(1000 + 1000 + 100).get(2)!;
+    expect(far[2]).toBe(140);
+  });
+
+  it('grows the buffer when snapshots arrive in a late burst', () => {
+    const it = new Interpolator();
+    // Three frames are held up for 100 ms, then arrive almost together.
+    it.push({ tick: 1, time: 1000, ents: [player(2, 0, 0)] }, 1000, 1000);
+    it.push({ tick: 2, time: 1033, ents: [player(2, 33, 0)] }, 1033, 1100);
+    it.push({ tick: 3, time: 1066, ents: [player(2, 66, 0)] }, 1066, 1101);
+    const base = it.delayFor(66);
+    expect(base).toBeGreaterThan(66);
+    expect(base).toBeLessThanOrEqual(160);
   });
 
   it('returns the only sample when the buffer is cold', () => {

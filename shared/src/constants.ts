@@ -30,10 +30,15 @@ export const DT = 1 / TICK_RATE;
 /**
  * Remote-entity render delay. Co-op snapshots arrive at 15 Hz, so a 100 ms
  * buffer keeps one future frame in hand. PvP snapshots arrive at 30 Hz, so
- * 66 ms is two frames and cuts the visible delay by a third.
+ * 83 ms is two and a half frames; the interpolator grows this automatically
+ * when snapshots arrive late, so jitter never turns into extrapolation.
  */
 export const INTERP_DELAY_MS = 100;
-export const PVP_INTERP_DELAY_MS = 66;
+export const PVP_INTERP_DELAY_MS = 83;
+/** Hard ceiling for the adaptive buffer. */
+export const INTERP_DELAY_MAX_MS = 160;
+/** Longest rewind the server applies when resolving a shot. */
+export const LAG_COMP_MAX_MS = 180;
 
 export const PLAYER_RADIUS = 11;
 export const PLAYER_MAX_HP = 100;

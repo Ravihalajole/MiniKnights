@@ -1,6 +1,6 @@
 {
   "name": "miniknights",
-  "version": "0.9.6",
+  "version": "0.9.7",
   "private": true,
   "type": "module",
   "description": "LAN multiplayer 2D action game for Android — procedural art, synthesized audio, authoritative Node server.",

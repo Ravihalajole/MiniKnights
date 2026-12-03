@@ -20,6 +20,7 @@ function player(id: number, skill: number, name: string): PlayerEnt {
     ready: true,
     connected: true,
     ping: 0,
+    lagMs: 0,
     slot: id - 1,
     conn: null,
     body: makeBody(0, 0),

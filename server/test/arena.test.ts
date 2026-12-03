@@ -28,6 +28,7 @@ function player(id: number, skill: number, name: string): PlayerEnt {
     ready: true,
     connected: true,
     ping: 0,
+    lagMs: 0,
     slot: id - 1,
     conn: null,
     body: makeBody(0, 0),
@@ -405,5 +406,122 @@ describe('ArenaMatch — bush stealth', () => {
     expect(visibleTo(match, ps[0]!, target.id)).toBe(true);
     match.time += BUSH_REVEAL_TIME + 0.01;
     expect(visibleTo(match, ps[0]!, target.id)).toBe(false);
+  });
+});
+
+describe('ArenaMatch — lag compensation', () => {
+  function clearLine(match: ArenaMatch, gap: number): { ax: number; ay: number; bx: number; by: number } {
+    const { width, height, tiles } = match.map;
+    for (let ty = 2; ty < height - 2; ty++) {
+      for (let tx = 2; tx < width - 2 - gap; tx++) {
+        let ok = true;
+        for (let i = 0; i <= gap; i++) {
+          if (tiles[ty * width + tx + i] !== Tile.Floor) {
+            ok = false;
+            break;
+          }
+        }
+        const ax = tx * TILE_SIZE + TILE_SIZE / 2;
+        const ay = ty * TILE_SIZE + TILE_SIZE / 2;
+        const bx = (tx + gap) * TILE_SIZE + TILE_SIZE / 2;
+        const blocked = match.props.some(
+          (p) =>
+            !p.dead &&
+            p.y < ay + 16 &&
+            p.y + p.h > ay - 16 &&
+            p.x < bx + 24 &&
+            p.x + p.w > ax - 24,
+        );
+        if (
+          ok &&
+          !blocked &&
+          match.collision.canOccupy(ax, ay) &&
+          match.collision.canOccupy(bx, ay)
+        ) {
+          return { ax, ay, bx, by: ay };
+        }
+      }
+    }
+    throw new Error('no clear line on this map');
+  }
+
+  function setup(): {
+    match: ArenaMatch;
+    a: PlayerEnt;
+    b: PlayerEnt;
+    old: { x: number; y: number };
+  } {
+    const ps = [player(1, 0, 'A'), player(2, 1, 'B')];
+    const match = new ArenaMatch(buildArena('foundry'), ps, 77, 0, 'foundry');
+    match.skipIntro();
+    const a = ps[0]!;
+    const b = ps[1]!;
+    const line = clearLine(match, 3);
+    a.body.x = line.ax;
+    a.body.y = line.ay;
+    b.body.x = line.bx;
+    b.body.y = line.by;
+    // Build enough history at the old spot for a 120 ms rewind.
+    for (let i = 0; i < 8; i++) match.step(DT);
+    const old = { x: b.body.x, y: b.body.y };
+    // Step aside so a naive current-position check would miss.
+    const offsets: [number, number][] = [
+      [200, -180], [200, 180], [-200, -180], [-200, 180],
+      [0, 220], [0, -220], [220, 0], [-220, 0],
+    ];
+    const { width, tiles } = match.map;
+    for (const [dx, dy] of offsets) {
+      const nx = old.x + dx;
+      const ny = old.y + dy;
+      const tx = Math.floor(nx / TILE_SIZE);
+      const ty = Math.floor(ny / TILE_SIZE);
+      if (tx < 0 || ty < 0 || tx >= width || ty >= match.map.height) continue;
+      if (tiles[ty * width + tx] !== Tile.Floor) continue;
+      if (!match.collision.canOccupy(nx, ny)) continue;
+      b.body.x = nx;
+      b.body.y = ny;
+      break;
+    }
+    return { match, a, b, old };
+  }
+
+  function fire(match: ArenaMatch, a: PlayerEnt, lagMs: number): void {
+    a.lagMs = lagMs;
+    match.queueInput(a, {
+      seq: 1,
+      mx: 0,
+      my: 0,
+      ax: 1,
+      ay: 0,
+      btn: BTN.FIRE,
+      dt: 1,
+      lag: lagMs,
+    });
+    a.lastInputAt = match.time;
+  }
+
+  it('rewinds a fighter to where it stood a moment ago', () => {
+    const { match, b, old } = setup();
+    const at = match.positionAt(match.fighterById(b.id)!, 120);
+    expect(at.x).toBeCloseTo(old.x, 0);
+    expect(at.y).toBeCloseTo(old.y, 0);
+  });
+
+  it('lands a shot that the shooter aimed at the old position', () => {
+    const { match, a, b } = setup();
+    const f = match.fighterById(b.id)!;
+    const hp = f.p.hp;
+    fire(match, a, 160);
+    for (let i = 0; i < 10; i++) match.step(DT);
+    expect(f.p.hp).toBeLessThan(hp);
+  });
+
+  it('misses without the rewind, proving the shot used the past position', () => {
+    const { match, a, b } = setup();
+    const f = match.fighterById(b.id)!;
+    const hp = f.p.hp;
+    fire(match, a, 0);
+    for (let i = 0; i < 10; i++) match.step(DT);
+    expect(f.p.hp).toBe(hp);
   });
 });

@@ -1,11 +1,12 @@
 /**
  * Advance the snapshot render clock.
  *
- * The clock tracks the estimated server time so remote bodies render the
- * mode's interp delay in the past. A re-estimated ping offset can move that
- * estimate backwards; letting the render clock follow it replayed the last
- * snapshots in reverse, which read as characters flickering. The clock may
- * speed up or slow down to catch up, but it never goes backwards.
+ * The clock tracks the time the remote bodies are sampled at (estimated server
+ * time minus the interpolation delay). A re-estimated ping offset can move the
+ * target backwards; the clock never rewinds, because replaying old snapshots
+ * reads as a flicker. Instead it eases toward the target: it speeds up by at
+ * most 18% when behind and drops to 82% when ahead, so the correction is spread
+ * over many frames instead of a visible jump or freeze.
  */
 export function advanceRenderClock(
   current: number,
@@ -13,6 +14,17 @@ export function advanceRenderClock(
   deltaMs: number,
   scale = 1,
 ): number {
-  const next = current + deltaMs * scale;
-  return Math.max(current, Math.min(next, target));
+  const error = target - current;
+  // Proportional correction with a small deadband, capped at ±18%.
+  let correction = 0;
+  if (error > 8) correction = Math.min(0.18, error / 700);
+  else if (error < -8) correction = Math.max(-0.18, error / 700);
+
+  const rate = Math.max(0.05, scale * (1 + correction));
+  const next = current + deltaMs * rate;
+
+  // When catching up, never render past the target. When the target fell
+  // behind, keep moving forward (slowly) so the target can catch up.
+  if (target > current) return Math.min(next, target);
+  return Math.max(current, next);
 }

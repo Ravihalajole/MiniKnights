@@ -48,7 +48,10 @@ export class CameraRig {
     const pad = padTop > 0 ? padTop : 0;
     cam.setBounds(0, pad === 0 ? 0 : -pad, mapW, mapH + pad);
     cam.setZoom(this.baseZoom);
-    cam.roundPixels = true;
+    // Keep world motion sub-pixel. Rounding scroll to whole world pixels at
+    // 3.2x zoom turns a smooth follow into 3-pixel steps, which reads as the
+    // whole scene vibrating while walking.
+    cam.roundPixels = false;
     cam.centerOn(mapW / 2, mapH / 2);
   }
 

@@ -5,10 +5,11 @@
 
 import { isArenaId } from './arena';
 import { DEFAULT_LOOK_ID, isValidLook, SKINS } from './character';
+import { LAG_COMP_MAX_MS } from './constants';
 import { sanitizeSkill } from './skills';
 import { WEAPONS } from './weapons';
 
-export const PROTOCOL_VERSION = 10;
+export const PROTOCOL_VERSION = 11;
 export const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const CODE_LENGTH = 4;
 export const MAX_NAME_LENGTH = 12;
@@ -275,7 +276,18 @@ export type C2S =
   | { t: 'profile'; name?: string; look?: number; skill?: number }
   | { t: 'ready'; ready: boolean }
   | { t: 'start' }
-  | { t: 'input'; seq: number; mx: number; my: number; ax: number; ay: number; btn: number; dt: number }
+  | {
+      t: 'input';
+      seq: number;
+      mx: number;
+      my: number;
+      ax: number;
+      ay: number;
+      btn: number;
+      dt: number;
+      /** How far behind the server the shooter's view is, for lag compensation. */
+      lag?: number;
+    }
   | { t: 'swap'; slot: 0 | 1 }
   | { t: 'ping'; ts: number }
   | { t: 'kick'; playerId: number }
@@ -439,6 +451,11 @@ export function parseClientMessage(raw: unknown): ParseResult {
       if (seq === null || dt === null) return bad('BAD_FIELD');
       let btn = 0;
       if (finite(obj['btn'])) btn = Math.max(0, Math.min(255, Math.floor(obj['btn'])));
+      // The client reports how stale its view is (half RTT + interpolation
+      // buffer). Clamped so a modified client cannot rewind the whole match.
+      const lag = finite(obj['lag'])
+        ? Math.max(0, Math.min(LAG_COMP_MAX_MS, Math.round(obj['lag'])))
+        : 0;
       return {
         ok: true,
         msg: {
@@ -450,6 +467,7 @@ export function parseClientMessage(raw: unknown): ParseResult {
           ay: clamp01(obj['ay']),
           btn,
           dt,
+          lag,
         },
       };
     }

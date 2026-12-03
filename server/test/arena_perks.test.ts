@@ -17,7 +17,7 @@ import type { PlayerEnt } from '../src/room/state';
 
 function player(id: number, skill: number, name: string): PlayerEnt {
   return {
-    id, token: `t${id}`, name, look: 0, skill, ready: true, connected: true, ping: 0, slot: id - 1, conn: null,
+    id, token: `t${id}`, name, look: 0, skill, ready: true, connected: true, ping: 0, lagMs: 0, slot: id - 1, conn: null,
     body: makeBody(0, 0), aim: 0, hp: skillStats(skill).maxHp, maxHp: skillStats(skill).maxHp, alive: true,
     respawnAt: 0, respawns: 0, kills: 0, deaths: 0, ammo: 12, reloadTimer: 0, fireCd: 0, firing: false,
     lastSeq: 0, ackSeq: 0, lastInputAt: 0, input: null, downed: false, out: false, bleedAt: 0,

@@ -144,6 +144,8 @@ export class NetGameScene extends Phaser.Scene {
   /** Boss-death slow motion: presentation clock slows, then catches up. */
   private slowUntil = 0;
   private visualClock = 0;
+  /** Hysteresis for the local walk frame so it cannot strobe at the threshold. */
+  private localMoving = false;
   status = '';
   statusColor: number = C.gold;
   private statusUntil = 0;
@@ -198,9 +200,11 @@ export class NetGameScene extends Phaser.Scene {
     this.spectatePos = null;
     this.downedPos.clear();
     this.slowUntil = 0;
-    this.visualClock = session.serverNow();
-    this.interactHint = '';
+    this.localMoving = false;
     this.coop = this.match?.mode === 'coop';
+    this.visualClock =
+      session.serverNow() - (this.coop ? INTERP_DELAY_MS : PVP_INTERP_DELAY_MS);
+    this.interactHint = '';
 
     if (!this.match) {
       this.showFatal('The match data never arrived. Return to the lobby and start again.');
@@ -294,7 +298,7 @@ export class NetGameScene extends Phaser.Scene {
       this.snapCount++;
       this.you = msg.you;
       this.pvp = msg.pvp ?? this.pvp;
-      this.interpolator.push(msg);
+      this.interpolator.push(msg, session.serverNow());
       if (this.coop) {
         this.run = msg.run ?? this.run;
         if (msg.run) {
@@ -361,7 +365,7 @@ export class NetGameScene extends Phaser.Scene {
         let sy = e[2];
         if (srcId > 0 && srcId !== this.playerId) {
           this.fireReveal.set(srcId, this.time.now);
-          const src = this.sampled.get(srcId) ?? this.interpolator.sample(this.visualClock).get(srcId);
+          const src = this.sampled.get(srcId) ?? this.interpolator.sampleAt(this.visualClock).get(srcId);
           if (src && src[1] === ENT.Player) {
             sx = src[2];
             sy = src[3];
@@ -485,21 +489,20 @@ export class NetGameScene extends Phaser.Scene {
     // catches up smoothly so remote bodies (and the boss) visibly crawl.
     const slow = this.time.now < this.slowUntil;
     const serverNowTarget = session.serverNow();
-    let clockScale = slow ? 0.25 : 1;
-    if (!slow) {
-      const lag = serverNowTarget - this.visualClock;
-      if (lag > 40) clockScale = 1 + Math.min(0.9, lag / 500);
-      else if (lag < -40) clockScale = Math.max(0.85, 1 + lag / 400);
-    }
-    // A re-estimated ping offset must never drag the render clock backwards:
-    // that replayed the last snapshots in reverse and read as a flicker.
-    this.visualClock = advanceRenderClock(this.visualClock, serverNowTarget, delta, clockScale);
-    // PvP snapshots arrive at 30 Hz, so remote bodies only need a two-frame
-    // buffer. Co-op still runs at 15 Hz and keeps the deeper 100 ms buffer.
-    const ents = this.interpolator.sample(
-      this.visualClock,
+    const delay = this.interpolator.delayFor(
       this.coop ? INTERP_DELAY_MS : PVP_INTERP_DELAY_MS,
     );
+    // Track the sample time directly, so a growing adaptive delay does not
+    // yank the render target forward. The clock eases toward it and never
+    // rewinds; see advanceRenderClock.
+    const desired = serverNowTarget - delay;
+    this.visualClock = advanceRenderClock(
+      this.visualClock,
+      desired,
+      delta,
+      slow ? 0.25 : 1,
+    );
+    const ents = this.interpolator.sampleAt(this.visualClock);
     this.sampled = ents;
 
     let targetAim = this.aim;
@@ -562,6 +565,10 @@ export class NetGameScene extends Phaser.Scene {
 
     this.acc += dt;
     let steps = 0;
+    // The server rewinds targets by this much when resolving a shot, so the
+    // bullet checks the world the shooter actually saw: half the round trip
+    // plus the interpolation buffer.
+    const lagMs = Math.round(session.net.rtt / 2 + delay);
     while (this.acc >= DT && steps < 4) {
       this.acc -= DT;
       steps++;
@@ -576,9 +583,12 @@ export class NetGameScene extends Phaser.Scene {
         ay,
         btn,
         dt: 1,
+        lag: lagMs,
       });
     }
     if (steps === 4) this.acc = 0;
+    this.predictor.afterSteps(steps);
+    this.predictor.setRenderAlpha(this.acc / DT);
     this.predictor.decayVisual(dt);
 
     const local = (ents.get(this.playerId) ?? this.fallbackEnt()).slice() as Ent;
@@ -592,7 +602,10 @@ export class NetGameScene extends Phaser.Scene {
     local[6] = this.aim;
     local[7] = this.you.hp;
     local[8] = this.you.maxHp;
-    local[9] = !this.you.alive ? 3 : b.dashTime > 0 ? 2 : Math.hypot(b.vx, b.vy) > 12 ? 1 : 0;
+    const speedNow = Math.hypot(b.vx, b.vy);
+    if (speedNow > 24) this.localMoving = true;
+    else if (speedNow < 8) this.localMoving = false;
+    local[9] = !this.you.alive ? 3 : b.dashTime > 0 ? 2 : this.localMoving ? 1 : 0;
     ents.set(this.playerId, local);
 
     const revivePct = this.revivePct;

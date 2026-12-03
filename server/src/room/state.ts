@@ -14,6 +14,8 @@ export interface PlayerEnt {
   ready: boolean;
   connected: boolean;
   ping: number;
+  /** Latest reported view lag (half RTT + interpolation buffer), in ms. */
+  lagMs: number;
   slot: number;
   conn: Connection | null;
 

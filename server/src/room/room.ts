@@ -103,6 +103,7 @@ export class Room {
       ready: false,
       connected: true,
       ping: 0,
+      lagMs: 0,
       slot: id - 1,
       conn,
       body: makeBody(0, 0),

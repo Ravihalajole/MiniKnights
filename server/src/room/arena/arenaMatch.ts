@@ -8,6 +8,7 @@ import {
   ENT,
   ENT_FLAG,
   EV,
+  LAG_COMP_MAX_MS,
   TILE_SIZE,
   Tile,
   WEAPONS,
@@ -147,6 +148,48 @@ export class ArenaMatch implements GameMatch, ArenaHost {
     return this.fighters.filter((f) => f.alive && !f.out);
   }
 
+  /**
+   * The fighter's position `lagMs` ago, interpolated between the recorded
+   * ticks. Clamped to the history window so a forged lag cannot rewind past
+   * the start of the round.
+   */
+  positionAt(f: Fighter, lagMs: number): { x: number; y: number } {
+    const cur = { x: f.p.body.x, y: f.p.body.y };
+    const h = f.history;
+    if (!(lagMs > 0) || h.length === 0) return cur;
+    const target = this.time - Math.min(LAG_COMP_MAX_MS, lagMs) / 1000;
+    const newest = h[h.length - 1]!;
+    if (target >= newest.t) {
+      // The body has already moved this tick; blend from the last recorded
+      // sample to the live position so short rewinds stay smooth.
+      const span = this.time - newest.t;
+      if (span <= 1e-6) return cur;
+      const k = Math.min(1, Math.max(0, (target - newest.t) / span));
+      return { x: newest.x + (cur.x - newest.x) * k, y: newest.y + (cur.y - newest.y) * k };
+    }
+    const oldest = h[0]!;
+    if (target <= oldest.t) return { x: oldest.x, y: oldest.y };
+    for (let i = h.length - 1; i > 0; i--) {
+      const a = h[i - 1]!;
+      const b = h[i]!;
+      if (a.t <= target && b.t >= target) {
+        const k = (target - a.t) / Math.max(1e-6, b.t - a.t);
+        return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
+      }
+    }
+    return cur;
+  }
+
+  /** Keep a short, time-stamped trail so shots can be resolved against the past. */
+  private recordHistory(): void {
+    const cutoff = this.time - (LAG_COMP_MAX_MS / 1000 + 0.25);
+    for (const f of this.fighters) {
+      const h = f.history;
+      h.push({ t: this.time, x: f.p.body.x, y: f.p.body.y });
+      while (h.length > 2 && h[0]!.t < cutoff) h.shift();
+    }
+  }
+
   activeFighters(): Fighter[] {
     return this.fighters.filter((f) => !f.out);
   }
@@ -170,6 +213,11 @@ export class ArenaMatch implements GameMatch, ArenaHost {
   }
 
   step(dt: number): void {
+    this.stepInner(dt);
+    this.recordHistory();
+  }
+
+  private stepInner(dt: number): void {
     this.time += dt;
     this.tick++;
     this.slowmo = Math.max(0, this.slowmo - dt);

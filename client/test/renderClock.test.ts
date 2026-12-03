@@ -2,7 +2,9 @@ import { advanceRenderClock } from '../src/net/renderClock';
 
 describe('render clock', () => {
   it('advances with the frame delta when it is behind the server estimate', () => {
-    expect(advanceRenderClock(1000, 5000, 16)).toBeCloseTo(1016, 6);
+    const next = advanceRenderClock(1000, 5000, 16);
+    expect(next).toBeGreaterThan(1016);
+    expect(next).toBeLessThan(1020);
   });
 
   it('never runs ahead of the server estimate', () => {
@@ -10,13 +12,20 @@ describe('render clock', () => {
     expect(advanceRenderClock(990, 1000, 16, 1.9)).toBe(1000);
   });
 
-  it('never moves backwards when a ping re-estimate lowers the target', () => {
-    // The old code took the min() here and replayed old snapshots in reverse.
-    expect(advanceRenderClock(2000, 1900, 16)).toBe(2000);
-    expect(advanceRenderClock(2000, 1900, 16, 0.25)).toBe(2000);
+  it('keeps moving forward when a ping re-estimate lowers the target', () => {
+    // The old code froze here; the clock now eases down so the target can
+    // catch up without replaying snapshots in reverse.
+    const next = advanceRenderClock(2000, 1900, 16);
+    expect(next).toBeGreaterThan(2000);
+    expect(next).toBeLessThan(2016);
+    const slow = advanceRenderClock(2000, 1900, 16, 0.25);
+    expect(slow).toBeGreaterThan(2000);
+    expect(slow).toBeLessThan(next);
   });
 
   it('keeps advancing at the slow-motion scale during a boss death', () => {
-    expect(advanceRenderClock(1000, 5000, 16, 0.25)).toBeCloseTo(1004, 6);
+    const next = advanceRenderClock(1000, 5000, 16, 0.25);
+    expect(next).toBeGreaterThan(1004);
+    expect(next).toBeLessThan(1005);
   });
 });

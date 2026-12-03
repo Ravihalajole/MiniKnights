@@ -48,4 +48,15 @@ describe('server input queue', () => {
     expect(p.inputQueue?.[0]?.seq).toBe(5);
     expect(p.inputQueue?.[7]?.seq).toBe(12);
   });
+
+  it('clamps the reported view lag before it reaches hit resolution', () => {
+    const p = player();
+    enqueueInput(p, { ...cmd(1), lag: 999 });
+    takeInput(p);
+    expect(p.lagMs).toBe(180);
+
+    enqueueInput(p, { ...cmd(2), lag: -50 });
+    takeInput(p);
+    expect(p.lagMs).toBe(0);
+  });
 });
