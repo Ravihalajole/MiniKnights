@@ -7,8 +7,10 @@ import {
   ENT,
   ENT_FLAG,
   EV,
+  INTERP_DELAY_MS,
   MAP_PX_H,
   MAP_PX_W,
+  PVP_INTERP_DELAY_MS,
   RENDER_SCALE,
   Tile,
   VIEW_H,
@@ -48,6 +50,7 @@ import { Predictor } from '../net/Predictor';
 import { incomingAngle } from '../net/damageDirection';
 import { advanceRenderClock } from '../net/renderClock';
 import { session } from '../net/Session';
+import { setHighPerf } from '../net/netPerf';
 import { keepAwake, watchNative } from '../native';
 import { qualityConfig, type QualityConfig } from '../quality';
 import { gameWidth } from '../view';
@@ -261,6 +264,7 @@ export class NetGameScene extends Phaser.Scene {
       this.nativeOff?.();
       this.nativeOff = null;
       void keepAwake(false);
+      setHighPerf(false);
       if (this.resumeTimer !== null) window.clearTimeout(this.resumeTimer);
       this.netView?.destroy();
       this.arenaEntities?.destroy();
@@ -271,6 +275,7 @@ export class NetGameScene extends Phaser.Scene {
     document.addEventListener('visibilitychange', this.onVisibility);
     this.pausedForBackground = false;
     void keepAwake(true);
+    setHighPerf(true);
     void watchNative({
       onBackground: () => this.pauseForBackground(),
       onForeground: () => this.resumeFromBackground(),
@@ -489,7 +494,12 @@ export class NetGameScene extends Phaser.Scene {
     // A re-estimated ping offset must never drag the render clock backwards:
     // that replayed the last snapshots in reverse and read as a flicker.
     this.visualClock = advanceRenderClock(this.visualClock, serverNowTarget, delta, clockScale);
-    const ents = this.interpolator.sample(this.visualClock);
+    // PvP snapshots arrive at 30 Hz, so remote bodies only need a two-frame
+    // buffer. Co-op still runs at 15 Hz and keeps the deeper 100 ms buffer.
+    const ents = this.interpolator.sample(
+      this.visualClock,
+      this.coop ? INTERP_DELAY_MS : PVP_INTERP_DELAY_MS,
+    );
     this.sampled = ents;
 
     let targetAim = this.aim;

@@ -24,9 +24,16 @@ export const VIEW_H = 540;
 export const RENDER_SCALE = 2;
 
 export const TICK_RATE = 30;
+/** Co-op snapshot rate; PvP snapshots every tick (30 Hz). */
 export const SNAPSHOT_RATE = 15;
 export const DT = 1 / TICK_RATE;
+/**
+ * Remote-entity render delay. Co-op snapshots arrive at 15 Hz, so a 100 ms
+ * buffer keeps one future frame in hand. PvP snapshots arrive at 30 Hz, so
+ * 66 ms is two frames and cuts the visible delay by a third.
+ */
 export const INTERP_DELAY_MS = 100;
+export const PVP_INTERP_DELAY_MS = 66;
 
 export const PLAYER_RADIUS = 11;
 export const PLAYER_MAX_HP = 100;

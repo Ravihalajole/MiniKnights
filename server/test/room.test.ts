@@ -102,6 +102,17 @@ describe('Room — PvP vote and rematch wiring', () => {
     room.dispose();
   });
 
+  it('sends a PvP snapshot every simulation tick', () => {
+    const { room, host, sent } = makeRoom();
+    for (const p of room.players.values()) room.handle(p, { t: 'ready', ready: true });
+    room.handle(room.players.get(host)!, { t: 'start' });
+    sent.length = 0;
+    const tick = (room as unknown as { tick: () => void }).tick.bind(room);
+    for (let i = 0; i < 6; i++) tick();
+    expect(sent.filter((m) => m.t === 'snap').length).toBe(6 * room.players.size);
+    room.dispose();
+  });
+
   it('rejects arena votes while a match is running', () => {
     const { room, host, sent } = makeRoom();
     for (const p of room.players.values()) room.handle(p, { t: 'ready', ready: true });

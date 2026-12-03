@@ -54,6 +54,7 @@ export class Room {
   private loopHandle: NodeJS.Timeout | null = null;
   private acc = 0;
   private last = 0;
+  private readonly snapEvery: number;
   private snapBytes = 0;
   private tickTotal = 0;
   private tickMax = 0;
@@ -73,6 +74,9 @@ export class Room {
     this.code = code;
     this.mode = mode;
     this.hooks = hooks;
+    // PvP is a fast shooter: send every tick (30 Hz) so remote bodies and hit
+    // events are half as old. Co-op keeps 15 Hz for the larger entity count.
+    this.snapEvery = mode === 'pvp' ? 1 : 2;
     if (mode === 'coop') this.mapId = 'dungeon';
     else {
       const check = validateMap(this.map);
@@ -355,7 +359,7 @@ export class Room {
       this.broadcastRoom();
     }
 
-    if (match.tick % 2 === 0) {
+    if (match.tick % this.snapEvery === 0) {
       for (const p of this.players.values()) {
         if (p.connected && p.conn) this.sendSnapshot(p);
       }

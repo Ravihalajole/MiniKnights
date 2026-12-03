@@ -7,7 +7,7 @@
 | Engine | Phaser 3.80+ (WebGL, Canvas fallback) |
 | Server | Node.js 20+ / `ws` 8+, TypeScript compiled with `tsx` in dev |
 | Transport | WebSocket JSON on one port (default 8080), same origin as static client |
-| Tick | 30 Hz simulation, 15 Hz snapshots, 100 ms interpolation buffer |
+| Tick | 30 Hz simulation; 30 Hz PvP snapshots (15 Hz co-op); 66 ms PvP / 100 ms co-op interpolation buffer |
 
 ---
 
@@ -268,7 +268,7 @@ function frame() {
 6. Resolve explosions (queue, chain reactions with depth cap 6).
 7. Apply damage events, deaths, downs/revives, kill credit.
 8. Mode logic: waves, room clear, round timer, sudden death, draft transitions.
-9. Increment tick; every 2nd tick encode snapshot; broadcast.
+9. Increment tick; encode a snapshot every tick in PvP (30 Hz) and every 2nd tick in co-op (15 Hz); broadcast.
 10. Telemetry sample every 30 ticks.
 
 ### 2.4 Snapshot encoding
@@ -514,7 +514,8 @@ onSnapshot(snap):
 ### 5.3 Interpolation
 
 ```
-renderTime = serverTimeEstimate - INTERP_DELAY (100 ms)
+renderTime = serverTimeEstimate - INTERP_DELAY
+// PvP: 66 ms at 30 Hz snapshots. Co-op: 100 ms at 15 Hz snapshots.
 find snapshots A,B with A.time <= renderTime <= B.time
 alpha = (renderTime - A.time) / (B.time - A.time)
 pos = lerp(A.pos, B.pos, alpha)   // for local player use predicted pos instead
@@ -675,7 +676,8 @@ uses `console.warn/error` with a `[MK]` prefix and an in-game debug overlay (3-f
 | `PORT` | 8080 | env |
 | `TICK_RATE` | 30 | env/shared |
 | `SNAP_RATE` | 15 | shared |
-| `INTERP_DELAY_MS` | 100 | shared |
+| `INTERP_DELAY_MS` | 100 | shared (co-op) |
+| `PVP_INTERP_DELAY_MS` | 66 | shared (PvP) |
 | `ROOM_IDLE_TIMEOUT_MS` | 60000 | server |
 | `RECONNECT_WINDOW_MS` | 20000 | shared |
 | `MAX_MSG_PER_SEC` | 120 | server |

@@ -41,7 +41,7 @@ audio.
 | Term | Meaning |
 |---|---|
 | Tick | One fixed simulation step on the server (1/30 s) |
-| Snapshot | Serialized world state sent server→client (15 Hz) |
+| Snapshot | Serialized world state sent server→client (30 Hz PvP, 15 Hz co-op) |
 | Room | A server-side lobby/match instance identified by a 4-char code |
 | Host | The player whose device runs the Node server (or a PC) |
 | Downed | Co-op state at 0 HP, revivable, not yet eliminated |
@@ -116,10 +116,10 @@ over LAN via `ws://<ip>:8080/ws` and load the client from `http://<ip>:8080`.
 | FR-NET-03 | Client MUST join a room by code, shared link or QR deep link within 2 s on LAN, and MUST offer one-tap rejoin of the last room. | Join succeeds; invalid code shows inline error; rejoin remembers host and code |
 | FR-NET-04 | Lobby MUST support username (1–12 chars, profanity-free fallback), skill select, per-player look display, ready toggle, mode select (co-op/PvP), and start by host. | 4 clients ready → host starts; non-host cannot start |
 | FR-NET-05 | Server MUST enforce mode player caps: co-op 1–4, PvP 2–6; extra joins get a clear rejection. | 5th co-op join rejected with message |
-| FR-NET-06 | Server MUST run at a fixed 30 Hz tick and send snapshots at 15 Hz. | Server telemetry logs actual Hz within ±2 |
+| FR-NET-06 | Server MUST run at a fixed 30 Hz tick and send snapshots at 30 Hz in PvP and 15 Hz in co-op. | Server telemetry logs actual Hz within ±2 |
 | FR-NET-07 | Client MUST send inputs at 30 Hz with the last 3 inputs redundantly for loss tolerance. | Packet loss simulation at 10% still moves smoothly |
 | FR-NET-08 | Client MUST predict local movement/dash and reconcile against server `ack` without visible snapping. | Max correction < 6 px visually; logged corrections |
-| FR-NET-09 | Remote entities MUST be interpolated with a 100 ms buffer; no teleporting at 15 Hz snapshots. | Smooth motion at 15 Hz snapshot rate |
+| FR-NET-09 | Remote entities MUST be interpolated with a 66 ms buffer in PvP (30 Hz snapshots) and 100 ms in co-op (15 Hz snapshots); no teleporting. | Smooth motion at both snapshot rates |
 | FR-NET-10 | Client MUST display live ping (RTT) and connection quality (Good <60 ms, Fair <120 ms, Poor ≥120 ms). | Values update every 1 s |
 | FR-NET-11 | On disconnect, the client MUST show a reconnect overlay and attempt reconnection for 20 s with the same player slot if the match is <90 s old. | Wi-Fi toggle test: reconnect restores control |
 | FR-NET-12 | Server MUST drop a player after 10 s without input heartbeats and mark them disconnected; co-op continues, PvP round continues. | Kill client process; server logs timeout |

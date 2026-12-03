@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(LanDiscoveryPlugin.class);
+        registerPlugin(NetPerfPlugin.class);
         super.onCreate(savedInstanceState);
         enterFullscreen();
     }

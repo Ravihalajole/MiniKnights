@@ -20,6 +20,15 @@ describe('Interpolator', () => {
     expect(half.get(2)![2]).toBeLessThan(166);
   });
 
+  it('supports the shorter 30 Hz PvP delay', () => {
+    const it = new Interpolator();
+    it.push({ tick: 1, time: 1000, ents: [player(2, 100, 100)] });
+    it.push({ tick: 2, time: 1033, ents: [player(2, 133, 100)] });
+    // 66 ms behind server time 1082 lands halfway between the two frames.
+    const e = it.sample(1082, 66).get(2)!;
+    expect(e[2]).toBeCloseTo(116, 5);
+  });
+
   it('interpolates aim across the ±π seam', () => {
     const it = new Interpolator();
     it.push({ tick: 1, time: 1000, ents: [player(2, 0, 0, 3.1)] });

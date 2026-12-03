@@ -22,8 +22,9 @@ function angleLerp(a: number, b: number, t: number): number {
 }
 
 /**
- * Buffers the 15 Hz snapshots and renders remote entities 100 ms in the past,
- * lerping between the two frames that surround the render time.
+ * Buffers snapshots and renders remote entities `delayMs` in the past,
+ * lerping between the two frames that surround the render time. PvP uses a
+ * 66 ms delay at 30 Hz; co-op uses 100 ms at 15 Hz.
  */
 export class Interpolator {
   private samples: Sample[] = [];
@@ -47,12 +48,12 @@ export class Interpolator {
     return this.samples.length;
   }
 
-  /** Entities at `serverNow - 100 ms`. The newest frame is used when ahead. */
-  sample(serverNow: number): Map<number, Ent> {
+  /** Entities at `serverNow - delayMs`. The newest frame is used when ahead. */
+  sample(serverNow: number, delayMs = INTERP_DELAY_MS): Map<number, Ent> {
     const out = new Map<number, Ent>();
     const n = this.samples.length;
     if (n === 0) return out;
-    const target = serverNow - INTERP_DELAY_MS;
+    const target = serverNow - delayMs;
     const first = this.samples[0]!;
     const last = this.samples[n - 1]!;
 

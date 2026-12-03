@@ -6,6 +6,7 @@ export const config = {
   host: process.env['HOST'] ?? '0.0.0.0',
   maxRooms: Number(process.env['MAX_ROOMS'] ?? 20),
   tickRate: 30,
+  /** Co-op snapshot rate; PvP sends every tick (30 Hz). */
   snapRate: 15,
   maxMessageBytes: 16 * 1024,
   msgPerSecond: 120,

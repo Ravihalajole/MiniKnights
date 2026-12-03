@@ -400,9 +400,10 @@ async function main(): Promise<void> {
     if (b.errors > 0 || b.snaps === 0) failures++;
   }
   const totalSnaps = bots.reduce((n, b) => n + b.snaps, 0);
-  const expected = args.seconds * 15 * args.bots;
+  const snapHz = args.mode === 'pvp' ? 30 : 15;
+  const expected = args.seconds * snapHz * args.bots;
   const ratio = totalSnaps / Math.max(1, expected);
-  console.log(`[bots] snapshot delivery ${(ratio * 100).toFixed(1)}% of the 15 Hz ideal`);
+  console.log(`[bots] snapshot delivery ${(ratio * 100).toFixed(1)}% of the ${snapHz} Hz ideal`);
   const rounds = Math.max(...bots.map((b) => b.rounds));
   const draftTurns = bots.reduce((n, b) => n + b.drafts, 0);
   const matchEnds = bots.reduce((n, b) => n + b.matchEnds, 0);
