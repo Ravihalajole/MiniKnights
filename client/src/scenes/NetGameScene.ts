@@ -55,6 +55,13 @@ export interface KillFeedItem {
   until: number;
 }
 
+/** How long a shot (or a hit) keeps an enemy dot on the PvP radar. */
+const RADAR_REVEAL_MS = 3500;
+/** Knights this close are always on the radar, shooter or not. */
+const RADAR_NEAR_RANGE = 260;
+/** Arena camera may rise this far above the map, clear of the top HUD. */
+const ARENA_TOP_PAD = 52;
+
 const EMPTY_YOU: YouState = {
   id: 0,
   hp: 100,
@@ -83,6 +90,8 @@ export class NetGameScene extends Phaser.Scene {
   /** Red arcs around the local knight pointing back at recent shooters. */
   private hitMarks: { angle: number; until: number }[] = [];
   private hitMarkG!: Phaser.GameObjects.Graphics;
+  /** When each enemy last made noise; the radar only shows those for a moment. */
+  private fireReveal = new Map<number, number>();
   snapCount = 0;
   entityCount = 0;
   predError = 0;
@@ -201,12 +210,15 @@ export class NetGameScene extends Phaser.Scene {
       cam,
       this.map.width * this.map.tileSize,
       this.map.height * this.map.tileSize,
+      // PvP spawns sit in a lane against the top wall; the dungeon never does.
+      this.coop ? 0 : ARENA_TOP_PAD,
     );
     this.rig.snapTo(spawn.x, spawn.y);
     this.controls = new InputRouter();
     this.netView = new NetView(this, this.match, this.quality.shadows);
     this.hitMarks = [];
     this.hitMarkG = this.add.graphics().setDepth(905);
+    this.fireReveal.clear();
     this.ambient = new Ambient(this, cam, this.quality.ambientParticles);
     if (this.coop) {
       const floor = this.map as DungeonFloor;
@@ -317,11 +329,15 @@ export class NetGameScene extends Phaser.Scene {
     this.arenaEntities?.events(evs, this.playerId, this.juice);
     this.coopView?.events(evs, this.playerId, this.juice);
     for (const e of evs) {
+      if (e[0] === EV.Shot && e[4] !== this.playerId) {
+        this.fireReveal.set(e[4], this.time.now);
+      }
       if (e[0] === EV.Hit && e[4] === this.playerId && e[3] > 0) {
         const srcId = e[5];
         let sx = e[1];
         let sy = e[2];
         if (srcId > 0 && srcId !== this.playerId) {
+          this.fireReveal.set(srcId, this.time.now);
           const src = this.sampled.get(srcId) ?? this.interpolator.sample(this.visualClock).get(srcId);
           if (src && src[1] === ENT.Player) {
             sx = src[2];
@@ -641,12 +657,26 @@ export class NetGameScene extends Phaser.Scene {
     return { x: this.predictor.renderX, y: this.predictor.renderY, aim: this.aim };
   }
 
-  /** Visible players for the radar; bush-hidden knights stay off it. */
+  /**
+   * Visible players for the radar. Knights close by are always drawn; distant
+   * ones only for a moment after they fire, so a far shooter cannot be tracked
+   * across the arena for free.
+   */
   radarBlips(): RadarBlip[] {
     const out: RadarBlip[] = [];
+    const now = this.time.now;
+    const px = this.predictor.renderX;
+    const py = this.predictor.renderY;
     for (const [id, e] of this.sampled) {
       if (id === this.playerId || e[1] !== ENT.Player) continue;
       if (e[10] & ENT_FLAG.Hidden) continue;
+      const dist = Math.hypot(e[2] - px, e[3] - py);
+      const shotAt = this.fireReveal.get(id);
+      if (shotAt !== undefined && now - shotAt > RADAR_REVEAL_MS) {
+        this.fireReveal.delete(id);
+      }
+      const firing = shotAt !== undefined && now - shotAt <= RADAR_REVEAL_MS;
+      if (dist > RADAR_NEAR_RANGE && !firing) continue;
       out.push({ x: e[2], y: e[3], aim: e[6], alive: e[7] > 0 && e[9] !== 3 });
     }
     return out;

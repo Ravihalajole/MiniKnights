@@ -10,8 +10,9 @@ import { CameraRig } from '../src/game/CameraRig';
 class FakeCamera {
   scrollX = 0;
   scrollY = 0;
-  width = 1200;
-  height = 540;
+  // Same backing-store size as the real canvas (960x540 design at RENDER_SCALE).
+  width = 1920;
+  height = 1080;
   zoom = 1;
   roundPixels = false;
   bounds = { x: 0, y: 0, width: 0, height: 0 };
@@ -57,6 +58,14 @@ describe('camera rig', () => {
     expect(cam.bounds).toEqual({ x: 0, y: 0, width: 3072, height: 2304 });
     // Design zoom multiplied into the denser backing store.
     expect(cam.zoom).toBe(CAM_ZOOM * RENDER_SCALE);
+  });
+
+  it('allows the view to rise above the map when asked', () => {
+    const cam = new FakeCamera();
+    new CameraRig(scene, cam as never, 1536, 1152, 52);
+    // The pad only extends the top edge; the bottom still ends at the map.
+    expect(cam.bounds).toEqual({ x: 0, y: -52, width: 1536, height: 1152 + 52 });
+    expect(cam.bounds.y + cam.bounds.height).toBe(1152);
   });
 
   it('keeps the hero in the centre of the rendered view', () => {

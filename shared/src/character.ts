@@ -68,7 +68,7 @@ export interface FaceDef extends CosmeticDef {
   readonly secondary?: string;
 }
 
-export type BackKind = 'backpack' | 'cape' | 'wings' | 'quiver' | 'banner';
+export type BackKind = 'none' | 'backpack' | 'cape' | 'wings' | 'quiver' | 'banner';
 
 export interface BackDef extends CosmeticDef {
   readonly kind: BackKind;
@@ -991,6 +991,16 @@ export const BACKS: readonly BackDef[] = [
     primary: { base: '#48749c', shadow: '#315475', light: '#6794bd' },
     accent: { base: '#e6c25e', shadow: '#bd9837', light: '#fae089' },
   },
+  {
+    // Appended last so every saved look keeps the cosmetic it was wearing.
+    id: 5,
+    name: 'No Backpiece',
+    rarity: 'common',
+    unlockLevel: 1,
+    kind: 'none',
+    primary: { base: '#9b9187', shadow: '#776e65', light: '#b8afa5' },
+    accent: { base: '#6e655d', shadow: '#4f4842', light: '#8c837a' },
+  },
 ];
 
 export const HELDS: readonly HeldDef[] = [
@@ -1084,7 +1094,8 @@ export const DEFAULT_LOOK: Look = {
   outfit: 0,
   headwear: 0,
   face: 0,
-  back: 0,
+  // 'No Backpiece' is appended last so saved look ids never shift.
+  back: 5,
   held: 0,
   trail: 0,
 };

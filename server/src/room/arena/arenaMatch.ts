@@ -627,6 +627,7 @@ export class ArenaMatch implements GameMatch, ArenaHost {
       arenaId: this.arenaId,
       round: this.round,
       phase: this.phase,
+      introMs: this.phase === 'intro' ? Math.max(0, Math.round(this.timer * 1000)) : 0,
       timeLeftMs: Math.round(fightTime * 1000),
       alive,
       sudden: this.sudden,

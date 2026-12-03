@@ -9,6 +9,7 @@ import {
   MAP_PX_W,
   RENDER_SCALE,
 } from '@shared';
+import { clampLook, keepHeroInFrame } from './cameraLook';
 
 /**
  * Smooth follow camera with deadzone, aim look-ahead and clamped bounds.
@@ -35,10 +36,17 @@ export class CameraRig {
     cam: Phaser.Cameras.Scene2D.Camera,
     mapW: number = MAP_PX_W,
     mapH: number = MAP_PX_H,
+    /**
+     * World pixels the camera may show above the map. Arenas spawn knights in
+     * a lane against the top wall, where the fixed bounds would pin them under
+     * the HUD; the pad lets the view rise just enough to keep them clear.
+     */
+    padTop = 0,
   ) {
     this.scene = scene;
     this.cam = cam;
-    cam.setBounds(0, 0, mapW, mapH);
+    const pad = padTop > 0 ? padTop : 0;
+    cam.setBounds(0, pad === 0 ? 0 : -pad, mapW, mapH + pad);
     cam.setZoom(this.baseZoom);
     cam.roundPixels = true;
     cam.centerOn(mapW / 2, mapH / 2);
@@ -78,6 +86,15 @@ export class CameraRig {
     const k = 1 - Math.exp(-dt * 5);
     this.look.x += (wantLookX - this.look.x) * k;
     this.look.y += (wantLookY - this.look.y) * k;
+    // Keep the knight inside the frame even with the aim pad at full stretch.
+    const capped = clampLook(
+      this.look.x,
+      this.look.y,
+      cam.width / this.baseZoom,
+      cam.height / this.baseZoom,
+    );
+    this.look.x = capped.x;
+    this.look.y = capped.y;
 
     const targetX = x + this.look.x;
     const targetY = y + this.look.y;
@@ -109,5 +126,20 @@ export class CameraRig {
       const next = cam.zoom + (this.baseZoom - cam.zoom) * zk;
       cam.setZoom(Math.abs(next - this.baseZoom) < 0.002 ? this.baseZoom : next);
     }
+
+    // The look cap bounds the target, not where the camera actually settles:
+    // deadzone and follow lag can still carry the knight into the HUD. Pin the
+    // scroll so the whole character stays inside the picture.
+    const guarded = keepHeroInFrame(
+      x,
+      y,
+      cam.scrollX,
+      cam.scrollY,
+      cam.width,
+      cam.height,
+      cam.zoom,
+    );
+    cam.scrollX = guarded.x;
+    cam.scrollY = guarded.y;
   }
 }

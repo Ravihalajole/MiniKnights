@@ -69,7 +69,7 @@ describe('layered looks', () => {
 
   it('keeps every slot index inside its bit range', () => {
     expect(decodeLook(encodeLook({ skin: 99 })).skin).toBe(lookSlotItems('skin').length - 1);
-    expect(encodeLook(DEFAULT_LOOK)).toBe(0);
+    expect(decodeLook(encodeLook(DEFAULT_LOOK))).toEqual(DEFAULT_LOOK);
   });
 
   it('rejects non-integers, negatives and out-of-range values', () => {

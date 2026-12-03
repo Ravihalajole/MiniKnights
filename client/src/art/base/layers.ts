@@ -70,6 +70,8 @@ export const layerGroundShadow: LayerFn = (ctx, skeleton, palette) => {
 // 2. Back accessory (backpack, cape, wings, quiver, banner)
 export const layerBackAccessory: LayerFn = (ctx, skeleton, palette, look, dir) => {
   const back = getBack(look.back);
+  // The default look wears nothing on the back.
+  if (back.kind === 'none') return;
   const { x: ax, y: ay } = skeleton.backAnchor;
   const o = palette.outline;
 
@@ -319,8 +321,10 @@ export const layerTorsoOutfit: LayerFn = (ctx, skeleton, palette, look, dir) => 
   }
 };
 
-// 5. Utility harness (two thin shoulder straps + waist band matching reference mannequin)
-export const layerHarness: LayerFn = (ctx, skeleton, palette, _look, dir) => {
+// 5. Utility harness (shoulder straps + waist band) worn only with a backpack.
+export const layerHarness: LayerFn = (ctx, skeleton, palette, look, dir) => {
+  // A bare back or a cape/wings outfit has no pack to strap down.
+  if (getBack(look.back).kind !== 'backpack') return;
   const o = palette.outline;
   const cx = skeleton.torsoCenter.x;
   const topY = skeleton.torsoTop.y;

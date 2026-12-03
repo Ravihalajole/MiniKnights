@@ -35,6 +35,9 @@ export class PvpHudScene extends NetHudScene {
   private resultBox: Phaser.GameObjects.Container | null = null;
   private resultFor: number | null = null;
   private radar!: PvpRadar;
+  private countdown!: Phaser.GameObjects.Text;
+  private fightFlashUntil = 0;
+  private lastPhase: PvpState['phase'] = 'intro';
 
   constructor() {
     super('PvpHud');
@@ -102,6 +105,20 @@ export class PvpHudScene extends NetHudScene {
       .setOrigin(0.5)
       .setDepth(940)
       .setVisible(false);
+    this.countdown = label(this, VIEW_W / 2, 250, '', {
+      size: 54,
+      color: C.gold,
+      bold: true,
+      align: 'center',
+      stroke: C.void,
+      strokeThickness: 8,
+      letterSpacing: 2,
+    })
+      .setOrigin(0.5)
+      .setDepth(945)
+      .setVisible(false);
+    this.fightFlashUntil = 0;
+    this.lastPhase = 'intro';
     this.draftBar = this.add.graphics().setDepth(955);
     this.radar = new PvpRadar(
       this,
@@ -131,7 +148,32 @@ export class PvpHudScene extends NetHudScene {
     if (!pvp) return;
     this.updateScores(pvp);
     this.updateBanners(pvp);
+    this.updateCountdown(pvp);
     this.updateDraft(pvp);
+  }
+
+  /** 3-2-1 on the intro, then a brief FIGHT! flash as the round opens. */
+  private updateCountdown(pvp: PvpState): void {
+    const now = this.time.now;
+    const c = this.countdown;
+    if (pvp.phase === 'intro') {
+      const secs = Math.max(1, Math.ceil(pvp.introMs / 1000));
+      const frac = Math.min(1, Math.max(0, (pvp.introMs % 1000) / 1000));
+      c.setVisible(true)
+        .setText(String(secs))
+        .setColor(css(C.gold))
+        .setScale(1 + 0.18 * frac);
+    } else {
+      if (this.lastPhase === 'intro' && (pvp.phase === 'fight' || pvp.phase === 'sudden')) {
+        this.fightFlashUntil = now + 700;
+      }
+      if (now < this.fightFlashUntil) {
+        c.setVisible(true).setText('FIGHT!').setColor(css(C.ice)).setScale(1);
+      } else if (c.visible) {
+        c.setVisible(false);
+      }
+    }
+    this.lastPhase = pvp.phase;
   }
 
   private updateScores(pvp: PvpState): void {
