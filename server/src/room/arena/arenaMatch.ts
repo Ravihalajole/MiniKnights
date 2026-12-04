@@ -13,13 +13,17 @@ import {
   Tile,
   WEAPONS,
   buildParkFauna,
+  duckAlive,
   faunaPoseAt,
+  makeDuckStates,
+  resetDuckStates,
   makeEnt,
   makeMapCollision,
   powerWeaponIndex,
   skillStats,
   stepBody,
   type ChoiceItem,
+  type DuckState,
   type Ent,
   type Ev,
   type FaunaPath,
@@ -82,6 +86,7 @@ export class ArenaMatch implements GameMatch, ArenaHost {
   readonly invaders: Invader[] = [];
   readonly weaponDrops: WeaponDrop[] = [];
   readonly fauna: readonly FaunaPath[];
+  readonly duckStates: DuckState[];
   time = 0;
   tick = 0;
   roundTime = 0;
@@ -108,6 +113,7 @@ export class ArenaMatch implements GameMatch, ArenaHost {
   constructor(map: MapDef, players: PlayerEnt[], seed: number, startTick: number, arenaId = 'foundry') {
     this.map = map;
     this.fauna = buildParkFauna(map);
+    this.duckStates = makeDuckStates(this.fauna);
     this.collision = makeMapCollision(map);
     this.seed = seed;
     this.startTick = startTick;
@@ -213,9 +219,7 @@ export class ArenaMatch implements GameMatch, ArenaHost {
   }
 
   propBroken(prop: PropState): void {
-    const rects = this.collision.solidRects;
-    const i = rects.findIndex((r) => r.x === prop.x && r.y === prop.y && r.w === prop.w && r.h === prop.h);
-    if (i >= 0) rects.splice(i, 1);
+    this.collision.breakProp(prop.id);
   }
 
   step(dt: number): void {
@@ -594,13 +598,11 @@ export class ArenaMatch implements GameMatch, ArenaHost {
     this.grenades.length = 0;
     this.draft = null;
     this.crate = makeCrate(this.center, this.rng);
-    this.collision.solidRects.length = 0;
-    for (const p of this.map.props) {
-      if (p.solid) this.collision.solidRects.push({ x: p.x, y: p.y, w: p.w, h: p.h });
-    }
+    resetDuckStates(this.duckStates);
     const props = resetProps(this.map);
     this.props.length = 0;
     this.props.push(...props);
+    this.collision.restoreProps();
     this.fighters.forEach((f, i) => {
       if (f.out) {
         f.alive = false;
@@ -783,7 +785,10 @@ export class ArenaMatch implements GameMatch, ArenaHost {
     for (const inv of this.invaders) {
       out.push(makeEnt(inv.id, ENT.Invader, inv.x, inv.y, 0, 0, 0, inv.hp, inv.maxHp, 0, 0, 0));
     }
-    for (const fauna of this.fauna) {
+    for (let i = 0; i < this.fauna.length; i++) {
+      const fauna = this.fauna[i]!;
+      const state = this.duckStates[i]!;
+      if (!duckAlive(state, this.time)) continue;
       const pose = faunaPoseAt(fauna, this.time);
       out.push(
         makeEnt(
@@ -794,8 +799,8 @@ export class ArenaMatch implements GameMatch, ArenaHost {
           pose.vx,
           pose.vy,
           pose.angle,
-          0,
-          0,
+          state.hp,
+          state.maxHp,
           fauna.kind === 'paddle' ? 0 : 1,
           0,
           fauna.id,

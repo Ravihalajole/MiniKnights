@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { TILE_SIZE, Tile, type MapDef } from '@shared';
-import { C } from '../art/palette';
+import { C, mix } from '../art/palette';
 
 export const RADAR_W = 116;
 export const RADAR_H = 88;
@@ -36,9 +36,11 @@ export class PvpRadar {
   private g: Phaser.GameObjects.Graphics;
   private title: Phaser.GameObjects.Text;
   private next = 0;
+  private readonly park: boolean;
 
   constructor(scene: Phaser.Scene, map: MapDef, x: number, y: number) {
     this.map = map;
+    this.park = map.id === 'park';
     this.x = x;
     this.y = y;
     this.g = scene.add.graphics().setDepth(5);
@@ -64,9 +66,10 @@ export class PvpRadar {
     const cell = TILE_SIZE * s;
     g.clear();
 
+    // Park grass is bright, so the local radar must not be a black hole either.
     g.fillStyle(C.ink, 0.86);
     g.fillRect(x, y, w, h);
-    g.fillStyle(C.slate, 0.7);
+    g.fillStyle(this.park ? mix(C.leaf, C.white, 0.22) : C.slate, 0.7);
     g.fillRect(x, y, w, h);
 
     // Only draw tiles whose full cell lands inside the panel; the edge stays a
@@ -79,12 +82,12 @@ export class PvpRadar {
     for (let ty = ty0; ty <= ty1; ty++) {
       for (let tx = tx0; tx <= tx1; tx++) {
         const t = this.map.tiles[ty * this.map.width + tx] ?? Tile.Floor;
-        const color = tileColor(t);
+        const color = tileColor(t, this.park);
         if (color === null) continue;
         const sx = cx + (tx * TILE_SIZE + TILE_SIZE / 2 - px) * s;
         const sy = cy + (ty * TILE_SIZE + TILE_SIZE / 2 - py) * s;
         if (sx - half < x || sx + half > x + w || sy - half < y + 12 || sy + half > y + h) continue;
-        g.fillStyle(color, t === Tile.Chasm ? 0.95 : 0.8);
+        g.fillStyle(color, t === Tile.Chasm ? 0.95 : 0.85);
         g.fillRect(sx - half, sy - half, cell + 0.4, cell + 0.4);
       }
     }
@@ -174,11 +177,11 @@ export class PvpRadar {
   }
 }
 
-function tileColor(t: number): number | null {
+function tileColor(t: number, park: boolean): number | null {
   if (t === Tile.Wall) return C.stone;
   if (t === Tile.Door) return C.stoneLit;
   if (t === Tile.Lava) return C.lava;
-  if (t === Tile.Chasm) return C.void;
+  if (t === Tile.Chasm) return park ? C.blue : C.void;
   if (t === Tile.Bush) return C.moss;
   if (t === Tile.Spike) return C.steel;
   if (t === Tile.Pad) return C.ice;

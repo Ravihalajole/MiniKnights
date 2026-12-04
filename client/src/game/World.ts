@@ -6,6 +6,9 @@ import {
   MAP_PX_W,
   PAD_COOLDOWN,
   PLAYER_RADIUS,
+  POND_EDGE_COOLDOWN,
+  POND_EDGE_DAMAGE,
+  POND_EDGE_SLOW,
   RENDER_SCALE,
   SPIKE_DAMAGE,
   SPIKE_DOWN_TIME,
@@ -16,8 +19,13 @@ import {
   FAUNA_BUMP_COOLDOWN,
   buildParkFauna,
   circleHitsGrid,
+  damageDuck as hurtDuck,
+  duckAlive,
   faunaPoseAt,
+  isChasmEdge,
+  makeDuckStates,
   raycastGrid,
+  type DuckState,
   type FaunaPath,
   type FaunaPose,
   type GridRayHit,
@@ -25,6 +33,7 @@ import {
 } from '@shared';
 import { C } from '../art/palette';
 import { ART_INV } from '../art/pixel';
+import { addParkPropOverlays } from '../art/parkOverlay';
 import { paintWallShadows } from '../art/tileShade';
 import { Sfx } from '../audio/sfx';
 import type { Juice } from './Juice';
@@ -37,6 +46,15 @@ import { textureUsable } from './textureCheck';
 interface SpikeTile {
   sprite: Phaser.GameObjects.Image;
   offset: number;
+}
+
+/**
+ * Per-tile spike phase offset shared by the sprite animation and the damage
+ * check, so a trap never looks retracted while it cuts the player.
+ */
+function spikePhaseOffset(tx: number, ty: number, width: number): number {
+  const idx = ((tx + ty * width) % 20 + 20) % 20;
+  return idx / 10;
 }
 
 export class World {
@@ -52,6 +70,7 @@ export class World {
   private teleportChannel = 0;
   private lavaDamageTimer = 0;
   private spikeCd = 0;
+  private pondCd = 0;
   private padCd = 0;
   private juice: Juice;
   private lighting: Lighting;
@@ -59,6 +78,7 @@ export class World {
   private faunaSprites: Phaser.GameObjects.Image[] = [];
   private faunaWakes: (Phaser.GameObjects.Image | null)[] = [];
   private faunaPoses: FaunaPose[] = [];
+  private duckStates: DuckState[] = [];
   private faunaCd = 0;
 
   constructor(
@@ -90,6 +110,7 @@ export class World {
   }
 
   private buildFauna(): void {
+    this.duckStates = makeDuckStates(this.fauna);
     for (const fauna of this.fauna) {
       const scale = (fauna.kind === 'paddle' ? 1.3 : 1.55) * ART_INV;
       this.faunaSprites.push(this.scene.add.image(0, 0, 'duck_0').setScale(scale).setDepth(20));
@@ -113,15 +134,23 @@ export class World {
     this.faunaCd = Math.max(0, this.faunaCd - dt);
     for (let i = 0; i < this.fauna.length; i++) {
       const fauna = this.fauna[i]!;
+      const state = this.duckStates[i]!;
+      const img = this.faunaSprites[i]!;
+      const wake = this.faunaWakes[i];
+      if (!duckAlive(state, t)) {
+        img.setVisible(false);
+        wake?.setVisible(false);
+        continue;
+      }
+      if (!img.visible) img.setVisible(true);
+      if (wake && !wake.visible) wake.setVisible(true);
       const pose = faunaPoseAt(fauna, t);
       this.faunaPoses[i] = pose;
-      const img = this.faunaSprites[i]!;
       img
         .setTexture(`duck_${Math.floor(t * 4 + i) % 2}`)
         .setPosition(pose.x, pose.y + Math.sin(t * 6 + i) * 1.5)
         .setDepth(pose.y + 2)
         .setFlipX(pose.vx < 0);
-      const wake = this.faunaWakes[i];
       if (wake) {
         wake
           .setPosition(pose.x, pose.y + 4)
@@ -133,6 +162,7 @@ export class World {
     if (player.dead || this.faunaCd > 0) return;
     for (let i = 0; i < this.fauna.length; i++) {
       const fauna = this.fauna[i]!;
+      if (!duckAlive(this.duckStates[i]!, t)) continue;
       const pose = this.faunaPoses[i]!;
       const dx = player.body.x - pose.x;
       const dy = player.body.y - pose.y;
@@ -151,6 +181,36 @@ export class World {
     }
   }
 
+  /** Index of the first living duck a projectile overlaps, if any. */
+  duckAt(x: number, y: number, radius: number): number | null {
+    const t = this.scene.time.now / 1000;
+    for (let i = 0; i < this.fauna.length; i++) {
+      if (!duckAlive(this.duckStates[i]!, t)) continue;
+      const pose = this.faunaPoses[i];
+      if (!pose) continue;
+      if (Math.hypot(x - pose.x, y - pose.y) <= this.fauna[i]!.radius + radius) return i;
+    }
+    return null;
+  }
+
+  /** Gunfire damage on a duck. Returns true when this hit downs it. */
+  damageDuck(index: number, amount: number, sx: number, sy: number): boolean {
+    const state = this.duckStates[index];
+    if (!state) return false;
+    const t = this.scene.time.now / 1000;
+    if (!duckAlive(state, t)) return false;
+    const killed = hurtDuck(state, amount, t);
+    const pose = this.faunaPoses[index] ?? { x: sx, y: sy };
+    this.juice.damageNumber(pose.x, pose.y - 12, amount, C.bone);
+    this.juice.burst(sx, sy, 4, C.bone, 110, 0.3, 'fx_pixel', 1.4);
+    if (!killed) return false;
+    this.faunaSprites[index]?.setVisible(false);
+    this.faunaWakes[index]?.setVisible(false);
+    this.juice.burst(pose.x, pose.y, 14, C.bone, 140, 0.6, 'fx_pixel', 2);
+    Sfx.play('quack', { pitch: 0.8, volume: 0.9 });
+    return true;
+  }
+
   private buildParkBackdrop(): void {
     if (textureUsable(this.scene, 'park_bg')) {
       this.scene.add
@@ -158,6 +218,7 @@ export class World {
         .setOrigin(0, 0)
         .setDisplaySize(MAP_PX_W, MAP_PX_H)
         .setDepth(0);
+      addParkPropOverlays(this.scene);
     } else {
       console.warn('[MK] park background unusable; drawing the fallback backdrop');
       drawParkBackdrop(this.scene, this.map);
@@ -184,10 +245,20 @@ export class World {
           rt?.batchDraw('tile_door', px, py);
         } else {
           rt?.batchDraw(`tile_floor_${variant}`, px, py);
-          // The baked Park backdrop already paints its bushes, thorn beds,
-          // pads and fire pits. Stamping the shared tile sprites over it made
-          // those details look like stickers on top of the art.
-          if (this.map.id === 'park') continue;
+          // The baked Park backdrop already paints its bushes, pads and fire
+          // pits. Stamping the shared tile sprites over it made those details
+          // look like stickers on top of the art. Spike beds are the exception:
+          // they stay live so the game's own trap sprite matches the cycle.
+          if (this.map.id === 'park') {
+            if (t === Tile.Spike) {
+              const s = this.scene.add
+                .image(wx + 16, wy + 16, 'tile_spike_1')
+                .setScale(ART_INV)
+                .setDepth(2);
+              this.spikes.push({ sprite: s, offset: spikePhaseOffset(x, y, this.map.width) });
+            }
+            continue;
+          }
           if (t === Tile.Lava) {
             const s = this.scene.add.image(wx + 16, wy + 16, 'tile_lava_0').setScale(ART_INV).setDepth(1);
             this.lava.push(s);
@@ -196,7 +267,7 @@ export class World {
             this.bushes.push(s);
           } else if (t === Tile.Spike) {
             const s = this.scene.add.image(wx + 16, wy + 16, 'tile_spike_1').setScale(ART_INV).setDepth(2);
-            this.spikes.push({ sprite: s, offset: ((x * 7 + y * 3) % 20) / 10 });
+            this.spikes.push({ sprite: s, offset: spikePhaseOffset(x, y, this.map.width) });
           } else if (t === Tile.Pad) {
             this.scene.add.image(wx + 16, wy + 16, 'tile_pad').setScale(ART_INV).setDepth(2);
           } else if (t === Tile.Teleport) {
@@ -210,6 +281,26 @@ export class World {
     if (rt) {
       paintWallShadows(rt, this.map);
       rt.endDraw();
+      this.addWallTops();
+    }
+  }
+
+  /**
+   * The baked wall art sits at depth 0, so a knight whose boots overlap the
+   * wall's lit top face used to be painted over the stone. Copy each wall tile
+   * with walkable ground to its north to that tile's baseline depth.
+   */
+  private addWallTops(): void {
+    const solid = (x: number, y: number): boolean => this.isSolidTile(x, y);
+    for (let y = 0; y < this.map.height; y++) {
+      for (let x = 0; x < this.map.width; x++) {
+        if (!solid(x, y) || solid(x, y - 1)) continue;
+        this.scene.add
+          .image(x * TILE_SIZE, y * TILE_SIZE, `tile_wall_${(x * 7 + y * 13) % 3}`)
+          .setOrigin(0, 0)
+          .setScale(ART_INV)
+          .setDepth((y + 1) * TILE_SIZE);
+      }
     }
   }
 
@@ -255,11 +346,12 @@ export class World {
       s.sprite.setTexture(phase < SPIKE_UP_TIME ? 'tile_spike_0' : 'tile_spike_1');
     }
 
-    this.props.update(time);
+    this.props.update(time, player.body.x, player.body.y);
     this.updateFauna(time, dt, player);
     if (player.dead) return;
 
     this.spikeCd = Math.max(0, this.spikeCd - dt);
+    this.pondCd = Math.max(0, this.pondCd - dt);
     this.padCd = Math.max(0, this.padCd - dt);
     this.lavaDamageTimer -= dt;
     player.envSlow = 1;
@@ -275,11 +367,31 @@ export class World {
         this.juice.burst(player.body.x, player.body.y, 1, C.ember, 60, 0.5, 'fx_spark', 2);
       }
     } else if (tile === Tile.Chasm) {
-      player.takeDamage(999, player.body.x, player.body.y, true);
-      return;
+      if (this.map.id === 'park') {
+        const tx = Math.floor(player.body.x / TILE_SIZE);
+        const ty = Math.floor(player.body.y / TILE_SIZE);
+        if (isChasmEdge(this.map, tx, ty)) {
+          // The pond rim is shallow: it slows you and stings, but you can wade
+          // back out. One tile further in is open water and drowns the knight.
+          player.envSlow = POND_EDGE_SLOW;
+          if (this.pondCd <= 0) {
+            this.pondCd = POND_EDGE_COOLDOWN;
+            player.takeDamage(POND_EDGE_DAMAGE, player.body.x, player.body.y, true);
+            this.juice.burst(player.body.x, player.body.y, 4, C.ice, 70, 0.4, 'fx_pixel', 1.4);
+            Sfx.play('hit', { pitch: 1.25, volume: 0.5 });
+          }
+        } else {
+          player.takeDamage(999, player.body.x, player.body.y, true);
+          return;
+        }
+      } else {
+        player.takeDamage(999, player.body.x, player.body.y, true);
+        return;
+      }
     } else if (tile === Tile.Spike) {
-      const idx = Math.floor(player.body.x / TILE_SIZE) + Math.floor(player.body.y / TILE_SIZE) * this.map.width;
-      const offset = ((idx % 20) + 20) % 20 / 10;
+      const tx = Math.floor(player.body.x / TILE_SIZE);
+      const ty = Math.floor(player.body.y / TILE_SIZE);
+      const offset = spikePhaseOffset(tx, ty, this.map.width);
       const phase = ((time / 1000 + offset) % cycle + cycle) % cycle;
       if (phase < SPIKE_UP_TIME && this.spikeCd <= 0) {
         this.spikeCd = 0.6;

@@ -200,6 +200,19 @@ export class Projectiles {
           s.pierce--;
         }
 
+        const duck = world.duckAt(s.x, s.y, s.radius);
+        if (duck !== null && !s.hit.has(9000 + duck)) {
+          s.hit.add(9000 + duck);
+          world.damageDuck(duck, s.damage, s.x, s.y);
+          this.juice.hitStop(s.damage >= 20 ? 26 : 10);
+          if (s.pierce <= 0) {
+            this.juice.burst(s.x, s.y, 4, s.def.color, 120, 0.25, 'fx_spark', 1.8);
+            dead = true;
+            break;
+          }
+          s.pierce--;
+        }
+
         if (world.isSolidAt(s.x, s.y)) {
           if (s.kind === 'grenade') {
             this.hooks.explode(s.x, s.y, s.def.explodeRadius ?? 70, s.damage, 'player');

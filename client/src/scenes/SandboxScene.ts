@@ -17,6 +17,7 @@ import {
   type WeaponDef,
 } from '@shared';
 import { PARK_BG_URL, PARK_BG_W } from '../art/park';
+import { PARK_PROPS_URL } from '../art/parkProps';
 import { C } from '../art/palette';
 import { playerKey } from '../art/sprites';
 import { Sfx } from '../audio/sfx';
@@ -73,8 +74,10 @@ export class SandboxScene extends Phaser.Scene {
     if (this.arenaId !== 'park') return;
     const renderer = this.game.renderer as { getMaxTextureSize?: () => number };
     const max = renderer.getMaxTextureSize?.() ?? 4096;
-    if (max >= PARK_BG_W) this.load.image('park_bg', PARK_BG_URL);
-    else console.warn(`[MK] park backdrop needs ${PARK_BG_W}px, GPU max is ${max}; using fallback`);
+    if (max >= PARK_BG_W) {
+      this.load.image('park_bg', PARK_BG_URL);
+      this.load.image('park_props', PARK_PROPS_URL);
+    } else console.warn(`[MK] park backdrop needs ${PARK_BG_W}px, GPU max is ${max}; using fallback`);
   }
 
   create(): void {

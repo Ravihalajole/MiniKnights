@@ -7,13 +7,18 @@ import {
   FAUNA_BUMP_COOLDOWN,
   PAD_COOLDOWN,
   PLAYER_RADIUS,
+  POND_EDGE_COOLDOWN,
+  POND_EDGE_DAMAGE,
+  POND_EDGE_SLOW,
   SPIKE_DAMAGE,
   SPIKE_DOWN_TIME,
   SPIKE_UP_TIME,
   TELEPORT_CHANNEL,
   TILE_SIZE,
   Tile,
+  duckAlive,
   faunaPoseAt,
+  isChasmEdge,
   moveCircle,
   type MapDef,
 } from '@shared';
@@ -105,6 +110,21 @@ export function stepFighterHazards(host: ArenaHost, f: Fighter, dt: number): voi
       host.damage(f, 6, credit(host, f), f.p.body.x, f.p.body.y, true);
     }
   } else if (tile === Tile.Chasm) {
+    if (map.id === 'park') {
+      // Ponds: the rim is shallow and nips at your heels, but one step past it
+      // into open water is fatal. Do not teleport the swimmer back; the damage
+      // itself teaches the edge.
+      if (isChasmEdge(map, tx, ty)) {
+        f.slowMul = POND_EDGE_SLOW;
+        if (f.chasmCd <= 0) {
+          f.chasmCd = POND_EDGE_COOLDOWN;
+          host.damage(f, POND_EDGE_DAMAGE, credit(host, f), f.p.body.x, f.p.body.y, true);
+        }
+      } else {
+        host.damage(f, 999, credit(host, f), f.p.body.x, f.p.body.y, true);
+      }
+      return;
+    }
     // A pit hurts and spits you back onto solid ground instead of eliminating
     // you outright, so a mistimed jump is a setback rather than a round loss.
     if (f.chasmCd <= 0) {
@@ -185,7 +205,10 @@ export function stepFauna(host: ArenaHost, dt: number): void {
     if (!f.alive || f.out) continue;
     f.faunaCd = Math.max(0, f.faunaCd - dt);
     if (f.p.body.iframe > 0) continue;
-    for (const fauna of host.fauna) {
+    for (let i = 0; i < host.fauna.length; i++) {
+      const fauna = host.fauna[i]!;
+      const state = host.duckStates[i];
+      if (!state || !duckAlive(state, host.time)) continue;
       const pose = faunaPoseAt(fauna, host.time);
       const dx = f.p.body.x - pose.x;
       const dy = f.p.body.y - pose.y;

@@ -91,12 +91,20 @@ export class PropSystem {
     return true;
   }
 
-  update(time: number): void {
+  update(time: number, playerX = -1e9, playerY = -1e9): void {
     const frame = Math.floor(time / 140) % 2;
     for (const e of this.entries) {
       if (e.def.kind === 'torch') {
         e.sprite.setTexture(`torch_${frame}`);
       } else if (e.def.kind === 'dummy' && e.dead && time >= e.respawnAt) {
+        // Never pop a solid prop back on top of a knight: wait until they step
+        // off the footprint instead of trapping them inside it.
+        if (
+          circleRectOverlap(playerX, playerY, PLAYER_RADIUS, e.def.x, e.def.y, e.def.w, e.def.h)
+        ) {
+          e.respawnAt = time + 350;
+          continue;
+        }
         e.dead = false;
         e.hp = e.maxHp;
         e.sprite.setVisible(true).setAlpha(1).setScale(ART_INV);

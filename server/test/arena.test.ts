@@ -6,13 +6,18 @@ import {
   BUSH_REVEAL_TIME,
   CHASM_DAMAGE,
   DT,
+  DUCK_HP,
+  DUCK_RESPAWN_TIME,
+  ENT,
   ENT_FLAG,
   EV,
+  POND_EDGE_DAMAGE,
   TILE_SIZE,
   Tile,
   WEAPONS,
   buildArena,
   faunaPoseAt,
+  isChasmEdge,
   makeBody,
   skillStats,
 } from '@shared';
@@ -226,6 +231,79 @@ describe('ArenaMatch — crates, dash and hazards', () => {
     expect(f.p.hp).toBe(hp - duck.damage);
     expect(match.events.some((e) => e[0] === EV.Quack && e[3] === f.p.id)).toBe(true);
     expect(Math.hypot(f.p.body.vx, f.p.body.vy)).toBeGreaterThan(100);
+  });
+
+  it('shoots a duck down and brings it back on its path', () => {
+    const ps = [player(1, 0, 'A'), player(2, 1, 'B')];
+    const match = new ArenaMatch(buildArena('park'), ps, 5, 0, 'park');
+    match.skipIntro();
+    const shooter = match.fighters[0]!;
+    shooter.p.body.x = 768;
+    shooter.p.body.y = 800;
+    const duck = match.fauna[0]!;
+    const pose = faunaPoseAt(duck, match.time);
+    match.bullets.push({
+      id: 1,
+      owner: shooter.p.id,
+      x: pose.x - 40,
+      y: pose.y,
+      vx: 1200,
+      vy: 0,
+      life: 1,
+      damage: DUCK_HP,
+      knockback: 0,
+      bounces: 0,
+      pierce: 0,
+      ricochet: false,
+      color: 0,
+      lag: 0,
+    });
+    for (let i = 0; i < 4 && match.duckStates[0]!.deadUntil === 0; i++) match.step(DT);
+
+    expect(match.duckStates[0]!.deadUntil).toBeGreaterThan(0);
+    expect(match.events.some((e) => e[0] === EV.DuckDown && e[4] === 7000)).toBe(true);
+    // A downed duck leaves the snapshot, so clients sweep its sprite.
+    const ents = match.entsFor(ps[0]!);
+    expect(ents.some((e) => e[0] === 7000 && e[1] === ENT.Duck)).toBe(false);
+
+    // It returns at full health once the timer runs out.
+    for (let i = 0; i < Math.ceil((DUCK_RESPAWN_TIME + 0.2) / DT); i++) match.step(DT);
+    expect(match.duckStates[0]!.hp).toBe(DUCK_HP);
+    expect(match.entsFor(ps[0]!).some((e) => e[0] === 7000 && e[1] === ENT.Duck)).toBe(true);
+  });
+
+  it('chips at the pond rim but drowns a knight who wades inward', () => {
+    const ps = [player(1, 0, 'A'), player(2, 1, 'B')];
+    const match = new ArenaMatch(buildArena('park'), ps, 9, 0, 'park');
+    match.skipIntro();
+    let edge: { x: number; y: number } | null = null;
+    let deep: { x: number; y: number } | null = null;
+    for (let y = 1; y < match.map.height - 1 && (!edge || !deep); y++) {
+      for (let x = 1; x < match.map.width - 1; x++) {
+        if ((match.map.tiles[y * match.map.width + x] ?? Tile.Wall) !== Tile.Chasm) continue;
+        if (isChasmEdge(match.map, x, y)) edge ??= { x, y };
+        else deep ??= { x, y };
+      }
+    }
+    expect(edge).not.toBeNull();
+    expect(deep).not.toBeNull();
+
+    const wader = match.fighters[0]!;
+    wader.p.body.x = edge!.x * TILE_SIZE + 16;
+    wader.p.body.y = edge!.y * TILE_SIZE + 16;
+    const hp = wader.p.hp;
+    match.step(DT);
+    expect(wader.alive).toBe(true);
+    expect(wader.p.hp).toBe(hp - POND_EDGE_DAMAGE);
+    expect(wader.slowMul).toBeLessThan(1);
+
+    const swimmer = match.fighters[1]!;
+    swimmer.shield = 0;
+    swimmer.p.body.x = deep!.x * TILE_SIZE + 16;
+    swimmer.p.body.y = deep!.y * TILE_SIZE + 16;
+    match.step(DT);
+    expect(swimmer.alive).toBe(false);
+    expect(swimmer.p.hp).toBe(0);
   });
 
   it('shoves a nearby player with a dash and wall-slams them for 6', () => {

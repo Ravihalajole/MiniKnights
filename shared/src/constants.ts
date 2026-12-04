@@ -66,6 +66,13 @@ export const SPIKE_DOWN_TIME = 1.8;
 /** Falling into a chasm hurts and spits you back out; it is never instant death. */
 export const CHASM_DAMAGE = 16;
 export const CHASM_RECOVER_TIME = 0.9;
+/**
+ * The Park's ponds are shallow at the rim and bottomless past it: wading along
+ * the edge costs a little health, stepping off the rim into open water is fatal.
+ */
+export const POND_EDGE_DAMAGE = 5;
+export const POND_EDGE_COOLDOWN = 0.7;
+export const POND_EDGE_SLOW = 0.6;
 export const BUSH_REVEAL_TIME = 0.5;
 /** Bounce pads reuse the dash: ~150 px in the move/aim direction. */
 export const PAD_COOLDOWN = 0.4;

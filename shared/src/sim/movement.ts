@@ -10,6 +10,82 @@ import { moveCircle } from '../collision';
 import { clampVec } from '../math';
 import type { BodyState, MoveInput, MoveResult } from '../types';
 
+/** How far sideways a blocked body looks for a one-tile opening. */
+const GAP_PROBE = 24;
+/** Largest sideways correction applied in a single tick. */
+const GAP_NUDGE = 3;
+/** Must be able to continue this far past the opening for it to count. */
+const GAP_LOOKAHEAD = 8;
+
+/**
+ * A diagonal push into a wall slides along it, which used to carry a player
+ * straight past a one-tile doorway: the body only fits while its centre is in
+ * a 10 px window, so a 45° approach reached the wall already 15 px to the side.
+ * When exactly one axis is blocked, look for a nearby opening and pull the body
+ * toward it while keeping the forward push. The search is small and measured
+ * from the body, so it only bites right at a real gap.
+ */
+function gapAssist(
+  b: BodyState,
+  stepX: number,
+  stepY: number,
+  blockedX: boolean,
+  blockedY: boolean,
+  canOccupy: (x: number, y: number) => boolean,
+): { blockedX: boolean; blockedY: boolean } {
+  if (!blockedX && !blockedY) return { blockedX, blockedY };
+  // Try the axis the player is pushing hardest into first. Both axes can be
+  // blocked when the body is wedged on the corner of a one-tile doorway; that
+  // is the state that used to freeze until the thumbstick was released.
+  // A blocked *minor* axis is just the wall stopping sideways drift, so leave
+  // it alone instead of pulling the body off its forward line.
+  const dominantVertical = Math.abs(stepY) >= Math.abs(stepX);
+  const order: boolean[] = [];
+  if (blockedY && (dominantVertical || blockedX)) order.push(true);
+  if (blockedX && (!dominantVertical || blockedY)) order.push(false);
+
+  for (const vertical of order) {
+    const tangential = vertical ? stepX : stepY;
+    const forward = vertical ? stepY : stepX;
+    if (Math.abs(forward) < 0.01) continue;
+    const travel = Math.sign(tangential);
+    const ahead = Math.sign(forward) * GAP_LOOKAHEAD;
+
+    for (let d = 1; d <= GAP_PROBE; d++) {
+      for (const sign of travel >= 0 ? [1, -1] : [-1, 1]) {
+        const cx = b.x + (vertical ? sign * d : 0);
+        const cy = b.y + (vertical ? 0 : sign * d);
+        if (!canOccupy(cx, cy)) continue;
+        const open = vertical ? canOccupy(cx, cy + ahead) : canOccupy(cx + ahead, cy);
+        if (!open) continue;
+
+        // Cancel this tick's tangential slide, then step toward the opening.
+        if (Math.abs(tangential) >= 0.01) {
+          if (vertical && canOccupy(b.x - stepX, b.y)) b.x -= stepX;
+          else if (!vertical && canOccupy(b.x, b.y - stepY)) b.y -= stepY;
+        }
+        const reach = Math.min(d + Math.ceil(Math.abs(tangential)), GAP_NUDGE);
+        const shift = reach * sign;
+        const nx = vertical ? b.x + shift : b.x;
+        const ny = vertical ? b.y : b.y + shift;
+        if (!canOccupy(nx, ny)) continue;
+        b.x = nx;
+        b.y = ny;
+        if (vertical && canOccupy(b.x, b.y + stepY)) {
+          b.y += stepY;
+          return { blockedX, blockedY: false };
+        }
+        if (!vertical && canOccupy(b.x + stepX, b.y)) {
+          b.x += stepX;
+          return { blockedX: false, blockedY };
+        }
+        return { blockedX, blockedY };
+      }
+    }
+  }
+  return { blockedX, blockedY };
+}
+
 /**
  * Shared movement integrator used by the offline sandbox and (Phase 3) by both
  * client prediction and the authoritative server. Pure: collision is injected.
@@ -93,11 +169,17 @@ export function stepBody(
     b.dashDirY = dir.y;
   }
 
-  const moved = moveCircle(b, b.vx * dt, b.vy * dt, canOccupy);
-  result.blockedX = moved.blockedX;
-  result.blockedY = moved.blockedY;
-  if (moved.blockedX) b.vx = 0;
-  if (moved.blockedY) b.vy = 0;
+  const stepX = b.vx * dt;
+  const stepY = b.vy * dt;
+  const moved = moveCircle(b, stepX, stepY, canOccupy);
+  const resolved =
+    moved.blockedX || moved.blockedY
+      ? gapAssist(b, stepX, stepY, moved.blockedX, moved.blockedY, canOccupy)
+      : moved;
+  result.blockedX = resolved.blockedX;
+  result.blockedY = resolved.blockedY;
+  if (resolved.blockedX) b.vx = 0;
+  if (resolved.blockedY) b.vy = 0;
 
   return result;
 }

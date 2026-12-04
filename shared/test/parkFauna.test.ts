@@ -1,11 +1,17 @@
 import {
+  DUCK_HP,
+  DUCK_RESPAWN_TIME,
   FAUNA_BUMP_COOLDOWN,
   FAUNA_DAMAGE,
   Tile,
   buildPark,
   buildParkFauna,
+  damageDuck,
+  duckAlive,
   faunaPoseAt,
   isSolidTile,
+  makeDuckStates,
+  resetDuckStates,
 } from '@shared';
 
 const map = buildPark();
@@ -66,6 +72,33 @@ describe('park ducks', () => {
     expect(Math.sign(faunaPoseAt(bridge, 0).vy)).not.toBe(
       Math.sign(faunaPoseAt(bridge, halfCycle).vy),
     );
+  });
+
+  it('can be shot down and comes back on its own path', () => {
+    const states = makeDuckStates(fauna);
+    expect(states).toHaveLength(fauna.length);
+    const duck = states[0]!;
+    expect(duckAlive(duck, 0)).toBe(true);
+
+    // Chip damage keeps it flying.
+    expect(damageDuck(duck, DUCK_HP - 1, 0)).toBe(false);
+    expect(duckAlive(duck, 0)).toBe(true);
+
+    // The killing blow downs it for the full timer, and further hits are wasted.
+    expect(damageDuck(duck, 5, 1)).toBe(true);
+    expect(duckAlive(duck, 1)).toBe(false);
+    expect(damageDuck(duck, 5, 1.5)).toBe(false);
+    expect(duckAlive(duck, 1 + DUCK_RESPAWN_TIME - 0.01)).toBe(false);
+
+    // Back at full health, still on the deterministic path.
+    expect(duckAlive(duck, 1 + DUCK_RESPAWN_TIME)).toBe(true);
+    expect(duck.hp).toBe(DUCK_HP);
+    expect(faunaPoseAt(fauna[0]!, 1 + DUCK_RESPAWN_TIME).x).toBeTypeOf('number');
+
+    // A round reset revives everything immediately.
+    damageDuck(duck, DUCK_HP, 20);
+    resetDuckStates(states);
+    expect(states.every((s) => s.hp === DUCK_HP && s.deadUntil === 0)).toBe(true);
   });
 
   it('has a real bump', () => {

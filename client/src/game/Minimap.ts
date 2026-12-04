@@ -1,9 +1,10 @@
 import Phaser from 'phaser';
 import { MAP_PX_H, MAP_PX_W, RENDER_SCALE, TILE_SIZE, Tile, type MapDef } from '@shared';
-import { C, css } from '../art/palette';
+import { C, css, mix } from '../art/palette';
 import { ART_INV, makeTexture } from '../art/pixel';
 import type { Player } from './Player';
 import type { PropSystem } from './Props';
+import { textureUsable } from './textureCheck';
 
 const CELL = 3;
 
@@ -14,6 +15,7 @@ export class Minimap {
   private base: Phaser.GameObjects.Image;
   private dynamic: Phaser.GameObjects.Graphics;
   private frame: Phaser.GameObjects.Graphics;
+  private title: Phaser.GameObjects.Text;
   private width: number;
   private height: number;
   private x: number;
@@ -28,7 +30,54 @@ export class Minimap {
     this.width = map.width * CELL;
     this.height = map.height * CELL;
 
-    const key = 'minimap_base';
+    this.base = this.parkArt(scene, map, x, y) ?? this.drawnBase(scene, map, x, y);
+    this.dynamic = scene.add.graphics().setDepth(11);
+    this.frame = scene.add.graphics().setDepth(12);
+
+    this.title = scene.add
+      .text(x - 3, y - 19, map.name.toUpperCase(), {
+        fontFamily: 'monospace',
+        fontSize: '9px',
+        color: '#9aa8bc',
+        resolution: RENDER_SCALE,
+      })
+      .setDepth(13);
+
+    const plateW = Math.max(66, this.title.width + 10);
+    this.frame.lineStyle(2, C.steel, 0.9);
+    this.frame.strokeRect(x - 3, y - 3, this.width + 6, this.height + 6);
+    this.frame.lineStyle(1, C.void, 1);
+    this.frame.strokeRect(x - 5, y - 5, this.width + 10, this.height + 10);
+    this.frame.fillStyle(C.ink, 0.72);
+    this.frame.fillRect(x - 5, y - 20, plateW, 14);
+  }
+
+  /**
+   * The Park's baked backdrop is already a readable top-down illustration, so
+   * shrink that instead of hand-colouring tiles. The old procedural base only
+   * painted non-floor tiles over a near-black fill, which turned the Park (all
+   * floor, grass and paths) into a black rectangle.
+   */
+  private parkArt(
+    scene: Phaser.Scene,
+    map: MapDef,
+    x: number,
+    y: number,
+  ): Phaser.GameObjects.Image | null {
+    if (map.id !== 'park' || !textureUsable(scene, 'park_bg')) return null;
+    return scene.add
+      .image(x, y, 'park_bg')
+      .setOrigin(0, 0)
+      .setDisplaySize(this.width, this.height)
+      .setDepth(10);
+  }
+
+  private drawnBase(scene: Phaser.Scene, map: MapDef, x: number, y: number): Phaser.GameObjects.Image {
+    const key = `minimap_base_${map.id}`;
+    const park = map.id === 'park';
+    // Grass reads as ground, stone reads as wall; the pond is blue rather than
+    // the void black used for pits in the industrial arenas.
+    const floor = park ? mix(C.leaf, C.white, 0.28) : C.slate;
     makeTexture(
       scene,
       key,
@@ -41,16 +90,8 @@ export class Minimap {
         for (let ty = 0; ty < map.height; ty++) {
           for (let tx = 0; tx < map.width; tx++) {
             const t = map.tiles[ty * map.width + tx] ?? Tile.Floor;
-            let color: number | null = null;
-            if (t === Tile.Wall || t === Tile.Door) color = C.stone;
-            else if (t === Tile.Lava) color = C.lava;
-            else if (t === Tile.Chasm) color = C.void;
-            else if (t === Tile.Bush) color = C.moss;
-            else if (t === Tile.Spike) color = C.steel;
-            else if (t === Tile.Pad) color = C.ice;
-            else if (t === Tile.Teleport) color = C.arcane;
-            else if (t === Tile.Crumble) color = C.stoneLit;
-            if (color === null) continue;
+            let color: number | null = tileColor(t, park);
+            if (color === null) color = floor;
             ctx.fillStyle = css(color);
             ctx.fillRect(tx * CELL, ty * CELL, CELL, CELL);
           }
@@ -58,24 +99,7 @@ export class Minimap {
       },
       { artScale: RENDER_SCALE, superSample: 1, nearest: true },
     );
-
-    this.base = scene.add.image(x, y, key).setOrigin(0, 0).setScale(ART_INV).setDepth(10);
-    this.dynamic = scene.add.graphics().setDepth(11);
-    this.frame = scene.add.graphics().setDepth(12);
-    this.frame.lineStyle(2, C.steel, 0.9);
-    this.frame.strokeRect(x - 3, y - 3, this.width + 6, this.height + 6);
-    this.frame.lineStyle(1, C.void, 1);
-    this.frame.strokeRect(x - 5, y - 5, this.width + 10, this.height + 10);
-    this.frame.fillStyle(C.ink, 0.65);
-    this.frame.fillRect(x - 5, y - 20, 66, 14);
-    scene.add
-      .text(x - 3, y - 19, 'FOUNDRY', {
-        fontFamily: 'monospace',
-        fontSize: '9px',
-        color: '#9aa8bc',
-        resolution: RENDER_SCALE,
-      })
-      .setDepth(13);
+    return scene.add.image(x, y, key).setOrigin(0, 0).setScale(ART_INV).setDepth(10);
   }
 
   update(time: number, player: Player, props: PropSystem, cam: Phaser.Cameras.Scene2D.Camera): void {
@@ -114,5 +138,19 @@ export class Minimap {
     this.base.destroy();
     this.dynamic.destroy();
     this.frame.destroy();
+    this.title.destroy();
   }
+}
+
+function tileColor(t: number, park: boolean): number | null {
+  if (t === Tile.Wall) return C.stone;
+  if (t === Tile.Door) return C.stoneLit;
+  if (t === Tile.Lava) return C.lava;
+  if (t === Tile.Chasm) return park ? C.blue : C.void;
+  if (t === Tile.Bush) return C.moss;
+  if (t === Tile.Spike) return C.steel;
+  if (t === Tile.Pad) return C.ice;
+  if (t === Tile.Teleport) return C.arcane;
+  if (t === Tile.Crumble) return C.stoneLit;
+  return null;
 }

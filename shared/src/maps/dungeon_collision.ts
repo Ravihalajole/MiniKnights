@@ -24,9 +24,19 @@ export function makeDungeonCollision(floor: DungeonFloor): DungeonCollision {
   }
   let lockedMask = 0;
 
-  const solidRects: SolidRect[] = floor.props
-    .filter((p) => p.solid)
-    .map((p) => ({ x: p.x, y: p.y, w: p.w, h: p.h }));
+  const propRects = new Map<number, SolidRect>();
+  const solidRects: SolidRect[] = [];
+  const addProps = (): void => {
+    propRects.clear();
+    solidRects.length = 0;
+    for (const p of floor.props) {
+      if (!p.solid) continue;
+      const rect = { x: p.x, y: p.y, w: p.w, h: p.h };
+      propRects.set(p.id, rect);
+      solidRects.push(rect);
+    }
+  };
+  addProps();
 
   const doorIdAt = (tx: number, ty: number): number => {
     if (tx < 0 || ty < 0 || tx >= floor.width || ty >= floor.height) return -1;
@@ -69,6 +79,14 @@ export function makeDungeonCollision(floor: DungeonFloor): DungeonCollision {
     },
     isDoorLocked,
     doorIdAt,
+    breakProp: (id: number) => {
+      const rect = propRects.get(id);
+      if (!rect) return;
+      propRects.delete(id);
+      const i = solidRects.indexOf(rect);
+      if (i >= 0) solidRects.splice(i, 1);
+    },
+    restoreProps: addProps,
   };
 }
 

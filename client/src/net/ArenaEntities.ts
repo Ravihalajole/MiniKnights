@@ -211,6 +211,11 @@ export class ArenaEntities {
       } else if (kind === EV.Quack) {
         juice.burst(e[1], e[2], 5, C.bone, 70, 0.35, 'fx_pixel', 1);
         if (e[3] === localId) Sfx.play('quack', { pitch: 1.02 });
+      } else if (kind === EV.DuckDown) {
+        // A downed duck leaves a puff of feathers and a startled quack.
+        juice.burst(e[1], e[2], 14, C.bone, 130, 0.55, 'fx_pixel', 2);
+        juice.burst(e[1], e[2], 6, C.gold, 90, 0.4, 'fx_spark', 1.6);
+        Sfx.play('quack', { pitch: 0.8, volume: 0.9 });
       } else if (kind === EV.Perk && e[4] === 1) {
         juice.burst(e[1], e[2], 8, C.ice, 90, 0.35);
       } else if (kind === EV.Explosion && e[3] > 40) {

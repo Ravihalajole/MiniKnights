@@ -67,4 +67,45 @@ describe('collision', () => {
     expect(isSolidTile(Tile.Wall)).toBe(true);
     expect(isSolidTile(Tile.Lava)).toBe(false);
   });
+
+  describe('one-tile gaps', () => {
+    // A horizontal wall with a single 32 px doorway at column 5. The body only
+    // fits while its 11 px centre is inside a 10 px window, which a thumbstick
+    // rarely lands on exactly.
+    const w = 12;
+    const h = 12;
+    const tiles = new Uint8Array(w * h);
+    for (let x = 0; x < w; x++) tiles[5 * w + x] = Tile.Wall;
+    tiles[5 * w + 5] = Tile.Floor;
+    const solid = (tx: number, ty: number): boolean => {
+      if (tx < 0 || ty < 0 || tx >= w || ty >= h) return true;
+      return tiles[ty * w + tx] === Tile.Wall;
+    };
+    const can = (x: number, y: number): boolean =>
+      !circleHitsGrid(x, y, 11, w, h, 32, solid);
+    const walk = (x: number, y: number, mx: number, my: number): { x: number; y: number } => {
+      const b = makeBody(x, y);
+      for (let i = 0; i < 90; i++) stepBody(b, { mx, my, dash: false }, 1 / 30, 150, can);
+      return { x: b.x, y: b.y };
+    };
+
+    it('pulls a near-centred diagonal push into the doorway', () => {
+      // 20 px left of centre, pressing mostly north.
+      const end = walk(156, 256, 0.5, -0.866);
+      expect(end.y).toBeLessThan(160);
+    });
+
+    it('unwedges a body already caught on the doorway corner', () => {
+      // Exactly the state that used to freeze: both axes blocked, body just
+      // inside the gap but 1.5 px past the 10 px fitting window.
+      const end = walk(182.5, 200, 0.2, -0.98);
+      expect(end.y).toBeLessThan(160);
+    });
+
+    it('does not magnetise a body running along a solid wall', () => {
+      const b = makeBody(64, 240);
+      for (let i = 0; i < 60; i++) stepBody(b, { mx: 1, my: 0.12, dash: false }, 1 / 30, 150, can);
+      expect(b.x).toBeGreaterThan(250);
+    });
+  });
 });

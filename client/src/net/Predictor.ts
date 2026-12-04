@@ -220,6 +220,16 @@ export class Predictor {
     this.reset(this.spawnX, this.spawnY);
   }
 
+  /** Mirror a destroyed prop so prediction stops colliding with its ghost. */
+  breakProp(id: number): void {
+    if ('breakProp' in this.collision) this.collision.breakProp(id);
+  }
+
+  /** Put every solid prop back (round reset / rematch). */
+  restoreProps(): void {
+    if ('restoreProps' in this.collision) this.collision.restoreProps();
+  }
+
   get lockedMask(): number {
     return 'lockedMask' in this.collision ? this.collision.lockedMask : 0;
   }

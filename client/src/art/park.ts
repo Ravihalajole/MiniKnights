@@ -6,9 +6,9 @@
  * a black screen. A normal image asset uses the same decode path as the menu
  * art, and 2048×1536 fits the texture limits of every supported phone.
  *
- * The SVG remains the editable source. To regenerate the PNG, strip the
- * `dynamic-props` group first (ArenaView draws the live crates and barrels),
- * then rasterize it at `PARK_BG_W × PARK_BG_H`.
+ * The SVG remains the editable source. Run `python3 tools/park-art.py` to
+ * regenerate both the flat backdrop (standing props cut out) and the atlas
+ * those props are re-drawn from at their own depth.
  */
 import { GAME_VERSION } from '@shared';
 

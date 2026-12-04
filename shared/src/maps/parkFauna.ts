@@ -45,6 +45,49 @@ export const FAUNA_DAMAGE = 4;
 export const FAUNA_KNOCKBACK = 340;
 export const FAUNA_RADIUS = 13;
 
+/** Ducks are scenery hazards, but gunfire can knock one out of the sky. */
+export const DUCK_HP = 26;
+/** Seconds before a downed duck rejoins its path. */
+export const DUCK_RESPAWN_TIME = 7;
+
+export interface DuckState {
+  hp: number;
+  maxHp: number;
+  /** Server/sandbox clock (seconds) at which it comes back; 0 while alive. */
+  deadUntil: number;
+}
+
+export function makeDuckStates(fauna: readonly FaunaPath[]): DuckState[] {
+  return fauna.map(() => ({ hp: DUCK_HP, maxHp: DUCK_HP, deadUntil: 0 }));
+}
+
+export function resetDuckStates(states: DuckState[]): void {
+  for (const s of states) {
+    s.hp = DUCK_HP;
+    s.maxHp = DUCK_HP;
+    s.deadUntil = 0;
+  }
+}
+
+export function duckAlive(state: DuckState, time: number): boolean {
+  if (state.deadUntil === 0) return true;
+  if (time < state.deadUntil) return false;
+  // Recovered: back on the deterministic path at full health.
+  state.deadUntil = 0;
+  state.hp = state.maxHp;
+  return true;
+}
+
+/** Applies damage and returns true when this hit downs the duck. */
+export function damageDuck(state: DuckState, amount: number, time: number): boolean {
+  if (!duckAlive(state, time)) return false;
+  state.hp -= amount;
+  if (state.hp > 0) return false;
+  state.hp = 0;
+  state.deadUntil = time + DUCK_RESPAWN_TIME;
+  return true;
+}
+
 function ellipse(cx: number, cy: number, rx: number, ry: number, n = 16): Vec2[] {
   const points: Vec2[] = [];
   for (let i = 0; i < n; i++) {

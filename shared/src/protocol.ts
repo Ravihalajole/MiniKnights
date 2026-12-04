@@ -9,7 +9,7 @@ import { LAG_COMP_MAX_MS } from './constants';
 import { sanitizeSkill } from './skills';
 import { WEAPONS } from './weapons';
 
-export const PROTOCOL_VERSION = 13;
+export const PROTOCOL_VERSION = 14;
 export const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const CODE_LENGTH = 4;
 export const MAX_NAME_LENGTH = 12;
@@ -91,6 +91,7 @@ export const EV = {
   Perk: 42,
   Shove: 43,
   Quack: 44,
+  DuckDown: 45,
 } as const;
 
 /** [id, kind, x, y, vx, vy, rot, hp, maxHp, state, flags, aux] */

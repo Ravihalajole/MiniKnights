@@ -1,5 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="3072" height="2304" viewBox="0 0 1536 1152">
   <defs>
+    <pattern id="stone_border" width="32" height="16" patternUnits="userSpaceOnUse">
+      <rect width="32" height="16" fill="#9A9488"/>
+      <rect x="1" y="1" width="14" height="6" rx="2" fill="#C9C3B6"/>
+      <rect x="17" y="1" width="14" height="6" rx="2" fill="#B4AEA1"/>
+      <rect x="1" y="9" width="14" height="6" rx="2" fill="#B4AEA1"/>
+      <rect x="17" y="9" width="14" height="6" rx="2" fill="#C9C3B6"/>
+    </pattern>
     <linearGradient id="grad_grass" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#A8CF8E"/>
       <stop offset="50%" stop-color="#8FBF77"/>
@@ -82,27 +89,19 @@
       <circle cx="16" cy="20" r="1.2" fill="#FFF6E8"/>
     </g>
 
-    <!-- Sculpted Solid Hedges -->
-    <g id="hedge_straight">
-      <rect x="-2" y="0" width="36" height="32" rx="10" fill="#46703E" stroke="#2F4A33" stroke-width="2"/>
-      <rect x="2" y="3" width="28" height="22" rx="7" fill="#649654"/>
-      <circle cx="9" cy="10" r="6" fill="#82B56C"/>
-      <circle cx="22" cy="10" r="5.5" fill="#82B56C"/>
-      <circle cx="15" cy="15" r="2.2" fill="#FFF6E8"/>
-    </g>
-
-    <g id="hedge_corner">
-      <rect x="-2" y="-2" width="36" height="36" rx="13" fill="#46703E" stroke="#2F4A33" stroke-width="2"/>
-      <circle cx="15" cy="14" r="12" fill="#649654"/>
-      <circle cx="12" cy="10" r="7" fill="#82B56C"/>
-      <circle cx="21" cy="18" r="2.5" fill="#F2A6B8"/>
-    </g>
 
     <g id="stone_wall">
       <rect x="-1" y="0" width="34" height="32" rx="6" fill="#9A9488" stroke="#2F4A33" stroke-width="2"/>
       <rect x="2" y="3" width="28" height="20" rx="4" fill="#C9C3B6"/>
       <rect x="4" y="5" width="24" height="6" rx="2" fill="#FFF6E8" opacity="0.65"/>
       <line x1="16" y1="3" x2="16" y2="23" stroke="#9A9488" stroke-width="1.6"/>
+    </g>
+    <g id="stone_wall_corner">
+      <rect x="-2" y="-2" width="36" height="36" rx="7" fill="#9A9488" stroke="#2F4A33" stroke-width="2"/>
+      <rect x="2" y="2" width="28" height="28" rx="5" fill="#C9C3B6"/>
+      <rect x="4" y="4" width="24" height="7" rx="2" fill="#FFF6E8" opacity="0.6"/>
+      <line x1="16" y1="4" x2="16" y2="28" stroke="#9A9488" stroke-width="1.6"/>
+      <line x1="4" y1="16" x2="28" y2="16" stroke="#9A9488" stroke-width="1.4"/>
     </g>
 
     <!-- Textured Rocks -->
@@ -253,14 +252,6 @@
       <path d="M22,29 C22,23 24,19 27,15" fill="none" stroke="#4F7A45" stroke-width="1.8"/>
     </g>
 
-    <g id="thorn_bed">
-      <rect x="0" y="1" width="32" height="30" rx="9" fill="#523442" stroke="#2F4A33" stroke-width="1.8"/>
-      <path d="M4,24 L10,8 L16,23 L22,7 L28,24" fill="none" stroke="#46703E" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-      <circle cx="9" cy="12" r="3.6" fill="#D94A5E"/>
-      <circle cx="22" cy="11" r="3.6" fill="#D94A5E"/>
-      <circle cx="16" cy="22" r="3.4" fill="#F2A6B8"/>
-    </g>
-
     <g id="fire_pit">
       <circle cx="16" cy="16" r="15" fill="#9A9488" stroke="#2F4A33" stroke-width="2"/>
       <circle cx="16" cy="16" r="10.5" fill="#4A2E24"/>
@@ -336,16 +327,16 @@
     <use href="#wildflowers" transform="translate(975 1020)"/>
     <use href="#wildflowers" transform="translate(1385 1020)"/>
 
-    <!-- Lush Sculpted Outer 1-Tile Park Perimeter Hedgerow -->
-    <rect x="0" y="0" width="1536" height="32" fill="#46703E" stroke="#2F4A33" stroke-width="2"/>
-    <rect x="0" y="1120" width="1536" height="32" fill="#46703E" stroke="#2F4A33" stroke-width="2"/>
-    <rect x="0" y="0" width="32" height="1152" fill="#46703E" stroke="#2F4A33" stroke-width="2"/>
-    <rect x="1504" y="0" width="32" height="1152" fill="#46703E" stroke="#2F4A33" stroke-width="2"/>
-    <!-- Scalloped foliage highlight band along inner border -->
-    <rect x="10" y="6" width="1516" height="16" rx="8" fill="#5D8F52"/>
-    <rect x="10" y="1128" width="1516" height="16" rx="8" fill="#5D8F52"/>
-    <rect x="6" y="10" width="16" height="1132" rx="8" fill="#5D8F52"/>
-    <rect x="1514" y="10" width="16" height="1132" rx="8" fill="#5D8F52"/>
+    <!-- Outer 1-Tile Park Perimeter Wall (stone blocks, matches the garden walls) -->
+    <rect x="0" y="0" width="1536" height="32" fill="url(#stone_border)" stroke="#2F4A33" stroke-width="2"/>
+    <rect x="0" y="1120" width="1536" height="32" fill="url(#stone_border)" stroke="#2F4A33" stroke-width="2"/>
+    <rect x="0" y="0" width="32" height="1152" fill="url(#stone_border)" stroke="#2F4A33" stroke-width="2"/>
+    <rect x="1504" y="0" width="32" height="1152" fill="url(#stone_border)" stroke="#2F4A33" stroke-width="2"/>
+    <!-- Lit capstone along the top of each run -->
+    <rect x="0" y="2" width="1536" height="6" fill="#D8D2C6" opacity="0.5"/>
+    <rect x="0" y="1122" width="1536" height="6" fill="#D8D2C6" opacity="0.5"/>
+    <rect x="2" y="0" width="6" height="1152" fill="#D8D2C6" opacity="0.35"/>
+    <rect x="1506" y="0" width="6" height="1152" fill="#D8D2C6" opacity="0.35"/>
   </g>
 
   <!-- 2. PATHS & CENTRAL MOSAIC PLAZA -->
@@ -529,16 +520,8 @@
     <use href="#bush_flower" transform="translate(32 1088)"/>
     <use href="#bush_round" transform="translate(1472 1088)"/>
 
-    <!-- Hazards: Thorn beds, Fire pits, Jump pads -->
-    <use href="#thorn_bed" transform="translate(256 416)"/>
-    <use href="#thorn_bed" transform="translate(288 416)"/>
-    <use href="#thorn_bed" transform="translate(416 448)"/>
-    <use href="#thorn_bed" transform="translate(448 448)"/>
-    <use href="#thorn_bed" transform="translate(1056 672)"/>
-    <use href="#thorn_bed" transform="translate(1088 672)"/>
-    <use href="#thorn_bed" transform="translate(1216 704)"/>
-    <use href="#thorn_bed" transform="translate(1248 704)"/>
-
+    <!-- Hazards: Fire pits and Jump pads. Spike beds are the game's animated
+         trap sprite, drawn over the backdrop so their up/down cycle is real. -->
     <use href="#fire_pit" transform="translate(480 224)"/>
     <use href="#fire_pit" transform="translate(512 224)"/>
     <use href="#fire_pit" transform="translate(992 896)"/>
@@ -581,36 +564,36 @@
     <use href="#lamp" transform="translate(1056 992)"/>
 
     <!-- 4 corner L-shaped hedge bunkers -->
-    <use href="#hedge_corner" transform="translate(320 160)"/>
-    <use href="#hedge_straight" transform="translate(352 160)"/>
-    <use href="#hedge_straight" transform="translate(384 160)"/>
-    <use href="#hedge_straight" transform="translate(320 192)"/>
-    <use href="#hedge_straight" transform="translate(320 224)"/>
-    <use href="#hedge_straight" transform="translate(1120 160)"/>
-    <use href="#hedge_straight" transform="translate(1152 160)"/>
-    <use href="#hedge_corner" transform="translate(1184 160)"/>
-    <use href="#hedge_straight" transform="translate(1184 192)"/>
-    <use href="#hedge_straight" transform="translate(1184 224)"/>
-    <use href="#hedge_straight" transform="translate(320 896)"/>
-    <use href="#hedge_straight" transform="translate(320 928)"/>
-    <use href="#hedge_corner" transform="translate(320 960)"/>
-    <use href="#hedge_straight" transform="translate(352 960)"/>
-    <use href="#hedge_straight" transform="translate(384 960)"/>
-    <use href="#hedge_straight" transform="translate(1184 896)"/>
-    <use href="#hedge_straight" transform="translate(1184 928)"/>
-    <use href="#hedge_corner" transform="translate(1184 960)"/>
-    <use href="#hedge_straight" transform="translate(1152 960)"/>
-    <use href="#hedge_straight" transform="translate(1120 960)"/>
+    <use href="#stone_wall_corner" transform="translate(320 160)"/>
+    <use href="#stone_wall" transform="translate(352 160)"/>
+    <use href="#stone_wall" transform="translate(384 160)"/>
+    <use href="#stone_wall" transform="translate(320 192)"/>
+    <use href="#stone_wall" transform="translate(320 224)"/>
+    <use href="#stone_wall" transform="translate(1120 160)"/>
+    <use href="#stone_wall" transform="translate(1152 160)"/>
+    <use href="#stone_wall_corner" transform="translate(1184 160)"/>
+    <use href="#stone_wall" transform="translate(1184 192)"/>
+    <use href="#stone_wall" transform="translate(1184 224)"/>
+    <use href="#stone_wall" transform="translate(320 896)"/>
+    <use href="#stone_wall" transform="translate(320 928)"/>
+    <use href="#stone_wall_corner" transform="translate(320 960)"/>
+    <use href="#stone_wall" transform="translate(352 960)"/>
+    <use href="#stone_wall" transform="translate(384 960)"/>
+    <use href="#stone_wall" transform="translate(1184 896)"/>
+    <use href="#stone_wall" transform="translate(1184 928)"/>
+    <use href="#stone_wall_corner" transform="translate(1184 960)"/>
+    <use href="#stone_wall" transform="translate(1152 960)"/>
+    <use href="#stone_wall" transform="translate(1120 960)"/>
 
     <!-- Widened north and south avenue hedge planters -->
-    <use href="#hedge_corner" transform="translate(704 224)"/>
-    <use href="#hedge_straight" transform="translate(736 224)"/>
-    <use href="#hedge_straight" transform="translate(768 224)"/>
-    <use href="#hedge_corner" transform="translate(800 224)"/>
-    <use href="#hedge_corner" transform="translate(704 896)"/>
-    <use href="#hedge_straight" transform="translate(736 896)"/>
-    <use href="#hedge_straight" transform="translate(768 896)"/>
-    <use href="#hedge_corner" transform="translate(800 896)"/>
+    <use href="#stone_wall_corner" transform="translate(704 224)"/>
+    <use href="#stone_wall" transform="translate(736 224)"/>
+    <use href="#stone_wall" transform="translate(768 224)"/>
+    <use href="#stone_wall_corner" transform="translate(800 224)"/>
+    <use href="#stone_wall_corner" transform="translate(704 896)"/>
+    <use href="#stone_wall" transform="translate(736 896)"/>
+    <use href="#stone_wall" transform="translate(768 896)"/>
+    <use href="#stone_wall_corner" transform="translate(800 896)"/>
 
     <!-- Mid-lane L-shaped stone garden walls -->
     <use href="#stone_wall" transform="translate(544 320)"/>

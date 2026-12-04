@@ -28,6 +28,7 @@ import {
   type YouState,
 } from '@shared';
 import { PARK_BG_URL, PARK_BG_W } from '../art/park';
+import { PARK_PROPS_URL } from '../art/parkProps';
 import { C } from '../art/palette';
 import { loadProfile, recordMatch } from '../profile';
 import { loadSettings } from '../settings';
@@ -132,6 +133,7 @@ export class NetGameScene extends Phaser.Scene {
   private offStatus: (() => void) | null = null;
   private seq = 0;
   private acc = 0;
+  private lastRound = 0;
   private aim = 0;
   private serverAim = 0;
   private exiting = false;
@@ -166,8 +168,10 @@ export class NetGameScene extends Phaser.Scene {
     if (session.net.match?.arenaId === 'park') {
       const renderer = this.game.renderer as { getMaxTextureSize?: () => number };
       const max = renderer.getMaxTextureSize?.() ?? 4096;
-      if (max >= PARK_BG_W) this.load.image('park_bg', PARK_BG_URL);
-      else console.warn(`[MK] park backdrop needs ${PARK_BG_W}px, GPU max is ${max}; using fallback`);
+      if (max >= PARK_BG_W) {
+        this.load.image('park_bg', PARK_BG_URL);
+        this.load.image('park_props', PARK_PROPS_URL);
+      } else console.warn(`[MK] park backdrop needs ${PARK_BG_W}px, GPU max is ${max}; using fallback`);
     }
   }
 
@@ -186,6 +190,7 @@ export class NetGameScene extends Phaser.Scene {
     this.predError = 0;
     this.acc = 0;
     this.seq = 0;
+    this.lastRound = 0;
     this.net = session.net;
     this.match = this.net.match;
     // The scene instance survives a restart: never sample the previous match's
@@ -302,7 +307,16 @@ export class NetGameScene extends Phaser.Scene {
     if (msg.t === 'snap') {
       this.snapCount++;
       this.you = msg.you;
-      this.pvp = msg.pvp ?? this.pvp;
+      if (msg.pvp) {
+        // A new round rebuilds every crate and barrel on the server; prediction
+        // must put those solid rects back or it will walk through them.
+        if (msg.pvp.round !== this.lastRound) {
+          this.lastRound = msg.pvp.round;
+          this.predictor.restoreProps();
+          this.arena.restoreProps();
+        }
+        this.pvp = msg.pvp;
+      }
       this.interpolator.push(msg, session.serverNow());
       if (this.coop) {
         this.run = msg.run ?? this.run;
@@ -411,6 +425,7 @@ export class NetGameScene extends Phaser.Scene {
       }
       if ((e[0] === EV.CrateBreak || e[0] === EV.Explosion) && e[4] > 0) {
         this.arena.breakProp(e[4]);
+        this.predictor.breakProp(e[4]);
       }
       if (e[0] !== EV.Kill) continue;
       const killer = this.netView.nameOf(e[3]);

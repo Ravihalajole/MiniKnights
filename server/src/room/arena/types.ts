@@ -1,4 +1,4 @@
-import type { Ev, FaunaPath, MapCollision, MapDef, Rng, WeaponDef } from '@shared';
+import type { DuckState, Ev, FaunaPath, MapCollision, MapDef, Rng, WeaponDef } from '@shared';
 import type { PlayerEnt } from '../state';
 
 /** One PvP competitor: the lobby player plus everything that resets per round. */
@@ -117,6 +117,7 @@ export interface ArenaHost {
   readonly invaders: Invader[];
   readonly weaponDrops: WeaponDrop[];
   readonly fauna: readonly FaunaPath[];
+  readonly duckStates: DuckState[];
   time: number;
   roundTime: number;
   sudden: boolean;

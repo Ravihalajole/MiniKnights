@@ -7,6 +7,9 @@ import {
   PLAYER_RADIUS,
   TILE_SIZE,
   WEAPONS,
+  damageDuck,
+  duckAlive,
+  faunaPoseAt,
   raycastGrid,
   type WeaponDef,
 } from '@shared';
@@ -106,6 +109,7 @@ export function stepBullets(host: ArenaHost, dt: number): void {
     let bestT = 1;
     let hitFighter: Fighter | null = null;
     let hitProp: PropState | null = null;
+    let hitDuck = -1;
     const wall = raycastGrid(x0, y0, x1, y1, TILE_SIZE, host.collision.isSolidTile);
     if (wall.hit) bestT = wall.t;
     for (const r of host.collision.solidRects) {
@@ -139,9 +143,42 @@ export function stepBullets(host: ArenaHost, dt: number): void {
         bestT = t;
         hitFighter = null;
         hitProp = null;
+        hitDuck = -1;
         inv.hp -= b.damage;
         host.emit(EV.Hit, x0 + (x1 - x0) * bestT, y0 + (y1 - y0) * bestT, b.damage, inv.id, b.owner);
       }
+    }
+    for (let i = 0; i < host.fauna.length; i++) {
+      const state = host.duckStates[i];
+      if (!state || !duckAlive(state, host.time)) continue;
+      const fauna = host.fauna[i]!;
+      const pose = faunaPoseAt(fauna, host.time);
+      // Slightly generous: the bird is a small, moving target on a phone.
+      const t = segmentCircle(x0, y0, x1, y1, pose.x, pose.y, fauna.radius + 5);
+      if (t !== null && t < bestT) {
+        bestT = t;
+        hitFighter = null;
+        hitProp = null;
+        hitDuck = i;
+      }
+    }
+
+    if (hitDuck >= 0) {
+      const hx = x0 + (x1 - x0) * bestT;
+      const hy = y0 + (y1 - y0) * bestT;
+      const state = host.duckStates[hitDuck]!;
+      host.emit(EV.Hit, hx, hy, b.damage, 7000 + hitDuck, b.owner);
+      if (damageDuck(state, b.damage, host.time)) {
+        host.emit(EV.DuckDown, hx, hy, 0, 7000 + hitDuck, b.owner);
+      }
+      if (b.pierce > 0) {
+        b.pierce--;
+        b.x = hx + (b.vx / 1000) * 6;
+        b.y = hy + (b.vy / 1000) * 6;
+        continue;
+      }
+      host.bullets.splice(i, 1);
+      continue;
     }
 
     if (hitFighter) {

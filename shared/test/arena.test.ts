@@ -5,6 +5,9 @@ import {
   buildFoundry,
   buildPark,
   buildRuins,
+  isChasmEdge,
+  makeMapCollision,
+  Tile,
   validateMap,
 } from '@shared';
 
@@ -95,5 +98,51 @@ describe('PvP arenas', () => {
     expect(has(park, 4)).toBe(true);
     expect(has(park, 5)).toBe(true);
     expect(has(park, 6)).toBe(true);
+  });
+});
+
+describe('destructible-prop collision', () => {
+  it('drops a broken prop from the live rect list and puts it back on reset', () => {
+    const map = buildPark();
+    const solid = map.props.find((p) => p.solid);
+    expect(solid).toBeDefined();
+    const collision = makeMapCollision(map);
+    const before = collision.solidRects.length;
+    expect(before).toBeGreaterThan(0);
+
+    const cx = solid!.x + 2;
+    const cy = solid!.y + 2;
+    expect(collision.canOccupy(cx, cy)).toBe(false);
+
+    collision.breakProp(solid!.id);
+    expect(collision.solidRects.length).toBe(before - 1);
+    // The crate no longer ghosts: prediction and the server now agree.
+    expect(collision.canOccupy(cx, cy)).toBe(true);
+
+    // Breaking the same id twice is harmless.
+    collision.breakProp(solid!.id);
+    expect(collision.solidRects.length).toBe(before - 1);
+
+    collision.restoreProps();
+    expect(collision.solidRects.length).toBe(before);
+    expect(collision.canOccupy(cx, cy)).toBe(false);
+  });
+});
+
+describe('park pond rim', () => {
+  it('separates the shallow rim from open water', () => {
+    const map = buildPark();
+    let edge = 0;
+    let deep = 0;
+    for (let y = 1; y < map.height - 1; y++) {
+      for (let x = 1; x < map.width - 1; x++) {
+        if ((map.tiles[y * map.width + x] ?? Tile.Wall) !== Tile.Chasm) continue;
+        if (isChasmEdge(map, x, y)) edge++;
+        else deep++;
+      }
+    }
+    // Both must exist or the two-tier pond rule degenerates into one.
+    expect(edge).toBeGreaterThan(0);
+    expect(deep).toBeGreaterThan(0);
   });
 });
