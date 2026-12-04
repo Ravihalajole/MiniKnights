@@ -25,6 +25,10 @@ export interface FaunaPath {
   radius: number;
   damage: number;
   knockback: number;
+  /** Cached segment lengths, so a per-tick pose costs no allocation. */
+  lengths: readonly number[];
+  /** Sum of `lengths` (or of all but the closing segment for ping-pong). */
+  total: number;
 }
 
 export interface FaunaPose {
@@ -58,6 +62,16 @@ function path(
   speed: number,
   phase: number,
 ): FaunaPath {
+  const segments = mode === 'loop' ? points.length : Math.max(0, points.length - 1);
+  const lengths: number[] = [];
+  let total = 0;
+  for (let i = 0; i < segments; i++) {
+    const a = points[i]!;
+    const b = points[(i + 1) % points.length]!;
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    lengths.push(len);
+    total += len;
+  }
   return {
     id,
     kind,
@@ -68,6 +82,8 @@ function path(
     radius: FAUNA_RADIUS,
     damage: FAUNA_DAMAGE,
     knockback: FAUNA_KNOCKBACK,
+    lengths,
+    total,
   };
 }
 
@@ -101,16 +117,8 @@ export function faunaPoseAt(fauna: FaunaPath, time: number): FaunaPose {
     return { x: p.x, y: p.y, vx: 0, vy: 0, angle: 0 };
   }
 
-  const segments = fauna.mode === 'loop' ? n : n - 1;
-  const lengths: number[] = [];
-  let total = 0;
-  for (let i = 0; i < segments; i++) {
-    const a = fauna.points[i]!;
-    const b = fauna.points[(i + 1) % n]!;
-    const len = Math.hypot(b.x - a.x, b.y - a.y);
-    lengths.push(len);
-    total += len;
-  }
+  const lengths = fauna.lengths;
+  const total = fauna.total;
   if (total <= 0.001) {
     const p = fauna.points[0]!;
     return { x: p.x, y: p.y, vx: 0, vy: 0, angle: 0 };
