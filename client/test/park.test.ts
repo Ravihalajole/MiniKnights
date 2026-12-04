@@ -55,6 +55,19 @@ describe('park background asset', () => {
     }
   });
 
+  it('only lifts tall trees and walls over knights', () => {
+    // Bushes, lamps, bins and furniture stay baked into the ground layer: they
+    // are too low to hide a knight, and lifting them made them look like they
+    // were painted over the character.
+    const tall = new Set(['stone_wall', 'stone_wall_corner', 'tree_round', 'tree_tall', 'tree_willow']);
+    for (const [frame, , , , , , , , source] of PARK_PROPS) {
+      expect(
+        tall.has(source) || source.startsWith('perimeter_south_'),
+        `${frame} (${source}) must stay in the backdrop`,
+      ).toBe(true);
+    }
+  });
+
   it('paints a bush on every Bush tile and leaves spike beds to the trap sprite', () => {
     const map = buildPark();
     const svg = readFileSync('client/src/art/park.svg', 'utf8');

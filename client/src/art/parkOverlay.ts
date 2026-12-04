@@ -2,13 +2,17 @@ import type Phaser from 'phaser';
 import { PARK_PROPS, PARK_PROPS_SCALE } from './parkProps';
 
 /**
- * Re-draw the tall baked Park art (trees, lamps, bushes, stone walls) at the
- * depth of each prop's own footprint.
+ * Re-draw the tall baked Park art (trees and stone walls) at the depth of each
+ * prop's own footprint.
  *
  * The backdrop is a single image at depth 0, so a knight standing north of a
  * tree was always painted on top of its canopy. These overlays are the same
- * pixels from `park.svg` (props only) at `(row + 1) * TILE_SIZE`, which puts
- * them after a knight standing above the prop and before one standing below it.
+ * pixels from `park.svg` (tall props only) at `(row + 1) * TILE_SIZE`, which
+ * puts them after a knight standing above the prop and before one below it.
+ *
+ * Bushes, lamps, bins and furniture are deliberately left in the backdrop:
+ * they are too low to hide a knight, and lifting them made them look like they
+ * were floating over the character.
  *
  * Kept apart from `park.ts` so the art constants stay importable in Node tests
  * without booting Phaser.
