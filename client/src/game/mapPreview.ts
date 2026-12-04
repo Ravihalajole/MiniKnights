@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { TILE_SIZE, Tile, type MapDef } from '@shared';
+import { TILE_SIZE, Tile, buildParkFauna, type MapDef } from '@shared';
 import { C } from '../art/palette';
 
 interface Palette {
@@ -154,7 +154,9 @@ export function mapTraits(map: MapDef): string {
       add(tile === Tile.Lava ? 'LAVA' : tile === Tile.Chasm ? 'WATER' : tile === Tile.Spike ? 'SPIKES' : 'PADS');
     }
   }
-  const order = ['LAVA', 'WATER', 'SPIKES', 'PADS'];
+  const ducks = buildParkFauna(map).length;
+  if (ducks > 0) counts.set('DUCKS', ducks);
+  const order = ['LAVA', 'WATER', 'SPIKES', 'PADS', 'DUCKS'];
   return order
     .filter((name) => counts.has(name))
     .map((name) => `${name} ${counts.get(name)}`)

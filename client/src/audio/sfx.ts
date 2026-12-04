@@ -93,6 +93,11 @@ export const RECIPES: Record<string, Recipe> = {
     k.tone('square', P(320, p), P(240, p), 0.05, 0.18, { pan });
     k.noise(0.04, 0.12, { pan, type: 'highpass', f0: 1200, f1: 800 });
   },
+  quack: (k, p, pan) => {
+    k.tone('sawtooth', P(420, p), P(280, p), 0.12, 0.14, { pan });
+    k.tone('square', P(560, p), P(340, p), 0.09, 0.09, { pan, delay: 0.02 });
+    k.noise(0.08, 0.05, { pan, type: 'bandpass', f0: 900, f1: 500, q: 5 });
+  },
   crit_kill: (k, p, pan) => {
     k.tone('square', P(400, p), P(300, p), 0.05, 0.18, { pan });
     k.tone('sine', P(1200, p), P(1800, p), 0.18, 0.16, { pan, delay: 0.02 });

@@ -12,6 +12,7 @@ import {
   Tile,
   WEAPONS,
   buildArena,
+  faunaPoseAt,
   makeBody,
   skillStats,
 } from '@shared';
@@ -208,6 +209,23 @@ describe('ArenaMatch — crates, dash and hazards', () => {
     expect(f.p.hp).toBe(hp - ARENA.mimicBite);
     expect(f.weaponId).not.toBe('pistol');
     expect(match.events.some((e) => e[0] === EV.Mimic)).toBe(true);
+  });
+
+  it('bumps a fighter with a Park duck and emits a quack', () => {
+    const ps = [player(1, 0, 'A'), player(2, 1, 'B')];
+    const match = new ArenaMatch(buildArena('park'), ps, 3, 0, 'park');
+    match.skipIntro();
+    const f = match.fighters[0]!;
+    const duck = match.fauna[6]!;
+    const pose = faunaPoseAt(duck, match.time + DT);
+    f.p.body.x = pose.x;
+    f.p.body.y = pose.y;
+    f.p.body.iframe = 0;
+    const hp = f.p.hp;
+    match.step(DT);
+    expect(f.p.hp).toBe(hp - duck.damage);
+    expect(match.events.some((e) => e[0] === EV.Quack && e[3] === f.p.id)).toBe(true);
+    expect(Math.hypot(f.p.body.vx, f.p.body.vy)).toBeGreaterThan(100);
   });
 
   it('shoves a nearby player with a dash and wall-slams them for 6', () => {

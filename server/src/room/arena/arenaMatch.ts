@@ -12,6 +12,8 @@ import {
   TILE_SIZE,
   Tile,
   WEAPONS,
+  buildParkFauna,
+  faunaPoseAt,
   makeEnt,
   makeMapCollision,
   powerWeaponIndex,
@@ -20,6 +22,7 @@ import {
   type ChoiceItem,
   type Ent,
   type Ev,
+  type FaunaPath,
   type MapDef,
   type MatchStart,
   type PvpState,
@@ -36,6 +39,7 @@ import {
   pulseAll,
   queueCrumble,
   stepCrumble,
+  stepFauna,
   stepFighterHazards,
   stepInvaders,
   type Crumble,
@@ -77,6 +81,7 @@ export class ArenaMatch implements GameMatch, ArenaHost {
   readonly firePatches: FirePatch[] = [];
   readonly invaders: Invader[] = [];
   readonly weaponDrops: WeaponDrop[] = [];
+  readonly fauna: readonly FaunaPath[];
   time = 0;
   tick = 0;
   roundTime = 0;
@@ -102,6 +107,7 @@ export class ArenaMatch implements GameMatch, ArenaHost {
 
   constructor(map: MapDef, players: PlayerEnt[], seed: number, startTick: number, arenaId = 'foundry') {
     this.map = map;
+    this.fauna = buildParkFauna(map);
     this.collision = makeMapCollision(map);
     this.seed = seed;
     this.startTick = startTick;
@@ -266,6 +272,7 @@ export class ArenaMatch implements GameMatch, ArenaHost {
 
     stepCrate(this, this.crate, dt);
     for (const f of this.fighters) this.stepFighter(f, dt);
+    stepFauna(this, dt);
     this.applyDashShoves();
     stepBullets(this, dt);
     stepFirePatches(this, dt);
@@ -775,6 +782,25 @@ export class ArenaMatch implements GameMatch, ArenaHost {
     }
     for (const inv of this.invaders) {
       out.push(makeEnt(inv.id, ENT.Invader, inv.x, inv.y, 0, 0, 0, inv.hp, inv.maxHp, 0, 0, 0));
+    }
+    for (const fauna of this.fauna) {
+      const pose = faunaPoseAt(fauna, this.time);
+      out.push(
+        makeEnt(
+          7000 + fauna.id,
+          ENT.Duck,
+          pose.x,
+          pose.y,
+          pose.vx,
+          pose.vy,
+          pose.angle,
+          0,
+          0,
+          fauna.kind === 'paddle' ? 0 : 1,
+          0,
+          fauna.id,
+        ),
+      );
     }
     for (let i = 0; i < this.firePatches.length; i++) {
       const p = this.firePatches[i]!;

@@ -1,4 +1,4 @@
-import type { Ev, MapCollision, MapDef, Rng, WeaponDef } from '@shared';
+import type { Ev, FaunaPath, MapCollision, MapDef, Rng, WeaponDef } from '@shared';
 import type { PlayerEnt } from '../state';
 
 /** One PvP competitor: the lobby player plus everything that resets per round. */
@@ -34,6 +34,8 @@ export interface Fighter {
   chasmCd: number;
   padCd: number;
   teleportHold: number;
+  /** Cooldown after a duck bumps this fighter. */
+  faunaCd: number;
   /** Recent authoritative positions, used to rewind targets for lag compensation. */
   history: { t: number; x: number; y: number }[];
 }
@@ -114,6 +116,7 @@ export interface ArenaHost {
   readonly firePatches: FirePatch[];
   readonly invaders: Invader[];
   readonly weaponDrops: WeaponDrop[];
+  readonly fauna: readonly FaunaPath[];
   time: number;
   roundTime: number;
   sudden: boolean;

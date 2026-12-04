@@ -182,4 +182,32 @@ export function generatePropTextures(scene: Phaser.Scene): void {
     rect(ctx, 4, 18, 24, 1, darken(C.wood, 0.45), 0.8);
     rect(ctx, 4, 6, 24, 1, C.white, 0.18);
   });
+
+  // Park ducks: two frames of a small cream bird with an orange bill.
+  const duckOutline = 0x2f4a33;
+  const duckCream = 0xfff6e8;
+  const duckWing = 0xe8d9b0;
+  for (let f = 0; f < 2; f++) {
+    makeTexture(scene, `duck_${f}`, 32, 32, (ctx) => {
+      const bob = f * 0.7;
+      softShadow(ctx, 15, 27, 10, 3.2, 0.32);
+      // Tail.
+      polygon(ctx, [[9, 18], [4, 14 + bob], [7, 21 + bob]], duckOutline);
+      polygon(ctx, [[9, 18], [6, 16 + bob], [8, 20 + bob]], duckCream);
+      // Body.
+      ellipse(ctx, 15, 20 + bob, 9.5, 6.8, duckOutline);
+      ellipse(ctx, 15, 19.5 + bob, 8.6, 5.9, duckCream);
+      ellipse(ctx, f === 0 ? 12 : 12.5, 19 + bob, 4.2, 3, duckWing);
+      ellipse(ctx, f === 0 ? 10.5 : 11, 18 + bob, 2, 1.2, C.white, 0.55);
+      // Head and neck.
+      ellipse(ctx, 22, 13 - bob, 5.2, 5.2, duckOutline);
+      ellipse(ctx, 22, 12.6 - bob, 4.3, 4.3, duckCream);
+      // Bill.
+      polygon(ctx, [[25.4, 11.6 - bob], [30, 13.4 - bob], [25.4, 15.2 - bob]], 0xf6d365);
+      line(ctx, 26, 12.4 - bob, 28.6, 13.4 - bob, duckOutline, 0.8);
+      // Eye.
+      ellipse(ctx, 23.2, 11.3 - bob, 1.05, 1.2, duckOutline);
+      ellipse(ctx, 23.5, 11, 0.35, 0.4, C.white, 0.85);
+    });
+  }
 }

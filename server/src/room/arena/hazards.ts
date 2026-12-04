@@ -2,13 +2,16 @@ import {
   CHASM_DAMAGE,
   CHASM_RECOVER_TIME,
   EV,
+  FAUNA_BUMP_COOLDOWN,
   PAD_LAUNCH_SPEED,
+  PLAYER_RADIUS,
   SPIKE_DAMAGE,
   SPIKE_DOWN_TIME,
   SPIKE_UP_TIME,
   TELEPORT_CHANNEL,
   TILE_SIZE,
   Tile,
+  faunaPoseAt,
   moveCircle,
   type MapDef,
 } from '@shared';
@@ -162,6 +165,37 @@ export function stepFighterHazards(host: ArenaHost, f: Fighter, dt: number): voi
 function credit(host: ArenaHost, f: Fighter): number {
   if (host.time - f.lastHitAt <= 5) return f.lastHitBy;
   return 0;
+}
+
+/**
+ * Bump fighters that walk into a duck. The shove is tiny but funny: a duck can
+ * nudge you off a boardwalk, and environmental kills still credit the last
+ * player who hit you. Invulnerable dashes pass through.
+ */
+export function stepFauna(host: ArenaHost, dt: number): void {
+  if (host.fauna.length === 0) return;
+  for (const f of host.fighters) {
+    if (!f.alive || f.out) continue;
+    f.faunaCd = Math.max(0, f.faunaCd - dt);
+    if (f.p.body.iframe > 0) continue;
+    for (const fauna of host.fauna) {
+      const pose = faunaPoseAt(fauna, host.time);
+      const dx = f.p.body.x - pose.x;
+      const dy = f.p.body.y - pose.y;
+      const d = Math.hypot(dx, dy);
+      if (d >= fauna.radius + PLAYER_RADIUS) continue;
+      if (f.faunaCd > 0) continue;
+      f.faunaCd = FAUNA_BUMP_COOLDOWN;
+      const nx = d > 0.001 ? dx / d : 1;
+      const ny = d > 0.001 ? dy / d : 0;
+      f.p.body.vx = nx * fauna.knockback;
+      f.p.body.vy = ny * fauna.knockback;
+      f.p.body.dashTime = 0;
+      host.emit(EV.Quack, pose.x, pose.y, f.p.id, fauna.id, 0);
+      host.damage(f, fauna.damage, credit(host, f), f.p.body.x, f.p.body.y, true);
+      if (!f.alive) break;
+    }
+  }
 }
 
 export function stepInvaders(host: ArenaHost, dt: number): void {

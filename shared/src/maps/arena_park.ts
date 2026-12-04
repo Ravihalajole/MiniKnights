@@ -3,6 +3,9 @@
  * Symmetric ponds, a central bandstand plaza, picnic groves and a
  * maintenance yard. The collision grid is the source of truth; the
  * client draws the matching vector background from `art/park.svg`.
+ *
+ * Four jump pads sit at the pond banks so a sprint can clear the water, and
+ * `parkFauna.ts` puts ducks on the ponds, boardwalks and bandstand ring.
  */
 import { MAP_H, MAP_W, TILE_SIZE } from '../constants';
 import { Tile, type MapDef, type PropDef, type PropKind } from '../types';
@@ -19,8 +22,8 @@ const PARK_ROWS: readonly string[] = [
   '#.=...==.B..X.....C..======....B.....=====...=.#',
   '#.=...==.....M........====..........~~==~....=.#',
   '#.=.T.==BB.......X....====....L....~~~==~~...=.#',
-  '#.=...==...R..........====.........~~~==~~...=.#',
-  '#.=...==.......BB.....====.......K.~~~==~~...=.#',
+  '#.=...==...R..........====........M~~~==~~...=.#',
+  '#.=...==.......BB.....====.......K.~~~==~~M..=.#',
   '#.=...==^^.........==========......~~~==~~...=.#',
   '#.=...==.......^^..=X======X=.......~~==~....=.#',
   '#.=.B.==...T.......==========...R.....==.....=.#',
@@ -31,8 +34,8 @@ const PARK_ROWS: readonly string[] = [
   '#.=.....==.....R...==========.......T...==.B.=.#',
   '#.=....~==~~.......=X======X=..^^.......==...=.#',
   '#.=...~~==~~~......==========.........^^==...=.#',
-  '#.=...~~==~~~.K.......====.....BB.......==...=.#',
-  '#.=...~~==~~~.........====..........R...==...=.#',
+  '#.=..M~~==~~~.K.......====.....BB.......==...=.#',
+  '#.=...~~==~~~M........====..........R...==...=.#',
   '#.=...~~==~~~....L....====....X.......BB==.T.=.#',
   '#.=....~==~~..........====........M.....==...=.#',
   '#.=...=====.....B....======..C.....X..B.==...=.#',
@@ -43,8 +46,7 @@ const PARK_ROWS: readonly string[] = [
   '#.=...==...BB.........====.........BB...==...=.#',
   '#.====S=================S================S====.#',
   '#B............................................B#',
-  '################################################',
-];
+  '################################################',];
 
 const CODE_TO_TILE: Record<string, number> = {
   '.': Tile.Floor,
@@ -93,6 +95,12 @@ export function buildPark(): MapDef {
       if (code === 'K') addProp('barrel', x, y, { hp: 30, solid: true });
     }
   }
+
+  // Extra catch cover on the open promenades.
+  addProp('crate', 16, 17, { hp: 25, solid: true });
+  addProp('crate', 31, 18, { hp: 25, solid: true });
+  addProp('barrel', 16, 20, { hp: 30, solid: true });
+  addProp('barrel', 31, 15, { hp: 30, solid: true });
 
   const spawns = [
     { x: 6.5 * TILE_SIZE, y: 2.5 * TILE_SIZE },

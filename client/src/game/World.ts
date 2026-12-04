@@ -13,8 +13,13 @@ import {
   TELEPORT_CHANNEL,
   TILE_SIZE,
   Tile,
+  FAUNA_BUMP_COOLDOWN,
+  buildParkFauna,
   circleHitsGrid,
+  faunaPoseAt,
   raycastGrid,
+  type FaunaPath,
+  type FaunaPose,
   type GridRayHit,
   type MapDef,
 } from '@shared';
@@ -50,6 +55,11 @@ export class World {
   private padCd = 0;
   private juice: Juice;
   private lighting: Lighting;
+  private fauna: readonly FaunaPath[] = [];
+  private faunaSprites: Phaser.GameObjects.Image[] = [];
+  private faunaWakes: (Phaser.GameObjects.Image | null)[] = [];
+  private faunaPoses: FaunaPose[] = [];
+  private faunaCd = 0;
 
   constructor(
     scene: Phaser.Scene,
@@ -74,7 +84,71 @@ export class World {
             .setScale(ART_INV)
             .setDepth(0);
     this.props = new PropSystem(scene, map, juice, lighting, hooks);
+    this.fauna = buildParkFauna(map);
+    this.buildFauna();
     this.buildTiles();
+  }
+
+  private buildFauna(): void {
+    for (const fauna of this.fauna) {
+      const scale = (fauna.kind === 'paddle' ? 1.3 : 1.55) * ART_INV;
+      this.faunaSprites.push(this.scene.add.image(0, 0, 'duck_0').setScale(scale).setDepth(20));
+      this.faunaPoses.push(faunaPoseAt(fauna, 0));
+      this.faunaWakes.push(
+        fauna.kind === 'paddle'
+          ? this.scene.add.image(0, 0, 'fx_ring').setTint(C.ice).setDepth(19)
+          : null,
+      );
+    }
+  }
+
+  /**
+   * Move the ducks every frame and apply their bump to the local player. The
+   * server runs the same pose function for PvP, so a duck that looks like it
+   * hit you on screen is the duck that hit you on the server.
+   */
+  private updateFauna(time: number, dt: number, player: Player): void {
+    if (this.fauna.length === 0) return;
+    const t = time / 1000;
+    this.faunaCd = Math.max(0, this.faunaCd - dt);
+    for (let i = 0; i < this.fauna.length; i++) {
+      const fauna = this.fauna[i]!;
+      const pose = faunaPoseAt(fauna, t);
+      this.faunaPoses[i] = pose;
+      const img = this.faunaSprites[i]!;
+      img
+        .setTexture(`duck_${Math.floor(t * 4 + i) % 2}`)
+        .setPosition(pose.x, pose.y + Math.sin(t * 6 + i) * 1.5)
+        .setDepth(pose.y + 2)
+        .setFlipX(pose.vx < 0);
+      const wake = this.faunaWakes[i];
+      if (wake) {
+        wake
+          .setPosition(pose.x, pose.y + 4)
+          .setDepth(pose.y + 1)
+          .setAlpha(0.2 + 0.1 * Math.sin(t * 3 + i))
+          .setScale((0.36 + 0.07 * Math.sin(t * 2 + i)) * ART_INV);
+      }
+    }
+    if (player.dead || this.faunaCd > 0) return;
+    for (let i = 0; i < this.fauna.length; i++) {
+      const fauna = this.fauna[i]!;
+      const pose = this.faunaPoses[i]!;
+      const dx = player.body.x - pose.x;
+      const dy = player.body.y - pose.y;
+      const d = Math.hypot(dx, dy);
+      if (d >= fauna.radius + PLAYER_RADIUS || this.faunaCd > 0) continue;
+      this.faunaCd = FAUNA_BUMP_COOLDOWN;
+      const nx = d > 0.001 ? dx / d : 1;
+      const ny = d > 0.001 ? dy / d : 0;
+      player.takeDamage(fauna.damage, pose.x, pose.y, true);
+      if (player.dead) return;
+      player.body.vx = nx * fauna.knockback;
+      player.body.vy = ny * fauna.knockback;
+      player.body.dashTime = 0;
+      this.juice.burst(pose.x, pose.y, 6, C.bone, 80, 0.4, 'fx_pixel', 1);
+      Sfx.play('quack', { pitch: 0.95 + (i % 3) * 0.08 });
+    }
   }
 
   private buildParkBackdrop(): void {
@@ -178,6 +252,7 @@ export class World {
     }
 
     this.props.update(time);
+    this.updateFauna(time, dt, player);
     if (player.dead) return;
 
     this.spikeCd = Math.max(0, this.spikeCd - dt);
@@ -237,5 +312,9 @@ export class World {
 
   destroy(): void {
     this.rt?.destroy();
+    for (const img of this.faunaSprites) img.destroy();
+    for (const wake of this.faunaWakes) wake?.destroy();
+    this.faunaSprites.length = 0;
+    this.faunaWakes.length = 0;
   }
 }

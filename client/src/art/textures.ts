@@ -32,7 +32,7 @@ export function requiredKeys(): string[] {
     'crate_0', 'crate_1', 'crate_2',
     'barrel_0', 'barrel_1',
     'pillar_0', 'pillar_1', 'pillar_2',
-    'dummy', 'torch_0', 'torch_1',
+    'dummy', 'torch_0', 'torch_1', 'duck_0', 'duck_1',
     'pickup_health', 'pickup_ammo', 'pickup_gold', 'chest',
     'fx_glow', 'fx_flash', 'fx_spark', 'fx_pixel', 'fx_smoke', 'fx_ring',
     'fx_casing', 'fx_shadow', 'fx_dot', 'fx_bullet', 'fx_vignette',

@@ -14,6 +14,7 @@ export * from './maps/validate';
 export * from './maps/arena_foundry';
 export * from './maps/arena_ruins';
 export * from './maps/arena_park';
+export * from './maps/parkFauna';
 export * from './maps/walkable';
 export * from './maps/dungeon';
 export * from './maps/dungeon_collision';
