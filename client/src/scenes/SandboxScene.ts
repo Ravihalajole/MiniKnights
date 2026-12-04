@@ -5,12 +5,18 @@ import {
   AUTO_AIM_RANGE,
   AUTO_AIM_STICKY_MS,
   PLAYER_RADIUS,
-  buildFoundry,
+  TILE_SIZE,
+  Tile,
+  buildArena,
   getSkill,
+  isArenaId,
   validateMap,
+  type ArenaId,
+  type MapDef,
   type SkillDef,
   type WeaponDef,
 } from '@shared';
+import { PARK_BG_URL, PARK_BG_W } from '../art/park';
 import { C } from '../art/palette';
 import { playerKey } from '../art/sprites';
 import { Sfx } from '../audio/sfx';
@@ -28,8 +34,12 @@ import { loadProfile } from '../profile';
 import { loadSettings } from '../settings';
 import type { PlayerHooks } from '../game/Player';
 
+/** PvP spawns sit in a lane against the top wall; let the camera rise to them. */
+const ARENA_TOP_PAD = 52;
+
 export class SandboxScene extends Phaser.Scene {
   skill = 0;
+  arenaId: ArenaId = 'foundry';
   look = 0;
   player!: Player;
   world!: World;
@@ -51,15 +61,30 @@ export class SandboxScene extends Phaser.Scene {
     super('Sandbox');
   }
 
-  create(data: { skill?: number }): void {
+  init(data: { skill?: number; arenaId?: string }): void {
     this.skill = data.skill ?? loadProfile().skill;
+    this.arenaId = isArenaId(data.arenaId) ? data.arenaId : 'foundry';
+  }
+
+  preload(): void {
+    // Practice can run on the Park now, so it needs the same baked backdrop as
+    // PvP. Skip the image when the GPU cannot hold it; World draws the
+    // procedural fallback instead.
+    if (this.arenaId !== 'park') return;
+    const renderer = this.game.renderer as { getMaxTextureSize?: () => number };
+    const max = renderer.getMaxTextureSize?.() ?? 4096;
+    if (max >= PARK_BG_W) this.load.image('park_bg', PARK_BG_URL);
+    else console.warn(`[MK] park backdrop needs ${PARK_BG_W}px, GPU max is ${max}; using fallback`);
+  }
+
+  create(): void {
     this.look = loadProfile().look;
     this.deaths = 0;
     this.destroyed = 0;
     this.startedAt = this.time.now;
     this.leaveGuard = false;
 
-    const map = buildFoundry();
+    const map = buildArena(this.arenaId);
     const check = validateMap(map);
     if (!check.ok) {
       console.error('[MK] map validation failed', check.errors);
@@ -76,7 +101,12 @@ export class SandboxScene extends Phaser.Scene {
     const cam = this.cameras.main;
     this.cameras.main.setBackgroundColor(C.void);
     this.juice = new Juice(this, cam);
-    this.lighting = new Lighting(this, map, qualityConfig().quality);
+    // The Park is a bright daytime scene; a darkness overlay only dims it.
+    this.lighting =
+      map.id === 'park'
+        ? new Lighting(this, map, qualityConfig().quality, 'rgba(8, 10, 16, 0)')
+        : new Lighting(this, map, qualityConfig().quality);
+    this.addPracticeTargets(map);
     this.world = new World(this, map, this.juice, this.lighting, {
       onCrateBreak: (x, y) => {
         this.destroyed++;
@@ -104,7 +134,13 @@ export class SandboxScene extends Phaser.Scene {
       },
     });
     this.pickups = new Pickups(this);
-    this.rig = new CameraRig(this, cam, map.width * map.tileSize, map.height * map.tileSize);
+    this.rig = new CameraRig(
+      this,
+      cam,
+      map.width * map.tileSize,
+      map.height * map.tileSize,
+      ARENA_TOP_PAD,
+    );
     this.controls = new InputRouter();
 
     const spawn = map.spawns[0] ?? { x: 112, y: 112 };
@@ -232,6 +268,36 @@ export class SandboxScene extends Phaser.Scene {
       frame.aimLook,
     );
     this.lighting.update(time, this.player.body.x, this.player.body.y, this.cameras.main);
+  }
+
+  /**
+   * Foundry ships training dummies; the PvP-built Park and Ruins do not. In
+   * practice, add a few on open floor near the centre so those maps still have
+   * something to shoot.
+   */
+  private addPracticeTargets(map: MapDef): void {
+    if (map.props.some((p) => p.kind === 'dummy')) return;
+    const spots = [
+      [24, 18],
+      [21, 18],
+      [27, 18],
+      [24, 15],
+      [24, 21],
+    ] as const;
+    let id = map.props.reduce((max, p) => Math.max(max, p.id), 0) + 1;
+    for (const [tx, ty] of spots) {
+      if (map.tiles[ty * map.width + tx] !== Tile.Floor) continue;
+      map.props.push({
+        id: id++,
+        kind: 'dummy',
+        x: tx * TILE_SIZE,
+        y: ty * TILE_SIZE,
+        w: TILE_SIZE,
+        h: TILE_SIZE,
+        hp: 120,
+        solid: true,
+      });
+    }
   }
 
   private onShot(def: WeaponDef, x: number, y: number, angles: number[]): void {

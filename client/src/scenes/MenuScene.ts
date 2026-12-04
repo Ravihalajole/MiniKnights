@@ -172,10 +172,10 @@ export class MenuScene extends Phaser.Scene {
     const x = 600;
     const w = 336;
 
-    iconButton(this, x, 132, w, 122, 'swords', () => this.start(), {
+    iconButton(this, x, 132, w, 122, 'swords', () => this.openMaps(), {
       accent: C.gold,
       label: 'PRACTICE',
-      sub: 'SOLO ARENA  ·  FOUNDRY',
+      sub: 'SOLO  ·  CHOOSE A MAP',
       iconSize: 54,
       size: 30,
     });
@@ -221,11 +221,11 @@ export class MenuScene extends Phaser.Scene {
     this.scene.launch(key, { from: 'Menu' });
   }
 
-  private start(): void {
+  private openMaps(): void {
     Sfx.play('ui_confirm');
     this.cameras.main.fadeOut(180, 11, 14, 20);
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
-      this.scene.start('Sandbox');
+      this.scene.start('Maps', { mode: 'practice', from: 'Menu' });
     });
   }
 }

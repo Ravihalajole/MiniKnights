@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
 import {
-  ARENA_IDS,
   ARENA_NAMES,
   DEFAULT_LOOK_ID,
   SKILLS,
@@ -38,8 +37,10 @@ export class LobbyScene extends Phaser.Scene {
   private starting = false;
   private noticeUntil = 0;
   private skillRow: Phaser.GameObjects.GameObject[] = [];
-  private arenaRow: Phaser.GameObjects.GameObject[] = [];
-  private arenaKey = '';
+  private arenaLabel!: Phaser.GameObjects.Text;
+  private mapsBtnBg!: Phaser.GameObjects.Graphics;
+  private mapsBtnText!: Phaser.GameObjects.Text;
+  private mapsZone!: Phaser.GameObjects.Zone;
 
   constructor() {
     super('Lobby');
@@ -115,7 +116,24 @@ export class LobbyScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setWordWrapWidth(216);
 
-    label(this, 40, 420, 'ARENA VOTE · PVP', { size: 9, color: C.steel, letterSpacing: 1 });
+    this.arenaLabel = label(this, 40, 410, 'ARENA · PVP', {
+      size: 9,
+      color: C.steel,
+      letterSpacing: 1,
+    });
+    this.mapsBtnBg = this.add.graphics();
+    this.mapsBtnText = label(this, 156, 446, 'CHOOSE ARENA', {
+      size: 11,
+      color: C.bone,
+      bold: true,
+      align: 'center',
+      letterSpacing: 1,
+    }).setOrigin(0.5);
+    this.mapsZone = this.add
+      .zone(40, 426, 232, 40)
+      .setOrigin(0, 0)
+      .setInteractive({ useHandCursor: true });
+    this.mapsZone.on('pointerdown', () => this.openMaps());
 
     panel(this, 304, 110, 632, 360, C.ink, 0.86);
     label(this, 320, 122, 'KNIGHTS', { size: 10, color: C.steel, letterSpacing: 2 });
@@ -151,6 +169,7 @@ export class LobbyScene extends Phaser.Scene {
       this.beginMatch();
     } else if (msg.t === 'kick') {
       this.leaving = true;
+      this.scene.stop('Maps');
       this.setNotice('REMOVED', C.blood, 4000);
       this.hintText.setText(msg.reason);
       Sfx.play('ui_error');
@@ -176,6 +195,7 @@ export class LobbyScene extends Phaser.Scene {
   private beginMatch(): void {
     if (this.starting) return;
     this.starting = true;
+    this.scene.stop('Maps');
     Sfx.play('ui_confirm');
     this.cameras.main.fadeOut(180, 11, 14, 20);
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('NetGame'));
@@ -209,57 +229,60 @@ export class LobbyScene extends Phaser.Scene {
     this.startBtn.text.setText(isHost ? (ready ? startLabel : 'WAITING FOR READY') : 'HOST STARTS');
     this.startBtn.setActive(isHost && ready && room.state === 'lobby');
     this.refreshSkillPicker(room, selfId);
-    this.refreshArenas(room, selfId);
+    this.refreshMapButton(room);
   }
 
-  private refreshArenas(
-    room: { mode: string; hostArenaId?: string; votes?: { playerId: number; arenaId: string }[] },
-    selfId: number,
-  ): void {
+  private refreshMapButton(room: {
+    mode: string;
+    hostArenaId?: string;
+    votes?: { playerId: number; arenaId: string }[];
+  }): void {
     if (room.mode !== 'pvp') {
-      for (const obj of this.arenaRow) obj.destroy();
-      this.arenaRow = [];
-      this.arenaKey = '';
+      this.arenaLabel.setText('DUNGEON · CO-OP');
+      this.mapsBtnText.setText('GENERATED EACH RUN');
+      this.drawMapsButton(C.steel, false);
+      this.mapsZone.disableInteractive();
       return;
     }
-    const counts = new Map<string, number>();
-    for (const v of room.votes ?? []) counts.set(v.arenaId, (counts.get(v.arenaId) ?? 0) + 1);
+    this.mapsZone.setInteractive({ useHandCursor: true });
+    const selfId = session.net.playerId;
     const mine = room.votes?.find((v) => v.playerId === selfId)?.arenaId ?? '';
-    const hostPick = room.hostArenaId ?? '';
-    const key = `${mine}:${hostPick}:${ARENA_IDS.map((id) => counts.get(id) ?? 0).join(',')}`;
-    if (key === this.arenaKey) return;
-    this.arenaKey = key;
-    for (const obj of this.arenaRow) obj.destroy();
-    this.arenaRow = [];
-    ARENA_IDS.forEach((id, i) => {
-      const x = 40 + i * 118;
-      const y = 438;
-      const w = 112;
-      const h = 22;
-      const on = mine === id;
-      const hostOn = hostPick === id;
-      const g = this.add.graphics();
-      g.fillStyle(hostOn ? 0x2a2415 : on ? 0x1d2532 : C.void, on || hostOn ? 1 : 0.6);
-      g.fillRect(x, y, w, h);
-      g.lineStyle(hostOn ? 2 : on ? 2 : 1, on || hostOn ? C.gold : C.steel, on || hostOn ? 1 : 0.4);
-      g.strokeRect(x + 1, y + 1, w - 2, h - 2);
-      const t = label(this, x + 8, y + 6, `${ARENA_NAMES[id]} ${counts.get(id) ?? 0}`, {
-        size: 9,
-        color: on || hostOn ? C.bone : C.steel,
-        bold: on || hostOn,
-      });
-      const zone = this.add.zone(x, y, w, h).setOrigin(0, 0).setInteractive({ useHandCursor: true });
-      zone.on('pointerdown', () => {
-        if (!isArenaId(id)) return;
-        session.net.send({ t: 'vote', arenaId: id });
-        Sfx.play('ui_click');
-      });
-      this.arenaRow.push(g, t, zone);
-      if (hostOn) {
-        this.arenaRow.push(
-          label(this, x + w - 16, y + 5, 'H', { size: 8, color: C.gold, bold: true }),
-        );
-      }
+    const host = room.hostArenaId ?? '';
+    this.arenaLabel.setText(host && isArenaId(host) ? `HOST PICK · ${ARENA_NAMES[host]}` : 'HOST PICKS THE ARENA');
+    this.mapsBtnText.setText(mine && isArenaId(mine) ? `YOUR VOTE · ${ARENA_NAMES[mine]}` : 'CHOOSE ARENA');
+    this.drawMapsButton(mine ? C.gold : C.ice, true);
+  }
+
+  private drawMapsButton(accent: number, active: boolean): void {
+    const x = 40;
+    const y = 426;
+    const w = 232;
+    const h = 40;
+    const g = this.mapsBtnBg;
+    g.clear();
+    g.fillStyle(C.void, active ? 0.75 : 0.35);
+    g.fillRoundedRect(x, y, w, h, 9);
+    g.fillStyle(accent, active ? 0.14 : 0.05);
+    g.fillRoundedRect(x + 3, y + 3, w - 6, h - 6, 7);
+    g.lineStyle(1.5, accent, active ? 0.8 : 0.3);
+    g.strokeRoundedRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5, 9);
+    g.fillStyle(accent, active ? 0.9 : 0.35);
+    g.fillRect(x, y + 10, 3, h - 20);
+  }
+
+  private openMaps(): void {
+    const room = session.net.room;
+    if (!room || room.mode !== 'pvp' || this.leaving) return;
+    if (this.scene.isActive('Maps')) return;
+    const selfId = session.net.playerId;
+    const vote = room.votes?.find((v) => v.playerId === selfId)?.arenaId;
+    Sfx.play('ui_click');
+    this.scene.pause();
+    this.scene.launch('Maps', {
+      mode: 'pvp',
+      from: 'Lobby',
+      current: vote,
+      hostPick: room.hostArenaId,
     });
   }
 

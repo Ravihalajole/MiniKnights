@@ -10,6 +10,7 @@ import { HudScene } from './scenes/HudScene';
 import { HostScene } from './scenes/HostScene';
 import { JoinScene } from './scenes/JoinScene';
 import { LobbyScene } from './scenes/LobbyScene';
+import { MapsScene } from './scenes/MapsScene';
 import { NetGameScene } from './scenes/NetGameScene';
 import { NetHudScene } from './scenes/NetHudScene';
 import { PauseScene } from './scenes/PauseScene';
@@ -62,6 +63,7 @@ export function createGame(parent: string): Phaser.Game {
       BootScene,
       NameScene,
       MenuScene,
+      MapsScene,
       SandboxScene,
       HudScene,
       HostScene,

@@ -24,8 +24,10 @@ import { paintWallShadows } from '../art/tileShade';
 import { Sfx } from '../audio/sfx';
 import type { Juice } from './Juice';
 import type { Lighting } from './Lighting';
+import { drawParkBackdrop } from './parkBackdrop';
 import { PropSystem, type PropHooks } from './Props';
 import type { Player } from './Player';
+import { textureUsable } from './textureCheck';
 
 interface SpikeTile {
   sprite: Phaser.GameObjects.Image;
@@ -36,7 +38,7 @@ export class World {
   readonly map: MapDef;
   readonly props: PropSystem;
   private scene: Phaser.Scene;
-  private rt: Phaser.GameObjects.RenderTexture;
+  private rt: Phaser.GameObjects.RenderTexture | null;
   private lava: Phaser.GameObjects.Image[] = [];
   private bushes: Phaser.GameObjects.Image[] = [];
   private spikes: SpikeTile[] = [];
@@ -60,18 +62,38 @@ export class World {
     this.map = map;
     this.juice = juice;
     this.lighting = lighting;
-    this.rt = scene.add
-      .renderTexture(0, 0, MAP_PX_W * RENDER_SCALE, MAP_PX_H * RENDER_SCALE)
-      .setOrigin(0, 0)
-      .setScale(ART_INV)
-      .setDepth(0);
+    // The Park ships a baked 2048×1536 backdrop. Building the usual 2×
+    // full-map render texture on top of it doubles the largest allocation in
+    // the game, which is what used to leave memory-tight phones black.
+    this.rt =
+      map.id === 'park'
+        ? null
+        : scene.add
+            .renderTexture(0, 0, MAP_PX_W * RENDER_SCALE, MAP_PX_H * RENDER_SCALE)
+            .setOrigin(0, 0)
+            .setScale(ART_INV)
+            .setDepth(0);
     this.props = new PropSystem(scene, map, juice, lighting, hooks);
     this.buildTiles();
   }
 
+  private buildParkBackdrop(): void {
+    if (textureUsable(this.scene, 'park_bg')) {
+      this.scene.add
+        .image(0, 0, 'park_bg')
+        .setOrigin(0, 0)
+        .setDisplaySize(MAP_PX_W, MAP_PX_H)
+        .setDepth(0);
+    } else {
+      console.warn('[MK] park background unusable; drawing the fallback backdrop');
+      drawParkBackdrop(this.scene, this.map);
+    }
+  }
+
   private buildTiles(): void {
     const rt = this.rt;
-    rt.beginDraw();
+    if (this.map.id === 'park') this.buildParkBackdrop();
+    rt?.beginDraw();
     for (let y = 0; y < this.map.height; y++) {
       for (let x = 0; x < this.map.width; x++) {
         const t = this.map.tiles[y * this.map.width + x] ?? Tile.Floor;
@@ -81,13 +103,13 @@ export class World {
         const py = wy * RENDER_SCALE;
         const variant = (x * 7 + y * 13) % 3;
         if (t === Tile.Wall) {
-          rt.batchDraw(`tile_wall_${variant}`, px, py);
+          rt?.batchDraw(`tile_wall_${variant}`, px, py);
         } else if (t === Tile.Chasm) {
-          rt.batchDraw('tile_chasm', px, py);
+          rt?.batchDraw('tile_chasm', px, py);
         } else if (t === Tile.Door) {
-          rt.batchDraw('tile_door', px, py);
+          rt?.batchDraw('tile_door', px, py);
         } else {
-          rt.batchDraw(`tile_floor_${variant}`, px, py);
+          rt?.batchDraw(`tile_floor_${variant}`, px, py);
           if (t === Tile.Lava) {
             const s = this.scene.add.image(wx + 16, wy + 16, 'tile_lava_0').setScale(ART_INV).setDepth(1);
             this.lava.push(s);
@@ -107,8 +129,10 @@ export class World {
         }
       }
     }
-    paintWallShadows(rt, this.map);
-    rt.endDraw();
+    if (rt) {
+      paintWallShadows(rt, this.map);
+      rt.endDraw();
+    }
   }
 
   isSolidTile = (tx: number, ty: number): boolean => {
@@ -212,6 +236,6 @@ export class World {
   }
 
   destroy(): void {
-    this.rt.destroy();
+    this.rt?.destroy();
   }
 }
