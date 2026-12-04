@@ -94,9 +94,13 @@ export function createHttpHandler(manager: Manager): (req: IncomingMessage, res:
     }
     try {
       const body = readFileSync(file);
+      // Only Vite's content-hashed assets under /assets/ can be cached forever.
+      // Stable-named files (index.html, art/park.png, menu-hall.jpg) must
+      // revalidate, or a rebuilt backdrop keeps showing the old map.
+      const immutable = url.pathname.startsWith('/assets/');
       res.writeHead(200, {
         'content-type': MIME[extname(file)] ?? 'application/octet-stream',
-        'cache-control': file.endsWith('index.html') ? 'no-store' : 'public, max-age=31536000, immutable',
+        'cache-control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
       });
       res.end(body);
     } catch (err) {

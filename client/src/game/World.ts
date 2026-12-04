@@ -184,6 +184,10 @@ export class World {
           rt?.batchDraw('tile_door', px, py);
         } else {
           rt?.batchDraw(`tile_floor_${variant}`, px, py);
+          // The baked Park backdrop already paints its bushes, thorn beds,
+          // pads and fire pits. Stamping the shared tile sprites over it made
+          // those details look like stickers on top of the art.
+          if (this.map.id === 'park') continue;
           if (t === Tile.Lava) {
             const s = this.scene.add.image(wx + 16, wy + 16, 'tile_lava_0').setScale(ART_INV).setDepth(1);
             this.lava.push(s);

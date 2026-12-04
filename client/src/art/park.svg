@@ -502,8 +502,8 @@
     <use href="#bush_flower" transform="translate(384 96)"/>
     <use href="#bush_round" transform="translate(1120 96)"/>
     <use href="#bush_flower" transform="translate(1152 96)"/>
-    <use href="#bush_round" transform="translate(128 160)"/>
-    <use href="#bush_round" transform="translate(1376 160)"/>
+    <use href="#bush_round" transform="translate(96 160)"/>
+    <use href="#bush_round" transform="translate(1408 160)"/>
     <use href="#bush_flower" transform="translate(288 256)"/>
     <use href="#bush_round" transform="translate(992 256)"/>
     <use href="#bush_round" transform="translate(256 320)"/>
@@ -520,8 +520,8 @@
     <use href="#bush_round" transform="translate(1248 800)"/>
     <use href="#bush_round" transform="translate(512 864)"/>
     <use href="#bush_flower" transform="translate(1216 864)"/>
-    <use href="#bush_round" transform="translate(128 960)"/>
-    <use href="#bush_round" transform="translate(1376 960)"/>
+    <use href="#bush_round" transform="translate(96 960)"/>
+    <use href="#bush_round" transform="translate(1408 960)"/>
     <use href="#bush_flower" transform="translate(352 1024)"/>
     <use href="#bush_round" transform="translate(384 1024)"/>
     <use href="#bush_flower" transform="translate(1120 1024)"/>

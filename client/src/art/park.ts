@@ -10,6 +10,10 @@
  * `dynamic-props` group first (ArenaView draws the live crates and barrels),
  * then rasterize it at `PARK_BG_W × PARK_BG_H`.
  */
-export const PARK_BG_URL = 'art/park.png';
+import { GAME_VERSION } from '@shared';
+
+// The PNG keeps a stable name, so version the request: browsers that cached
+// the previous immutable response would otherwise keep the old park art.
+export const PARK_BG_URL = `art/park.png?v=${GAME_VERSION}`;
 export const PARK_BG_W = 2048;
 export const PARK_BG_H = 1536;
