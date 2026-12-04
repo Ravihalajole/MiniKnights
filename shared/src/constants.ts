@@ -67,7 +67,7 @@ export const SPIKE_DOWN_TIME = 1.8;
 export const CHASM_DAMAGE = 16;
 export const CHASM_RECOVER_TIME = 0.9;
 export const BUSH_REVEAL_TIME = 0.5;
-export const PAD_LAUNCH_SPEED = 520;
+/** Bounce pads reuse the dash: ~150 px in the move/aim direction. */
 export const PAD_COOLDOWN = 0.4;
 export const TELEPORT_CHANNEL = 0.6;
 

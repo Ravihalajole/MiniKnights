@@ -1,9 +1,11 @@
 import {
   CHASM_DAMAGE,
   CHASM_RECOVER_TIME,
+  DASH_SPEED,
+  DASH_TIME,
   EV,
   FAUNA_BUMP_COOLDOWN,
-  PAD_LAUNCH_SPEED,
+  PAD_COOLDOWN,
   PLAYER_RADIUS,
   SPIKE_DAMAGE,
   SPIKE_DOWN_TIME,
@@ -127,11 +129,16 @@ export function stepFighterHazards(host: ArenaHost, f: Fighter, dt: number): voi
       host.damage(f, SPIKE_DAMAGE, credit(host, f), f.p.body.x, f.p.body.y, true);
     }
   } else if (tile === Tile.Pad && f.padCd <= 0) {
-    f.padCd = 0.4;
+    f.padCd = PAD_COOLDOWN;
     const speed = Math.hypot(f.p.body.vx, f.p.body.vy);
     const angle = speed > 20 ? Math.atan2(f.p.body.vy, f.p.body.vx) : f.p.aim;
-    f.p.body.vx = Math.cos(angle) * PAD_LAUNCH_SPEED;
-    f.p.body.vy = Math.sin(angle) * PAD_LAUNCH_SPEED;
+    // Match the offline `Player.launch`: a short dash, not a raw velocity kick.
+    f.p.body.dashDirX = Math.cos(angle);
+    f.p.body.dashDirY = Math.sin(angle);
+    f.p.body.dashTime = DASH_TIME;
+    f.p.body.iframe = 0.18;
+    f.p.body.vx = Math.cos(angle) * DASH_SPEED;
+    f.p.body.vy = Math.sin(angle) * DASH_SPEED;
     host.emit(EV.Dash, f.p.body.x, f.p.body.y, angle, f.p.id, 0);
   } else if (tile === Tile.Teleport) {
     f.teleportHold += dt;

@@ -1,0 +1,74 @@
+park.svg Patch (Add stone_wall symbol + place the new L-walls & plaza cover walls)
+​Add this reusable <g id="stone_wall"> inside <defs>:
+
+<g id="stone_wall">
+  <rect x="-1" y="0" width="34" height="32" rx="6" fill="#9A9488" stroke="#2F4A33" stroke-width="2"/>
+  <rect x="2" y="3" width="28" height="20" rx="4" fill="#C9C3B6"/>
+  <rect x="4" y="5" width="24" height="6" rx="2" fill="#FFF6E8" opacity="0.65"/>
+  <line x1="16" y1="3" x2="16" y2="23" stroke="#9A9488" stroke-width="1.6"/>
+</g>
+
+
+And add these <use> entries inside <g id="static-props"> (replacing the old 2-tile hedges and the 4 center-avenue benches at x=480 and x=1024):
+
+<!-- 4 Corner L-Shaped Tall Hedge Bunkers -->
+<!-- NW L-wall: (10,5)-(12,5) + (10,6)-(10,7) -->
+<use href="#hedge_corner" transform="translate(320 160)"/>
+<use href="#hedge_straight" transform="translate(352 160)"/>
+<use href="#hedge_straight" transform="translate(384 160)"/>
+<use href="#hedge_straight" transform="translate(320 192)"/>
+<use href="#hedge_straight" transform="translate(320 224)"/>
+<!-- NE L-wall: (35,5)-(37,5) + (37,6)-(37,7) -->
+<use href="#hedge_straight" transform="translate(1120 160)"/>
+<use href="#hedge_straight" transform="translate(1152 160)"/>
+<use href="#hedge_corner" transform="translate(1184 160)"/>
+<use href="#hedge_straight" transform="translate(1184 192)"/>
+<use href="#hedge_straight" transform="translate(1184 224)"/>
+<!-- SW L-wall: (10,28)-(10,30) + (11,30)-(12,30) -->
+<use href="#hedge_straight" transform="translate(320 896)"/>
+<use href="#hedge_straight" transform="translate(320 928)"/>
+<use href="#hedge_corner" transform="translate(320 960)"/>
+<use href="#hedge_straight" transform="translate(352 960)"/>
+<use href="#hedge_straight" transform="translate(384 960)"/>
+<!-- SE L-wall: (37,28)-(37,30) + (35,30)-(36,30) -->
+<use href="#hedge_straight" transform="translate(1184 896)"/>
+<use href="#hedge_straight" transform="translate(1184 928)"/>
+<use href="#hedge_corner" transform="translate(1184 960)"/>
+<use href="#hedge_straight" transform="translate(1152 960)"/>
+<use href="#hedge_straight" transform="translate(1120 960)"/>
+
+<!-- 2 Widened North & South Main-Avenue Hedge Planters (4 tiles wide) -->
+<use href="#hedge_corner" transform="translate(704 224)"/>
+<use href="#hedge_straight" transform="translate(736 224)"/>
+<use href="#hedge_straight" transform="translate(768 224)"/>
+<use href="#hedge_corner" transform="translate(800 224)"/>
+<use href="#hedge_corner" transform="translate(704 896)"/>
+<use href="#hedge_straight" transform="translate(736 896)"/>
+<use href="#hedge_straight" transform="translate(768 896)"/>
+<use href="#hedge_corner" transform="translate(800 896)"/>
+
+<!-- 4 Mid-Lane L-Shaped Stone Garden Walls -->
+<use href="#stone_wall" transform="translate(544 320)"/>
+<use href="#stone_wall" transform="translate(576 320)"/>
+<use href="#stone_wall" transform="translate(544 352)"/>
+<use href="#stone_wall" transform="translate(928 320)"/>
+<use href="#stone_wall" transform="translate(960 320)"/>
+<use href="#stone_wall" transform="translate(960 352)"/>
+<use href="#stone_wall" transform="translate(544 768)"/>
+<use href="#stone_wall" transform="translate(544 800)"/>
+<use href="#stone_wall" transform="translate(576 800)"/>
+<use href="#stone_wall" transform="translate(960 768)"/>
+<use href="#stone_wall" transform="translate(928 800)"/>
+<use href="#stone_wall" transform="translate(960 800)"/>
+
+<!-- West & East Plaza Approach Stone Cover Walls -->
+<use href="#stone_wall" transform="translate(480 448)"/>
+<use href="#stone_wall" transform="translate(480 480)"/>
+<use href="#stone_wall" transform="translate(512 480)"/>
+<use href="#stone_wall" transform="translate(480 544)"/>
+<use href="#stone_wall" transform="translate(480 576)"/>
+<use href="#stone_wall" transform="translate(1024 544)"/>
+<use href="#stone_wall" transform="translate(1024 576)"/>
+<use href="#stone_wall" transform="translate(992 640)"/>
+<use href="#stone_wall" transform="translate(1024 640)"/>
+<use href="#stone_wall" transform="translate(1024 672)"/>

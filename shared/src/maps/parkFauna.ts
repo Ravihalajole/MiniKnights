@@ -4,8 +4,8 @@
  * Ducks are pure scenery-plus-hazard entities: their position is a function of
  * time, so the server and the offline sandbox can move the same birds without
  * a separate animation clock or any randomness. Paddlers stay inside the ponds;
- * waddlers cross the boardwalks and circle the bandstand, where bumping into one
- * gives the player a small shove (and a quack).
+ * waddlers patrol the two boardwalk piers and the bandstand ring, where bumping
+ * into one gives the player a small shove (and a quack).
  */
 import type { MapDef, Vec2 } from '../types';
 
@@ -88,23 +88,25 @@ function path(
 }
 
 /**
- * Seven ducks for the Park: four paddlers (two per pond lobe), two boardwalk
- * patrols and one that circles the central bandstand.
+ * Nine ducks for the updated Park: three per pond (two lobes and the wide
+ * pool), one on each boardwalk pier, and one that circles the bandstand.
  */
 export function buildParkFauna(map: MapDef): FaunaPath[] {
   if (map.id !== 'park') return [];
   return [
-    // NE pond, west and east lobes.
-    path(0, 'paddle', 'loop', ellipse(1168, 384, 20, 40), 24, 0.05),
-    path(1, 'paddle', 'loop', ellipse(1312, 384, 24, 34), 28, 0.55),
-    // SW pond, west and east lobes.
-    path(2, 'paddle', 'loop', ellipse(224, 768, 20, 40), 24, 0.3),
-    path(3, 'paddle', 'loop', ellipse(368, 768, 32, 40), 28, 0.8),
-    // Boardwalk patrols: a duck waddling the length of each bridge.
-    path(4, 'waddle', 'pingpong', [{ x: 1248, y: 312 }, { x: 1248, y: 488 }], 34, 0.15),
-    path(5, 'waddle', 'pingpong', [{ x: 288, y: 696 }, { x: 288, y: 872 }], 34, 0.65),
+    // NE pond: west lobe, east lobe and the pool north of the pier.
+    path(0, 'paddle', 'loop', ellipse(1168, 400, 28, 44), 24, 0.05),
+    path(1, 'paddle', 'loop', ellipse(1312, 400, 24, 40), 28, 0.55),
+    path(2, 'paddle', 'loop', ellipse(1232, 336, 64, 32, 18), 30, 0.2),
+    // SW pond: west lobe, east lobe and the wide south pool.
+    path(3, 'paddle', 'loop', ellipse(224, 768, 24, 44), 24, 0.3),
+    path(4, 'paddle', 'loop', ellipse(368, 760, 32, 40), 28, 0.8),
+    path(5, 'paddle', 'loop', ellipse(288, 824, 56, 20, 18), 26, 0.6),
+    // Boardwalk patrols: a duck waddling each pier, turning at the platform.
+    path(6, 'waddle', 'pingpong', [{ x: 1248, y: 400 }, { x: 1248, y: 512 }], 34, 0.15),
+    path(7, 'waddle', 'pingpong', [{ x: 288, y: 648 }, { x: 288, y: 744 }], 34, 0.65),
     // The bandstand ring.
-    path(6, 'waddle', 'loop', ellipse(768, 576, 96, 96, 20), 42, 0.4),
+    path(8, 'waddle', 'loop', ellipse(768, 576, 96, 96, 20), 42, 0.4),
   ];
 }
 

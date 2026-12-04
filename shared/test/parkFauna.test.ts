@@ -38,9 +38,9 @@ function samplePath(index: number): { x: number; y: number }[] {
 
 describe('park ducks', () => {
   it('puts ducks only on the park map', () => {
-    expect(fauna).toHaveLength(7);
+    expect(fauna).toHaveLength(9);
     expect(new Set(fauna.map((f) => f.id)).size).toBe(fauna.length);
-    expect(fauna.filter((f) => f.kind === 'paddle')).toHaveLength(4);
+    expect(fauna.filter((f) => f.kind === 'paddle')).toHaveLength(6);
     expect(fauna.filter((f) => f.kind === 'waddle')).toHaveLength(3);
     expect(buildParkFauna({ ...map, id: 'foundry' })).toHaveLength(0);
   });
@@ -60,9 +60,9 @@ describe('park ducks', () => {
   });
 
   it('turns around at the end of a boardwalk', () => {
-    const bridge = fauna[4]!;
+    const bridge = fauna[6]!;
     // Half a cycle later the duck is heading back the other way.
-    const halfCycle = 176 / bridge.speed;
+    const halfCycle = 112 / bridge.speed;
     expect(Math.sign(faunaPoseAt(bridge, 0).vy)).not.toBe(
       Math.sign(faunaPoseAt(bridge, halfCycle).vy),
     );

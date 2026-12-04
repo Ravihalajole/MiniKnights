@@ -46,6 +46,6 @@ describe('arena map previews', () => {
     expect(mapTraits(buildArena('ruins'))).toContain('WATER');
     expect(mapTraits(buildArena('park'))).toContain('WATER');
     expect(mapTraits(buildArena('park'))).toContain('PADS');
-    expect(mapTraits(buildArena('park'))).toContain('DUCKS 7');
+    expect(mapTraits(buildArena('park'))).toContain('DUCKS 9');
   });
 });

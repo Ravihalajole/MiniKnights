@@ -39,7 +39,7 @@ design decisions and state them.
 | water | fall-in hazard: 16 damage, then climbs out to the nearest safe tile within 4 tiles |
 | bush | walkable, conceals the player until they fire |
 | spike | walkable, 20 damage on a 1.2 s up / 1.8 s down cycle |
-| pad | walkable, launches the player at 520 px/s in their movement direction |
+| pad | walkable, launches the player in a 150 px dash in their movement direction |
 | lava | walkable, 6 damage per 0.5 s and 0.7× speed |
 
 - The engine also has destructible props: crates (25 HP) and barrels (30 HP,

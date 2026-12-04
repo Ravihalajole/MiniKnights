@@ -213,7 +213,7 @@ spawn, no sealed player, no crate blocking a door).
 | Lava | No | 12 dmg/s, 30% slow, ignites for 2 s after exit |
 | Chasm | No | Instant down (co-op) / kill (PvP) if center falls in |
 | Bush | No | Hides players unless they shoot or take damage; 0.5 s rustle tell |
-| Bounce Pad | No | +520 px/s launch in facing direction, 0.4 s cooldown |
+| Bounce Pad | No | 150 px dash in the move/aim direction, 0.4 s cooldown |
 | Teleporter | No | Paired pads, 0.6 s channel, shimmer tell |
 | Door | Yes | Opens on room clear; sealed doors are solid |
 | Crumbling Tile | Yes→No | Sudden Death only; shakes 1 s then becomes lava |

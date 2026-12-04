@@ -77,7 +77,7 @@ Tile ids (`shared/src/types.ts`):
 | 3 | Chasm | 16 damage, then teleports the player to the nearest safe tile within 4 tiles |
 | 4 | Bush | conceals the player; 0.5 s reveal on fire |
 | 5 | Spike | 20 damage on a 1.2 s up / 1.8 s down cycle |
-| 6 | Pad | launches at 520 px/s in the current move/aim direction, 0.4 s cooldown |
+| 6 | Pad | launches a 150 px dash in the current move/aim direction, 0.4 s cooldown |
 | 7 | Teleport | 0.6 s channel, then moves to the farthest other teleport tile |
 | 8 | Door | solid in PvP — do not use |
 | 9 | Crumble | solid until sudden death — do not place it |
