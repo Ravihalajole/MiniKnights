@@ -43,7 +43,7 @@ export interface FaunaPose {
 export const FAUNA_BUMP_COOLDOWN = 0.9;
 export const FAUNA_DAMAGE = 4;
 export const FAUNA_KNOCKBACK = 340;
-export const FAUNA_RADIUS = 10;
+export const FAUNA_RADIUS = 13;
 
 function ellipse(cx: number, cy: number, rx: number, ry: number, n = 16): Vec2[] {
   const points: Vec2[] = [];
