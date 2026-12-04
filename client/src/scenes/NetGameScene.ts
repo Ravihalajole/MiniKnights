@@ -27,7 +27,7 @@ import {
   type S2C,
   type YouState,
 } from '@shared';
-import { PARK_BG_DATA_URI } from '../art/park';
+import { PARK_BG_URL, PARK_BG_W } from '../art/park';
 import { C } from '../art/palette';
 import { loadProfile, recordMatch } from '../profile';
 import { loadSettings } from '../settings';
@@ -42,6 +42,7 @@ import type { RadarBlip } from '../game/PvpRadar';
 import { InputRouter } from '../input/InputRouter';
 import { ArenaEntities } from '../net/ArenaEntities';
 import { Interpolator } from '../net/Interpolator';
+import { enqueueEventBatch, takeDueEventBatches, type TimedEventBatch } from '../net/eventClock';
 import { CoopView } from '../net/CoopView';
 import { NetView } from '../net/NetView';
 import { Predictor } from '../net/Predictor';
@@ -115,6 +116,8 @@ export class NetGameScene extends Phaser.Scene {
   private map: MapDef = buildArena('foundry');
   /** Latest interpolated entities, shared with the HUD radar. */
   private sampled = new Map<number, Ent>();
+  /** Snapshot events waiting for the render clock to catch up to their tick. */
+  private eventQueue: TimedEventBatch<Ev>[] = [];
   private dungeon: DungeonView | null = null;
   private coopView: CoopView | null = null;
   private arenaEntities: ArenaEntities | null = null;
@@ -156,12 +159,15 @@ export class NetGameScene extends Phaser.Scene {
   }
 
   preload(): void {
-    // Load the park background as a plain image element. Phaser's SVG loader
-    // fetches the data URI, wraps it in a Blob and rasterizes it again, which
-    // can fail on an Android WebView and leave an empty (black) texture. The
-    // SVG already carries its width and height, so an image load is enough.
+    // The park backdrop is a normal image asset. It used to be a runtime SVG
+    // raster, which some Android WebViews decoded to an empty (black) texture.
+    // Skip the load entirely when the GPU cannot hold the bitmap; ArenaView
+    // then draws the procedural backdrop instead.
     if (session.net.match?.arenaId === 'park') {
-      this.load.image('park_bg', PARK_BG_DATA_URI);
+      const renderer = this.game.renderer as { getMaxTextureSize?: () => number };
+      const max = renderer.getMaxTextureSize?.() ?? 4096;
+      if (max >= PARK_BG_W) this.load.image('park_bg', PARK_BG_URL);
+      else console.warn(`[MK] park backdrop needs ${PARK_BG_W}px, GPU max is ${max}; using fallback`);
     }
   }
 
@@ -185,6 +191,7 @@ export class NetGameScene extends Phaser.Scene {
     // The scene instance survives a restart: never sample the previous match's
     // snapshots or keep its one-shot input edges.
     this.interpolator = new Interpolator();
+    this.eventQueue = [];
     this.dashUntil = 0;
     this.reloadUntil = 0;
     this.bestFloor = this.match?.floor ?? 1;
@@ -327,7 +334,18 @@ export class NetGameScene extends Phaser.Scene {
         );
       }
       this.entityCount = msg.ents.length;
-      this.handleEvents(msg.ev);
+      // Your own muzzle flash is feedback for the shot you just pressed, so it
+      // plays now. Everything else waits until the interpolated clock reaches
+      // this tick, otherwise effects appear a buffer ahead of the bodies and
+      // bullets that caused them.
+      const immediate: Ev[] = [];
+      const delayed: Ev[] = [];
+      for (const e of msg.ev) {
+        if (e[0] === EV.Shot && e[4] === this.playerId) immediate.push(e);
+        else delayed.push(e);
+      }
+      if (immediate.length > 0) this.handleEvents(immediate);
+      enqueueEventBatch(this.eventQueue, msg.time, delayed);
     } else if (msg.t === 'kick') {
       this.setStatus(msg.reason, C.blood);
       this.time.delayedCall(1200, () => this.exitToMenu());
@@ -502,6 +520,8 @@ export class NetGameScene extends Phaser.Scene {
     );
     const ents = this.interpolator.sampleAt(this.visualClock);
     this.sampled = ents;
+    const due = takeDueEventBatches(this.eventQueue, this.visualClock);
+    if (due.length > 0) this.handleEvents(due);
 
     let targetAim = this.aim;
     if (frame.aimActive) {

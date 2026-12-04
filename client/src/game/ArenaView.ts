@@ -11,9 +11,9 @@ interface Torch {
 }
 
 /**
- * The SVG background is rasterized at runtime, which can fail silently on a
- * low-memory device and leave an empty texture. Sample a few pixels so the
- * arena can fall back to a drawn backdrop instead of showing a black map.
+ * A failed image decode can leave an empty or dark texture. Sample a few
+ * pixels so the arena can fall back to a drawn backdrop instead of showing a
+ * black map.
  */
 function textureUsable(scene: Phaser.Scene, key: string): boolean {
   if (!scene.textures.exists(key)) return false;
@@ -56,7 +56,7 @@ function textureUsable(scene: Phaser.Scene, key: string): boolean {
     return painted > 200 && luma / painted > 60 && bright / painted > 0.3;
   } catch {
     // A failed decode or a tainted canvas is not usable. The park art is a
-    // same-origin data URI, so an exception here means the raster is broken.
+    // same-origin PNG, so an exception here means the raster is broken.
     return false;
   }
 }
