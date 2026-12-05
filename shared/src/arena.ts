@@ -11,6 +11,12 @@ export const ARENA = {
   roundSeconds: 60,
   /** READY countdown with spawn shields. */
   introSeconds: 3,
+  /**
+   * Longest the countdown will wait for a client that has not sent input yet.
+   * A phone still loading the arena sends nothing, and starting the fight
+   * without it means it drops in after the shields are gone.
+   */
+  introWaitSeconds: 8,
   /** Result banner before the draft / next round. */
   resultSeconds: 2.5,
   /** Per-tier perk pick time. */

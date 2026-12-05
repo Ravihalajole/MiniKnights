@@ -79,6 +79,19 @@ function four(): { match: ArenaMatch; ps: PlayerEnt[] } {
   return { match, ps };
 }
 
+/** A minimal input command; only the fields ArenaMatch reads are set. */
+function input(seq: number, btn = 0): {
+  seq: number;
+  mx: number;
+  my: number;
+  ax: number;
+  ay: number;
+  btn: number;
+  dt: number;
+} {
+  return { seq, mx: 0, my: 0, ax: 1, ay: 0, btn, dt: 1 };
+}
+
 function finishRound(match: ArenaMatch): void {
   const alive = match.fighters.filter((f) => f.alive && !f.out);
   for (const f of alive.slice(1)) match.damage(f, 999, alive[0]!.p.id, f.p.body.x, f.p.body.y);
@@ -89,6 +102,9 @@ describe('ArenaMatch — round and match flow', () => {
     const ps = [player(1, 0, 'A'), player(2, 1, 'B')];
     const match = new ArenaMatch(buildArena('foundry'), ps, 42, 0, 'foundry');
     expect(match.phase).toBe('intro');
+    // Both clients are live (their scenes send input), so the countdown runs.
+    match.queueInput(ps[0]!, input(1));
+    match.queueInput(ps[1]!, input(1));
     match.step(ARENA.introSeconds - 0.2);
     expect(match.phase).toBe('intro');
     expect(match.fighters[0]!.shield).toBeGreaterThan(0);
@@ -97,6 +113,37 @@ describe('ArenaMatch — round and match flow', () => {
     for (const f of match.fighters) {
       expect(match.collision.canOccupy(f.p.body.x, f.p.body.y)).toBe(true);
     }
+  });
+
+  it('waits for a still-loading joiner before starting the intro countdown', () => {
+    const ps = [player(1, 0, 'A'), player(2, 1, 'B')];
+    const match = new ArenaMatch(buildArena('park'), ps, 42, 0, 'park');
+    // Only the host's scene is alive: the guest phone is still loading art.
+    match.step(1);
+    match.queueInput(ps[0]!, input(1));
+    match.step(5);
+    expect(match.phase).toBe('intro');
+    // The countdown has not moved and the spawn shields are still intact.
+    expect(match.pvpFor(ps[0]!).introMs).toBeGreaterThan(2500);
+    for (const f of match.fighters) expect(f.shield).toBeGreaterThan(3);
+    // The guest's first command releases the countdown for both players.
+    match.queueInput(ps[1]!, input(1));
+    match.step(ARENA.introSeconds + 0.1);
+    expect(match.phase).toBe('fight');
+  });
+
+  it('gives a reconnecting client spawn protection from its first input', () => {
+    const { match, ps } = four();
+    match.playerLeft(ps[3]!);
+    match.playerBack(ps[3]!);
+    const f = match.fighterById(ps[3]!.id)!;
+    expect(f.awaitInputUntil).toBeGreaterThan(match.time);
+    // The shield is held while the reconnected phone reloads the arena.
+    match.step(5);
+    expect(f.shield).toBeGreaterThan(0);
+    match.queueInput(ps[3]!, input(1));
+    expect(f.awaitInputUntil).toBe(0);
+    expect(f.shield).toBeGreaterThanOrEqual(ARENA.spawnShieldSeconds - 0.05);
   });
 
   it('plays five rounds to a first-to-5 match and declares the winner', () => {
@@ -408,6 +455,27 @@ describe('ArenaMatch — crates, dash and hazards', () => {
     match.step(0.2);
     expect(a.p.hp).toBeLessThan(hpA);
     expect(b.p.hp).toBeLessThan(hpB);
+  });
+});
+
+describe('ArenaMatch — input fairness', () => {
+  it('keeps a held trigger firing when a tick arrives without a command', () => {
+    const { match } = four();
+    const f = match.fighterById(1)!;
+    f.weaponId = 'hornet_smg';
+    f.ammo = 40;
+    const shots = (): number => match.events.filter((e) => e[0] === EV.Shot && e[4] === 1).length;
+    match.queueInput(f.p, input(1, BTN.FIRE));
+    match.step(DT);
+    expect(shots()).toBe(1);
+    // A jittered tick with no command must not throw away the held trigger.
+    f.fireCd = 0;
+    match.step(DT);
+    expect(shots()).toBe(2);
+    // Once the grace expires, silence stops the shots.
+    f.fireCd = 0;
+    match.step(0.2);
+    expect(shots()).toBe(2);
   });
 });
 

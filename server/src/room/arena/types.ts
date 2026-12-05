@@ -11,6 +11,12 @@ export interface Fighter {
   /** 0 while alive, otherwise 1-based elimination order. */
   elim: number;
   shield: number;
+  /** This client has sent input since the round reset (its scene is running). */
+  ready: boolean;
+  /** Spawn protection is held until this match time or the first input. */
+  awaitInputUntil: number;
+  /** Last input held FIRE until this time; bridges a jittered, empty tick. */
+  fireHeldUntil: number;
   weaponId: string;
   ammo: number;
   reload: number;

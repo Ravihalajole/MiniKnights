@@ -14,6 +14,9 @@ export function makeFighter(p: PlayerEnt): Fighter {
     out: false,
     elim: 0,
     shield: 0,
+    ready: false,
+    awaitInputUntil: 0,
+    fireHeldUntil: 0,
     weaponId: 'pistol',
     ammo: 12,
     reload: 0,
@@ -85,6 +88,9 @@ export function resetBody(f: Fighter, spawn: { x: number; y: number }): void {
   f.alive = true;
   f.elim = 0;
   f.shield = 0;
+  f.ready = false;
+  f.awaitInputUntil = 0;
+  f.fireHeldUntil = 0;
   f.weaponId = 'pistol';
   f.ammo = 12;
   f.reload = 0;

@@ -109,6 +109,8 @@ export class ArenaMatch implements GameMatch, ArenaHost {
   private nextPulse = 0;
   private pendingMatchEnd = false;
   private finishedMatch = false;
+  /** Seconds left to wait for every client's scene to come alive this round. */
+  private introGate = 0;
 
   constructor(map: MapDef, players: PlayerEnt[], seed: number, startTick: number, arenaId = 'foundry') {
     this.map = map;
@@ -150,6 +152,17 @@ export class ArenaMatch implements GameMatch, ArenaHost {
   queueInput(p: PlayerEnt, cmd: InputCmd): void {
     enqueueInput(p, cmd);
     p.lastInputAt = this.time;
+    const f = this.fighterById(p.id);
+    if (!f) return;
+    // The first command of a round is proof that this client's scene is
+    // rendering, so the intro does not start before it can see the world.
+    f.ready = true;
+    if (f.awaitInputUntil > 0) {
+      // A reconnecting client is only now live; restart its spawn protection
+      // from here instead of having it expire while the arena loaded.
+      f.awaitInputUntil = 0;
+      f.shield = Math.max(f.shield, ARENA.spawnShieldSeconds);
+    }
   }
 
   fighterById(id: number): Fighter | undefined {
@@ -236,6 +249,18 @@ export class ArenaMatch implements GameMatch, ArenaHost {
     // not applied outside a fight phase.
     for (const f of this.fighters) takeInput(f.p);
     if (this.phase === 'intro') {
+      // Hold the countdown while a connected fighter has not sent a single
+      // input yet. That happens when a joining phone is still loading the
+      // arena: starting the fight then would burn its intro and spawn shield
+      // before it can move, which is the "joined and already dead" feeling.
+      const waiting =
+        this.introGate > 0 &&
+        this.fighters.some((f) => !f.out && f.p.connected && !f.ready);
+      if (waiting) {
+        this.introGate = Math.max(0, this.introGate - dt);
+        for (const f of this.fighters) f.shield = Math.max(f.shield, this.timer + 0.5);
+        return;
+      }
       this.timer -= dt;
       for (const f of this.fighters) f.shield = Math.max(0, f.shield - dt);
       if (this.timer <= 0) {
@@ -324,18 +349,34 @@ export class ArenaMatch implements GameMatch, ArenaHost {
       if (f.reload === 0) f.ammo = this.weaponOf(f).mag;
     }
     if (!f.alive || f.out) return;
-    f.shield = Math.max(0, f.shield - dt);
+    // A reconnecting client keeps its spawn shield until its scene reports in.
+    if (f.awaitInputUntil > 0) {
+      if (this.time < f.awaitInputUntil) {
+        f.shield = Math.max(f.shield, ARENA.spawnShieldSeconds);
+      } else {
+        f.awaitInputUntil = 0;
+        f.shield = Math.max(0, f.shield - dt);
+      }
+    } else {
+      f.shield = Math.max(0, f.shield - dt);
+    }
     const cmd = f.p.input;
     f.p.input = null;
     const fresh = cmd !== null && this.time - f.p.lastInputAt < 0.5;
-    f.p.firing = false;
     const frozen = this.slowmo > 0;
+    let firing = false;
     if (cmd && fresh && !frozen) {
       f.p.aim = this.resolveAim(f, cmd);
-      f.p.firing = (cmd.btn & BTN.FIRE) !== 0;
+      firing = (cmd.btn & BTN.FIRE) !== 0;
+      f.fireHeldUntil = firing ? this.time + 0.1 : 0;
     } else {
+      // No command this tick (Wi-Fi jitter, or a burst that drained the
+      // queue). Keep a held trigger alive briefly instead of dropping the
+      // shot, then stop as soon as the grace expires.
+      firing = !frozen && this.time < f.fireHeldUntil;
       this.autoAim(f);
     }
+    f.p.firing = firing;
     const move = cmd && fresh && !frozen
       ? { mx: cmd.mx, my: cmd.my, dash: (cmd.btn & BTN.DASH) !== 0 }
       : { mx: 0, my: 0, dash: false };
@@ -360,9 +401,9 @@ export class ArenaMatch implements GameMatch, ArenaHost {
       f.shoveBy = 0;
       if (by) this.damage(f, ARENA.wallSlamDamage, by.p.id, f.p.body.x, f.p.body.y, true);
     }
-    if (cmd && fresh && !frozen) {
-      if ((cmd.btn & BTN.FIRE) !== 0) tryFire(this, f);
-      if ((cmd.btn & BTN.RELOAD) !== 0 || f.ammo <= 0) this.startReload(f);
+    if (firing) tryFire(this, f);
+    if (cmd && fresh && !frozen && ((cmd.btn & BTN.RELOAD) !== 0 || f.ammo <= 0)) {
+      this.startReload(f);
     }
     stepFighterHazards(this, f, dt);
   }
@@ -599,11 +640,14 @@ export class ArenaMatch implements GameMatch, ArenaHost {
     this.draft = null;
     this.crate = makeCrate(this.center, this.rng);
     resetDuckStates(this.duckStates);
+    this.introGate = ARENA.introWaitSeconds;
     const props = resetProps(this.map);
     this.props.length = 0;
     this.props.push(...props);
     this.collision.restoreProps();
     this.fighters.forEach((f, i) => {
+      f.ready = false;
+      f.awaitInputUntil = 0;
       if (f.out) {
         f.alive = false;
         f.p.alive = false;
@@ -644,6 +688,9 @@ export class ArenaMatch implements GameMatch, ArenaHost {
       const spawn = spawnPoint(this.map, this.collision, f.p.slot, this.round);
       resetBody(f, spawn);
       f.shield = ARENA.spawnShieldSeconds;
+      // The reconnected phone still has to load the arena. Hold the shield
+      // until its first input arrives (or a bounded grace runs out).
+      f.awaitInputUntil = this.time + ARENA.introWaitSeconds;
       this.emit(EV.Respawn, spawn.x, spawn.y, 0, f.p.id, 0);
     }
   }
