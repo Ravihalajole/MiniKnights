@@ -36,7 +36,7 @@ describe('wall contact shadows', () => {
     expect(draws).toEqual([]);
   });
 
-  it('honours the room region used by dungeon rooms', () => {
+  it('honours a sub-region of the map', () => {
     const draws: Draw[] = [];
     const tiles = [
       Tile.Floor, Tile.Floor, Tile.Floor, Tile.Floor,

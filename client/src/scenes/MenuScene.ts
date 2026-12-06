@@ -68,7 +68,7 @@ export class MenuScene extends Phaser.Scene {
     return true;
   }
 
-  /** Full-bleed dungeon art; the UI stays on the 960-wide design centre. */
+  /** Full-bleed menu art; the UI stays on the 960-wide design centre. */
   private drawBackdrop(): void {
     if (this.textures.exists('menu-bg')) {
       const src = this.textures.get('menu-bg').getSourceImage() as { width?: number; height?: number };

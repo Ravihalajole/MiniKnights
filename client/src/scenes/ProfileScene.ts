@@ -185,7 +185,7 @@ export class ProfileScene extends Phaser.Scene {
       ['WIN RATE', stats.matches > 0 ? `${winRate}%` : '—'],
       ['KILLS', String(stats.kills)],
       ['DEATHS', String(stats.deaths)],
-      ['BEST FLOOR', stats.bestFloor > 0 ? `F${stats.bestFloor}` : '—'],
+      ['TIME', stats.playMs > 0 ? `${Math.max(1, Math.round(stats.playMs / 60000))}M` : '—'],
     ];
     cells.forEach(([name, value], i) => {
       const x = RIGHT_X + 20 + (i % 3) * 188;
@@ -239,17 +239,16 @@ export class ProfileScene extends Phaser.Scene {
     const history = loadProfile().history;
     if (history.length === 0) {
       label(this, RIGHT_X + 18, 430, 'NO MATCHES YET', { size: 12, color: C.silver, bold: true });
-      label(this, RIGHT_X + 18, 450, 'Play a PvP arena or co-op dungeon to start your record.', {
+      label(this, RIGHT_X + 18, 450, 'Play a PvP arena match to start your record.', {
         size: 9,
         color: C.steel,
       });
       return;
     }
 
-    label(this, RIGHT_X + 16, 416, 'MODE', { size: 7, color: C.steel, letterSpacing: 1 });
-    label(this, RIGHT_X + 92, 416, 'RESULT', { size: 7, color: C.steel, letterSpacing: 1 });
-    label(this, RIGHT_X + 190, 416, 'K / D', { size: 7, color: C.steel, letterSpacing: 1 });
-    label(this, RIGHT_X + 280, 416, 'XP', { size: 7, color: C.steel, letterSpacing: 1 });
+    label(this, RIGHT_X + 16, 416, 'RESULT', { size: 7, color: C.steel, letterSpacing: 1 });
+    label(this, RIGHT_X + 110, 416, 'K / D', { size: 7, color: C.steel, letterSpacing: 1 });
+    label(this, RIGHT_X + 200, 416, 'XP', { size: 7, color: C.steel, letterSpacing: 1 });
     label(this, RIGHT_X + RIGHT_W - 16, 416, 'WHEN', {
       size: 7,
       color: C.steel,
@@ -264,18 +263,13 @@ export class ProfileScene extends Phaser.Scene {
         line.lineStyle(1, C.steel, 0.16);
         line.lineBetween(RIGHT_X + 14, y - 4, RIGHT_X + RIGHT_W - 14, y - 4);
       }
-      label(this, RIGHT_X + 16, y, record.mode === 'pvp' ? 'PVP' : 'CO-OP', {
-        size: 9,
-        color: record.mode === 'pvp' ? C.ice : C.leaf,
-        bold: true,
-      });
-      label(this, RIGHT_X + 92, y, record.won ? 'WIN' : 'LOSS', {
+      label(this, RIGHT_X + 16, y, record.won ? 'WIN' : 'LOSS', {
         size: 9,
         color: record.won ? C.leaf : C.blood,
         bold: true,
       });
-      label(this, RIGHT_X + 190, y, `${record.kills} / ${record.deaths}`, { size: 9, color: C.bone });
-      label(this, RIGHT_X + 280, y, `+${record.xp}`, { size: 9, color: C.gold });
+      label(this, RIGHT_X + 110, y, `${record.kills} / ${record.deaths}`, { size: 9, color: C.bone });
+      label(this, RIGHT_X + 200, y, `+${record.xp}`, { size: 9, color: C.gold });
       label(this, RIGHT_X + RIGHT_W - 16, y, shortDate(record), {
         size: 8,
         color: C.steel,

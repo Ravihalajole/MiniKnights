@@ -60,16 +60,6 @@ export interface Bullet {
   lag: number;
 }
 
-export interface Invader {
-  id: number;
-  x: number;
-  y: number;
-  hp: number;
-  maxHp: number;
-  fireCd: number;
-  targetId: number;
-}
-
 export interface CrateState {
   state: 'idle' | 'tell' | 'ready';
   timer: number;
@@ -108,7 +98,6 @@ export interface ArenaHost {
   readonly fighters: Fighter[];
   readonly bullets: Bullet[];
   readonly props: PropState[];
-  readonly invaders: Invader[];
   readonly weaponDrops: WeaponDrop[];
   readonly fauna: readonly FaunaPath[];
   readonly duckStates: DuckState[];

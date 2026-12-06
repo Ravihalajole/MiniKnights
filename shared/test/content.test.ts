@@ -1,15 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  buildFoundry,
-  composeWave,
-  countBonus,
-  hpScale,
-  reviveHold,
-  validateMap,
-  wavesForRoom,
-  Rng,
-  WEAPON_LIST,
-} from '@shared';
+import { buildFoundry, validateMap, WEAPON_LIST } from '@shared';
 
 describe('shared content', () => {
   it('ships 14 weapons', () => {
@@ -27,23 +17,6 @@ describe('shared content', () => {
     }
   });
 
-  it('scales enemy HP and wave size with the party (GDD §2.1)', () => {
-    expect(hpScale(1)).toBe(1);
-    expect(hpScale(4)).toBeCloseTo(2.05);
-    expect(reviveHold(2)).toBeCloseTo(3);
-    expect(reviveHold(4)).toBeCloseTo(4);
-    expect(countBonus(4)).toBe(3);
-
-    const solo = composeWave(1234, 2, 3, 1, 1);
-    const party = composeWave(1234, 2, 3, 1, 4);
-    expect(solo.length).toBeGreaterThan(0);
-    expect(party.length).toBeGreaterThan(solo.length);
-
-    expect(wavesForRoom('gauntlet', new Rng(1))).toBe(4);
-    for (let seed = 1; seed <= 20; seed++) {
-      expect([2, 3]).toContain(wavesForRoom('combat', new Rng(seed)));
-    }
-  });
 });
 
 describe('foundry map', () => {

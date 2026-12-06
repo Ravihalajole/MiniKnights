@@ -8,15 +8,13 @@ import type { Juice } from '../game/Juice';
 
 /**
  * Dynamic PvP objects the arena map cannot pre-draw: the centre crate,
- * dropped power weapons, sudden-death invaders and the Park's wandering
- * ducks.
+ * dropped power weapons and the Park's wandering ducks.
  */
 export class ArenaEntities {
   private scene: Phaser.Scene;
   private crate: Phaser.GameObjects.Image | null = null;
   private crateRing: Phaser.GameObjects.Image | null = null;
   private weapons = new Map<number, Phaser.GameObjects.Image>();
-  private invaders = new Map<number, Phaser.GameObjects.Image>();
   private ducks = new Map<number, Phaser.GameObjects.Image>();
   private duckWakes = new Map<number, Phaser.GameObjects.Image>();
   private pulse = 0;
@@ -28,23 +26,18 @@ export class ArenaEntities {
   sync(ents: Map<number, Ent>, dt: number): void {
     this.pulse += dt;
     const seenW = new Set<number>();
-    const seenI = new Set<number>();
     const seenD = new Set<number>();
     for (const [id, e] of ents) {
       if (e[1] === ENT.Crate) this.syncCrate(e);
       else if (e[1] === ENT.Weapon) {
         seenW.add(id);
         this.syncWeapon(id, e);
-      } else if (e[1] === ENT.Invader) {
-        seenI.add(id);
-        this.syncInvader(id, e);
       } else if (e[1] === ENT.Duck) {
         seenD.add(id);
         this.syncDuck(id, e);
       }
     }
     this.sweep(this.weapons, seenW);
-    this.sweep(this.invaders, seenI);
     this.sweep(this.ducks, seenD);
     for (const [id, wake] of this.duckWakes) {
       if (seenD.has(id)) continue;
@@ -90,16 +83,6 @@ export class ArenaEntities {
       this.weapons.set(id, img);
     }
     img.setDepth(e[3] + 1);
-  }
-
-  private syncInvader(id: number, e: Ent): void {
-    let img = this.invaders.get(id);
-    if (!img) {
-      img = this.scene.add.image(e[2], e[3], 'enemy_slime').setDepth(e[3] + 1).setTint(0xff9b5a);
-      this.invaders.set(id, img);
-    }
-    const pct = e[8] > 0 ? Math.max(0, e[7] / e[8]) : 0;
-    img.setPosition(e[2], e[3]).setDepth(e[3] + 1).setAlpha(0.55 + 0.45 * pct).setScale(0.8 * ART_INV);
   }
 
   private syncDuck(id: number, e: Ent): void {
@@ -154,9 +137,6 @@ export class ArenaEntities {
         Sfx.play('crit_kill', { pitch: 1.15 });
       } else if (kind === EV.CrateBreak && e[3] === 1) {
         juice.burst(e[1], e[2], 10, C.gold, 120, 0.4);
-      } else if (kind === EV.Spawn) {
-        juice.ring(e[1], e[2], C.blood, 2);
-        juice.flash(C.blood, 0.18, 120);
       } else if (kind === EV.Crumble) {
         const x = e[1] * TILE_SIZE + TILE_SIZE / 2;
         const y = e[2] * TILE_SIZE + TILE_SIZE / 2;
@@ -203,11 +183,9 @@ export class ArenaEntities {
     this.crate?.destroy();
     this.crateRing?.destroy();
     for (const img of this.weapons.values()) img.destroy();
-    for (const img of this.invaders.values()) img.destroy();
     for (const img of this.ducks.values()) img.destroy();
     for (const img of this.duckWakes.values()) img.destroy();
     this.weapons.clear();
-    this.invaders.clear();
     this.ducks.clear();
     this.duckWakes.clear();
   }

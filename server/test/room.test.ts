@@ -14,7 +14,6 @@ function makeRoom(): { room: Room; host: number; sent: S2C[] } {
   const sent: S2C[] = [];
   const room = new Room(
     'TEST',
-    'pvp',
     { conn: fakeConn(sent), name: 'Host', look: encodeLook({ skin: 1 }), skill: 0, token: 't1' },
     { onEmpty: () => {}, onPlayerRemoved: () => {} },
   );
@@ -27,7 +26,6 @@ describe('Room — PvP vote and rematch wiring', () => {
     const { room, host } = makeRoom();
     expect(room.discoveryView()).toEqual({
       code: 'TEST',
-      mode: 'pvp',
       players: 2,
       hostName: 'Host',
     });
@@ -48,7 +46,6 @@ describe('Room — PvP vote and rematch wiring', () => {
     room.handle(room.players.get(host)!, { t: 'start' });
     expect(room.state).toBe('playing');
     expect(room.matchStart?.arenaId).toBe('ruins');
-    expect(room.matchStart?.mode).toBe('pvp');
     expect(room.matchStart?.players.find((p) => p.id === guest.id)?.look).toBe(
       encodeLook({ skin: 2, outfit: 1 }),
     );
@@ -200,7 +197,6 @@ describe('Room — dynamic player capacity', () => {
     const sent: S2C[] = [];
     const room = new Room(
       'GROW',
-      'coop',
       { conn: fakeConn(sent), name: 'Host', look: 0, skill: 0, token: 'h' },
       { onEmpty: () => {}, onPlayerRemoved: () => {} },
     );

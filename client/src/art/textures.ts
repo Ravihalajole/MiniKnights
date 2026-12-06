@@ -4,7 +4,6 @@ import { DIRS, FRAMES, STATES, generateMuzzleTexture, generatePlayerTextures, ge
 import { generateTileTextures } from './tiles';
 import { generatePropTextures } from './props';
 import { generateFxTextures } from './fx';
-import { generateEnemyTextures } from './enemies';
 import { TOUCH_ICON_KEYS, generateIconTextures } from './icons';
 
 export interface AssetAudit {
@@ -36,8 +35,6 @@ export function requiredKeys(): string[] {
     'pickup_health', 'pickup_ammo', 'pickup_gold', 'chest',
     'fx_glow', 'fx_flash', 'fx_spark', 'fx_pixel', 'fx_smoke', 'fx_ring',
     'fx_casing', 'fx_shadow', 'fx_dot', 'fx_bullet', 'fx_vignette',
-    'enemy_slime', 'enemy_turret', 'enemy_charger', 'enemy_archer', 'enemy_bomber',
-    'enemy_shielder', 'enemy_summoner', 'boss_warden', 'boss_core', 'shrine', 'rubble',
   );
   keys.push(...TOUCH_ICON_KEYS);
   return keys;
@@ -51,7 +48,6 @@ export function generateAllTextures(scene: Phaser.Scene): AssetAudit {
   generateWeaponTextures(scene, WEAPON_LIST);
   generateMuzzleTexture(scene);
   generateFxTextures(scene);
-  generateEnemyTextures(scene);
   generateIconTextures(scene);
 
   const keys = requiredKeys();

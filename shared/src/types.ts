@@ -29,8 +29,7 @@ export type PropKind =
   | 'health'
   | 'ammo'
   | 'gold'
-  | 'chest'
-  | 'shrine';
+  | 'chest';
 
 export interface PropDef {
   id: number;
@@ -47,7 +46,7 @@ export interface PropDef {
   meta?: Record<string, number | string | boolean>;
 }
 
-export type ThemeId = 'foundry' | 'ruins' | 'keep' | 'ember' | 'frozen' | 'park';
+export type ThemeId = 'foundry' | 'ruins' | 'park';
 
 export interface MapDef {
   id: string;

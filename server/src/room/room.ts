@@ -3,19 +3,16 @@ import {
   DT,
   RECONNECT_WINDOW_MS,
   buildArena,
-  buildDungeon,
   errorText,
   isArenaId,
   makeBody,
   skillStats,
-  validateDungeon,
   validateMap,
   type C2S,
   type DiscoveryRoom,
   type LobbyPlayer,
   type MatchStart,
   type MapDef,
-  type Mode,
   type RoomView,
   type S2C,
 } from '@shared';
@@ -24,7 +21,6 @@ import type { Connection } from '../net/connection';
 import { logger } from '../util/logger';
 import { serverMs } from '../util/clock';
 import { ArenaMatch } from './arena/arenaMatch';
-import { CoopMatch } from './coop/coopmatch';
 import type { GameMatch } from './gamematch';
 import type { PlayerEnt } from './state';
 
@@ -37,7 +33,6 @@ export interface RoomHooks {
 
 export class Room {
   readonly code: string;
-  readonly mode: Mode;
   readonly createdAt = Date.now();
   readonly players = new Map<number, PlayerEnt>();
   hostId = 0;
@@ -55,7 +50,6 @@ export class Room {
   private loopHandle: NodeJS.Timeout | null = null;
   private acc = 0;
   private last = 0;
-  private readonly snapEvery: number;
   private snapBytes = 0;
   private tickTotal = 0;
   private tickMax = 0;
@@ -68,27 +62,19 @@ export class Room {
 
   constructor(
     code: string,
-    mode: Mode,
     host: { conn: Connection; name: string; look: number; skill: number; token: string },
     hooks: RoomHooks,
   ) {
     this.code = code;
-    this.mode = mode;
     this.hooks = hooks;
-    // PvP is a fast shooter: send every tick (30 Hz) so remote bodies and hit
-    // events are half as old. Co-op keeps 15 Hz for the larger entity count.
-    this.snapEvery = mode === 'pvp' ? 1 : 2;
-    if (mode === 'coop') this.mapId = 'dungeon';
-    else {
-      const check = validateMap(this.map);
-      if (!check.ok) logger.error('map-invalid', { room: code, errors: check.errors.join(' | ') });
-    }
+    const check = validateMap(this.map);
+    if (!check.ok) logger.error('map-invalid', { room: code, errors: check.errors.join(' | ') });
     const player = this.createPlayer(host.conn, host.name, host.look, host.skill);
     player.token = host.token;
     this.players.set(player.id, player);
     this.hostId = player.id;
     // The host always owns the arena pick; start with a sensible default.
-    if (mode === 'pvp') this.votes.set(player.id, 'foundry');
+    this.votes.set(player.id, 'foundry');
   }
 
   private createPlayer(conn: Connection, name: string, look: number, skill: number): PlayerEnt {
@@ -112,34 +98,14 @@ export class Room {
       hp: stats.maxHp,
       maxHp: stats.maxHp,
       alive: true,
-      respawnAt: 0,
-      respawns: 0,
       kills: 0,
       deaths: 0,
-      ammo: 12,
-      reloadTimer: 0,
-      fireCd: 0,
       firing: false,
       lastSeq: 0,
       ackSeq: 0,
       lastInputAt: 0,
       input: null,
       inputQueue: [],
-      downed: false,
-      out: false,
-      bleedAt: 0,
-      reviveProgress: 0,
-      interactHeld: false,
-      weaponSlots: ['pistol', 'pistol'],
-      activeSlot: 0,
-      ammoSlots: [12, 12],
-      reloadSlots: [0, 0],
-      blessings: [],
-      damageDealt: 0,
-      shotsFired: 0,
-      shotsHit: 0,
-      revives: 0,
-      goldGained: 0,
     };
   }
 
@@ -216,14 +182,8 @@ export class Room {
         this.match.queueInput(p, msg);
         return;
       }
-      case 'swap':
-        if (this.match && 'choose' in this.match) this.swapPlayer(p, msg.slot);
-        return;
-      case 'choose':
-        this.match?.choose?.(p, msg.index);
-        return;
       case 'vote': {
-        if (this.state !== 'lobby' || this.mode !== 'pvp') return this.err(p, 'IN_PROGRESS');
+        if (this.state !== 'lobby') return this.err(p, 'IN_PROGRESS');
         if (!isArenaId(msg.arenaId)) return;
         this.votes.set(p.id, msg.arenaId);
         this.broadcastRoom();
@@ -247,7 +207,7 @@ export class Room {
     if (p.id !== this.hostId) return this.err(p, 'NOT_HOST');
     if (this.state !== 'lobby') return this.err(p, 'IN_PROGRESS');
     const list = [...this.players.values()];
-    if (this.mode !== 'coop' && list.length < 2) return this.err(p, 'NOT_ENOUGH');
+    if (list.length < 2) return this.err(p, 'NOT_ENOUGH');
     if (list.some((x) => x.connected && !x.ready)) return this.err(p, 'NOT_READY');
 
     list.sort((a, b) => a.id - b.id);
@@ -265,27 +225,15 @@ export class Room {
       x.inputQueue = [];
     });
     const seed = config.seed ?? ((Date.now() ^ (this.code.charCodeAt(0) * 7919)) >>> 0);
-    if (this.mode === 'coop') {
-      const floor = buildDungeon(seed, 1);
-      const check = validateDungeon(floor);
-      if (!check.ok) {
-        logger.error('dungeon-invalid', { room: this.code, errors: check.errors.slice(0, 4).join(' | ') });
-        return this.err(p, 'INTERNAL');
-      }
-      this.map = floor;
-      this.mapId = floor.id;
-      this.match = new CoopMatch(floor, list, seed, this.tickCount);
-    } else {
-      const arenaId = this.chosenArena();
-      this.map = buildArena(arenaId);
-      const check = validateMap(this.map);
-      if (!check.ok) {
-        logger.error('arena-invalid', { room: this.code, arena: arenaId, errors: check.errors.join(' | ') });
-        return this.err(p, 'INTERNAL');
-      }
-      this.mapId = arenaId;
-      this.match = new ArenaMatch(this.map, list, seed, this.tickCount, arenaId);
+    const arenaId = this.chosenArena();
+    this.map = buildArena(arenaId);
+    const check = validateMap(this.map);
+    if (!check.ok) {
+      logger.error('arena-invalid', { room: this.code, arena: arenaId, errors: check.errors.join(' | ') });
+      return this.err(p, 'INTERNAL');
     }
+    this.mapId = arenaId;
+    this.match = new ArenaMatch(this.map, list, seed, this.tickCount, arenaId);
     this.endSent = false;
     this.matchStart = this.match.start();
     this.state = 'playing';
@@ -355,8 +303,7 @@ export class Room {
     if (match.finished && !this.endSent) {
       this.endSent = true;
       const first = [...this.players.values()][0];
-      const pvp = first ? match.pvpFor?.(first) ?? null : null;
-      const winnerId = pvp?.winnerId ?? null;
+      const winnerId = first ? match.pvpFor(first).winnerId : null;
       this.broadcast({
         t: 'matchEnd',
         winnerId,
@@ -370,17 +317,10 @@ export class Room {
       this.broadcastRoom();
     }
 
-    if (match.tick % this.snapEvery === 0) {
-      for (const p of this.players.values()) {
-        if (p.connected && p.conn) this.sendSnapshot(p);
-      }
-      match.clearEvents();
-      const choices = match.takeChoices?.() ?? [];
-      for (const c of choices) {
-        const player = this.players.get(c.playerId);
-        if (player) this.send(player, { t: 'choices', kind: c.kind, items: c.items });
-      }
+    for (const p of this.players.values()) {
+      if (p.connected && p.conn) this.sendSnapshot(p);
     }
+    match.clearEvents();
 
     const ms = performance.now() - t0;
     this.tickTotal += ms;
@@ -422,8 +362,7 @@ export class Room {
       you: match.youFor(p),
       ents: match.entsFor(p),
       ev: match.events.slice(0, 40),
-      run: match.runFor(p) ?? undefined,
-      pvp: match.pvpFor?.(p) ?? undefined,
+      pvp: match.pvpFor(p),
     };
     const text = JSON.stringify(snap);
     this.snapBytes = text.length;
@@ -452,14 +391,13 @@ export class Room {
       }));
     return {
       code: this.code,
-      mode: this.mode,
       hostId: this.hostId,
       state: this.state === 'disposing' ? 'results' : this.state,
       mapId: this.mapId,
       players,
-      hostArenaId: this.mode === 'pvp' ? this.votes.get(this.hostId) : undefined,
-      arenaId: this.mode === 'pvp' ? this.mapId : undefined,
-      votes: this.mode === 'pvp' ? [...this.votes.entries()].map(([playerId, arenaId]) => ({ playerId, arenaId })) : undefined,
+      hostArenaId: this.votes.get(this.hostId),
+      arenaId: this.mapId,
+      votes: [...this.votes.entries()].map(([playerId, arenaId]) => ({ playerId, arenaId })),
     };
   }
 
@@ -484,11 +422,6 @@ export class Room {
     p.conn?.sendError(code, errorText(code));
   }
 
-  private swapPlayer(p: PlayerEnt, slot: 0 | 1): void {
-    if (this.state !== 'playing' || !this.match) return;
-    p.activeSlot = slot;
-  }
-
   private rematch(p: PlayerEnt): void {
     if (p.id !== this.hostId) return this.err(p, 'NOT_HOST');
     if (!this.match?.finished) return;
@@ -504,10 +437,6 @@ export class Room {
       q.hp = skillStats(q.skill).maxHp;
       q.maxHp = q.hp;
       q.alive = true;
-      q.downed = false;
-      q.out = false;
-      q.bleedAt = 0;
-      q.reviveProgress = 0;
     }
     this.broadcastRoom();
     this.broadcast({ t: 'matchEnd', winnerId: null, stats: [] });
@@ -519,7 +448,7 @@ export class Room {
     p.connected = false;
     p.conn = null;
     p.input = null;
-    if (this.state === 'playing' && this.mode === 'pvp') this.match?.playerLeft?.(p);
+    if (this.state === 'playing') this.match?.playerLeft?.(p);
     logger.info('room-disconnect', { room: this.code, player: p.id });
     this.broadcastRoom();
     if (this.players.size <= 1) {
@@ -560,7 +489,7 @@ export class Room {
       const next = [...this.players.values()].find((x) => x.connected) ?? [...this.players.values()][0];
       if (next) {
         this.hostId = next.id;
-        if (this.mode === 'pvp' && !this.votes.has(this.hostId)) this.votes.set(this.hostId, 'foundry');
+        if (!this.votes.has(this.hostId)) this.votes.set(this.hostId, 'foundry');
       }
     }
     this.broadcastRoom();
@@ -586,7 +515,6 @@ export class Room {
     if (this.state !== 'lobby') return null;
     return {
       code: this.code,
-      mode: this.mode,
       players: this.playerCount,
       hostName: this.players.get(this.hostId)?.name ?? '',
     };

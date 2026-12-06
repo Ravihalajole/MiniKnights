@@ -9,13 +9,12 @@ import { LAG_COMP_MAX_MS } from './constants';
 import { sanitizeSkill } from './skills';
 import { WEAPONS } from './weapons';
 
-export const PROTOCOL_VERSION = 15;
+export const PROTOCOL_VERSION = 16;
 export const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const CODE_LENGTH = 4;
 export const MAX_NAME_LENGTH = 12;
 export const MAX_ENTITIES = 400;
 
-export type Mode = 'coop' | 'pvp';
 export type RoomState = 'lobby' | 'playing' | 'results';
 
 export const BTN = {
@@ -32,16 +31,9 @@ export const BTN = {
 export const ENT = {
   Player: 1,
   Bullet: 2,
-  Enemy: 3,
-  Pickup: 4,
   Prop: 5,
-  Explosion: 6,
-  Boss: 7,
-  Sentry: 8,
-  Effect: 9,
   Crate: 10,
   Weapon: 11,
-  Invader: 12,
   Duck: 14,
 } as const;
 
@@ -65,22 +57,7 @@ export const EV = {
   Dash: 7,
   Reload: 8,
   Respawn: 18,
-  Wave: 20,
-  Door: 21,
-  Down: 22,
-  Revive: 23,
-  Chest: 24,
-  BossPhase: 25,
   Victory: 26,
-  Defeat: 27,
-  Spawn: 28,
-  Slam: 29,
-  Laser: 30,
-  Lava: 31,
-  Loot: 32,
-  ShieldBreak: 33,
-  RoomClear: 34,
-  BossDeath: 35,
   Crate: 36,
   Mimic: 37,
   Crumble: 38,
@@ -112,7 +89,6 @@ export interface LobbyPlayer {
 
 export interface RoomView {
   code: string;
-  mode: Mode;
   hostId: number;
   state: RoomState;
   mapId: string;
@@ -125,16 +101,13 @@ export interface RoomView {
 }
 
 export interface MatchStart {
-  mode: Mode;
   mapId: string;
   seed: number;
   startTick: number;
   players: { id: number; name: string; look: number; skill: number; spawn: { x: number; y: number } }[];
   round: number;
-  durationMs: number;
-  floor?: number;
-  /** PvP only: the voted arena id. */
-  arenaId?: string;
+  /** The voted arena id. */
+  arenaId: string;
 }
 
 export interface WeaponState {
@@ -155,74 +128,15 @@ export interface YouState {
   dashCd: number;
   dashMax: number;
   /**
-   * Effective movement speed divided by the skill's base speed. Blessings
-   * and hazards change the server's speed, so prediction must apply the same
-   * factor or the local body snaps back on every snapshot.
+   * Effective movement speed divided by the skill's base speed. Hazards
+   * change the server's speed, so prediction must apply the same factor or
+   * the local body snaps back on every snapshot.
    */
   speedMul?: number;
   alive: boolean;
   respawnInMs: number;
   kills: number;
   deaths: number;
-  downed?: boolean;
-  reviveMs?: number;
-  gold?: number;
-}
-
-export interface RunParty {
-  id: number;
-  hp: number;
-  maxHp: number;
-  downed: boolean;
-  out: boolean;
-  reviveMs: number;
-  /** 0..1 revive-hold progress, so every client can draw the same ring. */
-  reviveProgress: number;
-  connected: boolean;
-}
-
-export interface RunBoss {
-  hp: number;
-  maxHp: number;
-  phase: number;
-  shield: boolean;
-}
-
-export interface RunStats {
-  id: number;
-  name: string;
-  damage: number;
-  revives: number;
-  kills: number;
-  accuracy: number;
-}
-
-export interface RunState {
-  floor: number;
-  roomId: number;
-  roomName: string;
-  roomType: string;
-  wave: number;
-  waves: number;
-  enemiesLeft: number;
-  gold: number;
-  doorMask: number;
-  cleared: boolean;
-  party: RunParty[];
-  boss: RunBoss | null;
-  objective: string;
-  result: 'victory' | 'defeat' | null;
-  stats: RunStats[] | null;
-  elapsedMs: number;
-  visited?: number[];
-}
-
-export interface ChoiceItem {
-  id: string;
-  name: string;
-  desc: string;
-  rarity: string;
-  color: number;
 }
 
 export type PvpPhase = 'intro' | 'fight' | 'sudden' | 'result' | 'matchEnd';
@@ -255,7 +169,7 @@ export interface PvpState {
 
 export type C2S =
   | { t: 'hello'; v: number; name: string; look?: number; skill?: number; token?: string }
-  | { t: 'create'; mode: Mode; mapId?: string }
+  | { t: 'create' }
   | { t: 'join'; code: string }
   | { t: 'profile'; name?: string; look?: number; skill?: number }
   | { t: 'ready'; ready: boolean }
@@ -272,10 +186,8 @@ export type C2S =
       /** How far behind the server the shooter's view is, for lag compensation. */
       lag?: number;
     }
-  | { t: 'swap'; slot: 0 | 1 }
   | { t: 'ping'; ts: number }
   | { t: 'kick'; playerId: number }
-  | { t: 'choose'; index: number }
   | { t: 'vote'; arenaId: string }
   | { t: 'rematch' }
   | { t: 'leave' };
@@ -284,8 +196,7 @@ export type S2C =
   | { t: 'welcome'; v: number; playerId: number; token: string; tickRate: number; snapRate: number; serverTime: number; name: string }
   | { t: 'room'; room: RoomView; youId: number }
   | { t: 'start'; match: MatchStart }
-  | { t: 'snap'; tick: number; ack: number; time: number; you: YouState; ents: Ent[]; ev: Ev[]; run?: RunState; pvp?: PvpState }
-  | { t: 'choices'; kind: 'weapon' | 'shrine'; items: ChoiceItem[] }
+  | { t: 'snap'; tick: number; ack: number; time: number; you: YouState; ents: Ent[]; ev: Ev[]; pvp?: PvpState }
   | { t: 'pong'; ts: number; serverTime: number }
   | { t: 'err'; code: string; message: string }
   | { t: 'kick'; reason: string }
@@ -346,10 +257,6 @@ export function isWeaponId(raw: unknown): raw is string {
   return typeof raw === 'string' && Object.prototype.hasOwnProperty.call(WEAPONS, raw);
 }
 
-export function isMode(raw: unknown): raw is Mode {
-  return raw === 'coop' || raw === 'pvp';
-}
-
 function finite(raw: unknown): raw is number {
   return typeof raw === 'number' && Number.isFinite(raw);
 }
@@ -391,13 +298,8 @@ export function parseClientMessage(raw: unknown): ParseResult {
       if (token !== undefined && (typeof token !== 'string' || token.length > 64)) return bad('BAD_FIELD');
       return { ok: true, msg: { t: 'hello', v: PROTOCOL_VERSION, name, look, skill, token } };
     }
-    case 'create': {
-      if (!isMode(obj['mode'])) return bad('BAD_FIELD');
-      const mapId = obj['mapId'];
-      const expected = obj['mode'] === 'coop' ? 'dungeon' : 'foundry';
-      if (mapId !== undefined && mapId !== expected) return bad('BAD_FIELD');
-      return { ok: true, msg: { t: 'create', mode: obj['mode'], mapId: expected } };
-    }
+    case 'create':
+      return { ok: true, msg: { t: 'create' } };
     case 'join': {
       const code = typeof obj['code'] === 'string' ? normalizeCode(obj['code']) : '';
       if (!isCode(code)) return bad('BAD_FIELD');
@@ -455,11 +357,6 @@ export function parseClientMessage(raw: unknown): ParseResult {
         },
       };
     }
-    case 'swap': {
-      const slot = intIn(obj['slot'], 0, 1);
-      if (slot === null) return bad('BAD_FIELD');
-      return { ok: true, msg: { t: 'swap', slot: slot as 0 | 1 } };
-    }
     case 'ping': {
       if (!finite(obj['ts'])) return bad('BAD_FIELD');
       return { ok: true, msg: { t: 'ping', ts: obj['ts'] } };
@@ -468,11 +365,6 @@ export function parseClientMessage(raw: unknown): ParseResult {
       const playerId = intIn(obj['playerId'], 1, 0x7fffffff);
       if (playerId === null) return bad('BAD_FIELD');
       return { ok: true, msg: { t: 'kick', playerId } };
-    }
-    case 'choose': {
-      const index = intIn(obj['index'], 0, 2);
-      if (index === null) return bad('BAD_FIELD');
-      return { ok: true, msg: { t: 'choose', index } };
     }
     case 'vote': {
       const arenaId = obj['arenaId'];

@@ -93,13 +93,12 @@ describe('profile storage', () => {
     const profile = sanitizeProfile({
       name: 'Ace',
       look: encodeLook({ color: 3, pattern: 2, hat: 4 }),
-      stats: { matches: 2, wins: 9, kills: -4, deaths: 3.9, bestFloor: 500, xp: 4000, playMs: 1200 },
+      stats: { matches: 2, wins: 9, kills: -4, deaths: 3.9, xp: 4000, playMs: 1200 },
     });
     expect(profile.look).toBe(encodeLook({ color: 3, pattern: 2, hat: 4 }));
     expect(profile.stats.wins).toBe(2);
     expect(profile.stats.kills).toBe(0);
     expect(profile.stats.deaths).toBe(3);
-    expect(profile.stats.bestFloor).toBe(99);
 
     // Locked cosmetics are removed rather than shown above level.
     const locked = sanitizeProfile({ look: encodeLook({ color: 3, pattern: 2, hat: 4 }), stats: { xp: 0 } });
@@ -124,7 +123,7 @@ describe('profile storage', () => {
 
 describe('match rewards', () => {
   it('records a PvP win and levels up once', () => {
-    const reward = recordMatch({ mode: 'pvp', won: true, kills: 10, deaths: 2, floors: 0, durationMs: 120_000 });
+    const reward = recordMatch({ won: true, kills: 10, deaths: 2, durationMs: 120_000 });
     expect(reward.xp).toBe(260);
     expect(reward.levelBefore).toBe(1);
     expect(reward.levelAfter).toBe(2);
@@ -135,46 +134,43 @@ describe('match rewards', () => {
     expect(profileLevel(p)).toBe(2);
   });
 
-  it('records a co-op loss without a win and remembers the deepest floor', () => {
-    recordMatch({ mode: 'coop', won: false, kills: 4, deaths: 0, floors: 3, durationMs: 90_000 });
-    recordMatch({ mode: 'coop', won: false, kills: 2, deaths: 0, floors: 2, durationMs: 30_000 });
+  it('records a PvP loss without a win', () => {
+    recordMatch({ won: false, kills: 4, deaths: 1, durationMs: 90_000 });
+    recordMatch({ won: false, kills: 2, deaths: 3, durationMs: 30_000 });
     const p = loadProfile();
     expect(p.stats.matches).toBe(2);
     expect(p.stats.wins).toBe(0);
-    expect(p.stats.bestFloor).toBe(3);
     expect(p.stats.kills).toBe(6);
     expect(p.stats.playMs).toBe(120_000);
   });
 
   it('keeps a newest-first match history with a cap', () => {
-    recordMatch({ mode: 'pvp', won: true, kills: 3, deaths: 1, floors: 0, durationMs: 1000 });
-    recordMatch({ mode: 'coop', won: false, kills: 2, deaths: 0, floors: 4, durationMs: 1000 });
+    recordMatch({ won: true, kills: 3, deaths: 1, durationMs: 1000 });
+    recordMatch({ won: false, kills: 2, deaths: 4, durationMs: 1000 });
     const p = loadProfile();
     expect(p.history).toHaveLength(2);
-    expect(p.history[0]).toMatchObject({ mode: 'coop', won: false, kills: 2, floors: 4 });
-    expect(p.history[1]).toMatchObject({ mode: 'pvp', won: true, kills: 3 });
+    expect(p.history[0]).toMatchObject({ won: false, kills: 2, deaths: 4 });
+    expect(p.history[1]).toMatchObject({ won: true, kills: 3 });
     expect(p.history[0]!.at).toBeGreaterThan(0);
   });
 
   it('sanitises match history entries and caps the list', () => {
     const raw = Array.from({ length: 30 }, (_, i) => ({
-      mode: i % 2 === 0 ? 'pvp' : 'coop',
       won: i % 3 === 0,
       kills: i,
       deaths: -1,
-      floors: 500,
       xp: 10,
       at: 1000 + i,
     }));
-    const history = sanitizeHistory([...raw, { mode: 'nope' }, null, 'x']);
+    const history = sanitizeHistory([...raw, null, 'x']);
     expect(history).toHaveLength(20);
-    expect(history[0]).toMatchObject({ mode: 'pvp', kills: 0, deaths: 0, floors: 99 });
+    expect(history[0]).toMatchObject({ kills: 0, deaths: 0, xp: 10 });
     expect(sanitizeHistory(undefined)).toEqual([]);
   });
 
   it('adds XP across matches and reports the new level', () => {
-    recordMatch({ mode: 'pvp', won: true, kills: 0, deaths: 0, floors: 0, durationMs: 1 });
-    const second = recordMatch({ mode: 'pvp', won: true, kills: 0, deaths: 0, floors: 0, durationMs: 1 });
+    recordMatch({ won: true, kills: 0, deaths: 0, durationMs: 1 });
+    const second = recordMatch({ won: true, kills: 0, deaths: 0, durationMs: 1 });
     expect(levelInfo(loadProfile().stats.xp).level).toBe(second.levelAfter);
     expect(second.levelAfter).toBeGreaterThanOrEqual(second.levelBefore);
   });

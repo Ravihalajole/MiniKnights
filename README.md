@@ -11,7 +11,6 @@ backdrop (`client/public/art/menu-hall.jpg`).
 
 - **PvP arena** — first to 5 rounds, no passive perks, crates, hazards, sudden
   death, dash knockback and a slow-motion final kill.
-- **Co-op dungeon** — seeded floors, elites, bosses, revives and shrines.
 - **One body, many looks** — seven cosmetic slots, 107 cosmetics (39 skins and 39 faces) and four skill loadouts.
 - **Player profile** — name, skill loadout, XP levels, lifetime stats and recent match
   history. The separate inventory previews every skin, face and accessory, and only equips
@@ -37,7 +36,7 @@ phone after `npm run build && npm start`; the app build itself embeds the server
 | `npm run build` | Typecheck + production client in `client/dist` |
 | `npm start` | Production server on `0.0.0.0:8080` |
 | `npm run verify` | Typecheck + all unit/integration tests |
-| `npm run test:server -- --mode pvp --bots 6 --minutes 10` | Headless bot soak |
+| `npm run test:server -- --bots 6 --minutes 10` | Headless PvP bot soak |
 | `npm run android:apk` | Build + sync + assemble the debug APK |
 | `npm run gen:brand` | Regenerate launcher icons and splash screens |
 
@@ -55,8 +54,8 @@ docs/      GDD, SRS, architecture, art/audio spec, roadmap
 ## Testing
 
 `npm run verify` runs TypeScript in strict mode and the full Vitest suite:
-protocol fuzzing, dungeon/arena map validation, collision, weapons,
-weapon matrix, co-op and PvP match flow, room lifecycle, host migration,
+protocol fuzzing, arena map validation, collision, weapons, weapon matrix,
+PvP match flow, room lifecycle, host migration,
 reconnect, layered look packing and unlocks, skill stat lines, base-character
 drawing, profile persistence/XP, quality tiers and snapshot budgets.
 
@@ -82,8 +81,8 @@ one phone is the server.
 
 ## Status
 
-Phases 1–5 are code-complete: movement, combat, procedural art/audio, co-op
-dungeon, PvP arena, and the networking stack. Phase 6 (Android packaging,
+Phases 1–5 are code-complete: movement, combat, procedural art/audio, PvP
+arena, and the networking stack. Phase 6 (Android packaging,
 performance, robustness, profile and cosmetics) is in progress at `0.9.0`; this
 release replaces the four-class system with one shared base body and 32-bit
 layered looks (39 skins, 39 faces), plus a four-skill loadout. The physical multi-device gates need

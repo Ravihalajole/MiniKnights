@@ -41,7 +41,7 @@ The embedded server is the same `server/src` code as `npm start`, bundled to
 ### Hosting on the phone
 
 1. Open **HOST**.
-2. Pick **CO-OP** or **PVP** and tap **CREATE ROOM**. The app boots the embedded
+2. Tap **CREATE ROOM**. The app boots the embedded
    server for you; there is no address field or server button.
 3. Keep the app open while you host. Android freezes backgrounded processes, so
    the match would stall if you switch away.
@@ -116,7 +116,7 @@ finds an executable `esbuild` elsewhere instead of failing.
 
 1. Turn on the hotspot on the phone that will host, or put every phone on the
    same Wi-Fi.
-2. Open MiniKnights on the host → **HOST** → pick a mode → **CREATE ROOM**.
+2. Open MiniKnights on the host → **HOST** → **CREATE ROOM**.
 3. On the other phones → **JOIN** → tap the host's room in **ROOMS NEARBY**.
 4. Everyone readies up and the match starts.
 

@@ -210,9 +210,7 @@ export class LobbyScene extends Phaser.Scene {
     this.hintText.setText(
       room.state === 'playing'
         ? 'MATCH IN PROGRESS'
-        : `${room.players.length} ${room.players.length === 1 ? 'KNIGHT' : 'KNIGHTS'} · ${
-            room.mode === 'coop' ? 'CO-OP DUNGEON' : 'PISTOL PVP · HOST PICKS'
-          }`,
+        : `${room.players.length} ${room.players.length === 1 ? 'KNIGHT' : 'KNIGHTS'} · PISTOL PVP · HOST PICKS`,
     );
     this.list.removeAll(true);
     const sorted = [...room.players].sort((a, b) => a.slot - b.slot || a.id - b.id);
@@ -222,28 +220,18 @@ export class LobbyScene extends Phaser.Scene {
     this.readyBtn.text.setText(self?.ready ? 'NOT READY' : 'READY');
     this.readyBtn.setActive(Boolean(self?.ready));
 
-    const minPlayers = room.mode === 'coop' ? 1 : 2;
-    const ready = room.players.length >= minPlayers && room.players.every((p) => !p.connected || p.ready);
+    const ready = room.players.length >= 2 && room.players.every((p) => !p.connected || p.ready);
     const isHost = selfId === room.hostId;
-    const startLabel = room.mode === 'coop' ? 'START RUN' : 'START MATCH';
-    this.startBtn.text.setText(isHost ? (ready ? startLabel : 'WAITING FOR READY') : 'HOST STARTS');
+    this.startBtn.text.setText(isHost ? (ready ? 'START MATCH' : 'WAITING FOR READY') : 'HOST STARTS');
     this.startBtn.setActive(isHost && ready && room.state === 'lobby');
     this.refreshSkillPicker(room, selfId);
     this.refreshMapButton(room);
   }
 
   private refreshMapButton(room: {
-    mode: string;
     hostArenaId?: string;
     votes?: { playerId: number; arenaId: string }[];
   }): void {
-    if (room.mode !== 'pvp') {
-      this.arenaLabel.setText('DUNGEON · CO-OP');
-      this.mapsBtnText.setText('GENERATED EACH RUN');
-      this.drawMapsButton(C.steel, false);
-      this.mapsZone.disableInteractive();
-      return;
-    }
     this.mapsZone.setInteractive({ useHandCursor: true });
     const selfId = session.net.playerId;
     const mine = room.votes?.find((v) => v.playerId === selfId)?.arenaId ?? '';
@@ -272,7 +260,7 @@ export class LobbyScene extends Phaser.Scene {
 
   private openMaps(): void {
     const room = session.net.room;
-    if (!room || room.mode !== 'pvp' || this.leaving) return;
+    if (!room || this.leaving) return;
     if (this.scene.isActive('Maps')) return;
     const selfId = session.net.playerId;
     const vote = room.votes?.find((v) => v.playerId === selfId)?.arenaId;

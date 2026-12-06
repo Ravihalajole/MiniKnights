@@ -20,19 +20,15 @@ export interface ProfileStats {
   wins: number;
   kills: number;
   deaths: number;
-  /** Deepest co-op floor reached. */
-  bestFloor: number;
   /** Lifetime XP; level is derived from this. */
   xp: number;
   playMs: number;
 }
 
 export interface MatchRecord {
-  mode: 'pvp' | 'coop';
   won: boolean;
   kills: number;
   deaths: number;
-  floors: number;
   xp: number;
   /** Epoch milliseconds when the match finished. */
   at: number;
@@ -48,11 +44,9 @@ export interface Profile {
 }
 
 export interface MatchOutcome {
-  mode: 'pvp' | 'coop';
   won: boolean;
   kills: number;
   deaths: number;
-  floors: number;
   durationMs: number;
 }
 
@@ -78,7 +72,6 @@ const EMPTY_STATS: ProfileStats = {
   wins: 0,
   kills: 0,
   deaths: 0,
-  bestFloor: 0,
   xp: 0,
   playMs: 0,
 };
@@ -115,7 +108,6 @@ export function sanitizeStats(input: unknown): ProfileStats {
     wins: Math.min(cleanStat(raw['wins']), cleanStat(raw['matches'])),
     kills: cleanStat(raw['kills']),
     deaths: cleanStat(raw['deaths']),
-    bestFloor: Math.min(99, cleanStat(raw['bestFloor'])),
     xp: cleanStat(raw['xp']),
     playMs: Math.min(999_999_999_999, cleanStat(raw['playMs'])),
   };
@@ -127,14 +119,10 @@ export function sanitizeHistory(input: unknown): MatchRecord[] {
   for (const raw of input) {
     if (!raw || typeof raw !== 'object') continue;
     const item = raw as Record<string, unknown>;
-    const mode = item['mode'] === 'coop' ? 'coop' : item['mode'] === 'pvp' ? 'pvp' : null;
-    if (mode === null) continue;
     out.push({
-      mode,
       won: Boolean(item['won']),
       kills: cleanStat(item['kills']),
       deaths: cleanStat(item['deaths']),
-      floors: Math.min(99, cleanStat(item['floors'])),
       xp: cleanStat(item['xp']),
       at: cleanStat(item['at']),
     });
@@ -281,25 +269,17 @@ export function recordMatch(outcome: MatchOutcome): MatchReward {
   const current = loadProfile();
   const stats = { ...current.stats };
   const before = levelInfo(stats.xp).level;
-  const xp = matchXp({
-    mode: outcome.mode,
-    won: outcome.won,
-    kills: outcome.kills,
-    floors: outcome.floors,
-  });
+  const xp = matchXp({ won: outcome.won, kills: outcome.kills });
   stats.matches += 1;
   if (outcome.won) stats.wins += 1;
   stats.kills += Math.max(0, Math.floor(outcome.kills));
   stats.deaths += Math.max(0, Math.floor(outcome.deaths));
-  stats.bestFloor = Math.max(stats.bestFloor, Math.max(0, Math.floor(outcome.floors)));
   stats.playMs += Math.max(0, Math.floor(outcome.durationMs));
   stats.xp += xp;
   const record: MatchRecord = {
-    mode: outcome.mode,
     won: outcome.won,
     kills: Math.max(0, Math.floor(outcome.kills)),
     deaths: Math.max(0, Math.floor(outcome.deaths)),
-    floors: Math.max(0, Math.floor(outcome.floors)),
     xp,
     at: Date.now(),
   };

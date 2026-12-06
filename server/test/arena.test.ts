@@ -42,33 +42,13 @@ function player(id: number, skill: number, name: string): PlayerEnt {
     hp: skillStats(skill).maxHp,
     maxHp: skillStats(skill).maxHp,
     alive: true,
-    respawnAt: 0,
-    respawns: 0,
     kills: 0,
     deaths: 0,
-    ammo: 12,
-    reloadTimer: 0,
-    fireCd: 0,
     firing: false,
     lastSeq: 0,
     ackSeq: 0,
     lastInputAt: 0,
     input: null,
-    downed: false,
-    out: false,
-    bleedAt: 0,
-    reviveProgress: 0,
-    interactHeld: false,
-    weaponSlots: ['pistol', 'pistol'],
-    activeSlot: 0,
-    ammoSlots: [12, 12],
-    reloadSlots: [0, 0],
-    blessings: [],
-    damageDealt: 0,
-    shotsFired: 0,
-    shotsHit: 0,
-    revives: 0,
-    goldGained: 0,
   };
 }
 
@@ -403,24 +383,6 @@ describe('ArenaMatch — crates, dash and hazards', () => {
     expect(a.kills).toBe(1);
   });
 
-  it('sudden-death invaders damage every nearby survivor', () => {
-    const { match } = four();
-    const a = match.fighters[0]!;
-    const b = match.fighters[1]!;
-    a.p.body.x = 310;
-    a.p.body.y = 300;
-    b.p.body.x = 290;
-    b.p.body.y = 300;
-    const hpA = a.p.hp;
-    const hpB = b.p.hp;
-    match.invaders.push(
-      { id: 8001, x: 320, y: 300, hp: 45, maxHp: 45, fireCd: 0, targetId: 0 },
-      { id: 8002, x: 280, y: 300, hp: 45, maxHp: 45, fireCd: 0, targetId: 0 },
-    );
-    match.step(0.2);
-    expect(a.p.hp).toBeLessThan(hpA);
-    expect(b.p.hp).toBeLessThan(hpB);
-  });
 });
 
 describe('ArenaMatch — input fairness', () => {
@@ -496,7 +458,7 @@ describe('ArenaMatch — input fairness', () => {
 });
 
 describe('ArenaMatch — sudden death', () => {
-  it('telegraphs and turns the outer ring into lava, then spawns monsters and pulses', () => {
+  it('telegraphs and turns the outer ring into lava, then pulses', () => {
     const { match } = four();
     match.advance(ARENA.suddenStartSeconds);
     match.step(DT);
@@ -507,10 +469,6 @@ describe('ArenaMatch — sudden death', () => {
     const lavaCount = [...match.map.tiles].filter((t) => t === Tile.Lava).length;
     expect(lavaCount).toBeGreaterThan(20);
     expect(match.events.some((e) => e[0] === EV.Crumble && e[3] === 1)).toBe(true);
-
-    match.advance(ARENA.monsterSeconds - match.roundTime + 0.1);
-    match.step(DT);
-    expect(match.invaders.length).toBe(3);
 
     match.advance(ARENA.pulseSeconds - match.roundTime + 0.1);
     match.step(DT);

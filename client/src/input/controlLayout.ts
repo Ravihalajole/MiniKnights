@@ -18,26 +18,14 @@ export type ControlOffsets = Partial<Record<ControlKey, ControlOffset>>;
 
 type BaseSlot = Omit<ControlSlot, 'x' | 'y'> & { dx: number; dy: number };
 
-/**
- * Where the action buttons sit.
- * - `radar`: PvP, tucked under the top-right radar so the aim thumb is free.
- * - `corner`: co-op, the classic bottom-right cluster next to the thumb.
- */
-export type ActionBand = 'radar' | 'corner';
-
 // Dash sits in the old fire-button slot, where the right thumb already rests.
 const DASH: BaseSlot = { key: 'dash', dx: -84, dy: -88, r: 42 };
 
-const ACTIONS: Record<ActionBand, BaseSlot[]> = {
-  radar: [
-    { key: 'use', dx: -70, dy: -404, r: 30 },
-    { key: 'swap', dx: -142, dy: -404, r: 26 },
-  ],
-  corner: [
-    { key: 'use', dx: -186, dy: -178, r: 30 },
-    { key: 'swap', dx: -88, dy: -196, r: 30 },
-  ],
-};
+// Tucked under the top-right radar so the aim thumb is free.
+const ACTIONS: BaseSlot[] = [
+  { key: 'use', dx: -70, dy: -404, r: 30 },
+  { key: 'swap', dx: -142, dy: -404, r: 26 },
+];
 
 export const MIN_CONTROL_SCALE = 0.75;
 export const MAX_CONTROL_SCALE = 1.3;
@@ -51,8 +39,7 @@ export function controlScale(scale: number): number {
  * Build the touch button layout for a screen whose gameplay area ends at
  * `rightEdge`. `scale` grows the buttons and their spacing together so they
  * never overlap; `leftHanded` mirrors the whole cluster around the 960 px
- * design centre; `offsets` nudges individual buttons from their default slot;
- * `band` picks the PvP radar row or the co-op corner cluster.
+ * design centre; `offsets` nudges individual buttons from their default slot.
  * Every button is clamped fully on-screen, even with a stale saved offset.
  */
 export function buildControlLayout(
@@ -60,12 +47,11 @@ export function buildControlLayout(
   scale: number,
   leftHanded: boolean,
   offsets: ControlOffsets = {},
-  band: ActionBand = 'radar',
 ): ControlSlot[] {
   const s = controlScale(scale);
   const minX = VIEW_W - rightEdge; // left screen edge in centred UI space
   const maxX = rightEdge; // right screen edge
-  const base = [DASH, ...ACTIONS[band]];
+  const base = [DASH, ...ACTIONS];
   return base.map((b) => {
     const offset = offsets[b.key];
     const ox = offset && Number.isFinite(offset.x) ? offset.x : 0;
@@ -97,10 +83,9 @@ export function normalizeControlOffsets(
   scale: number,
   leftHanded: boolean,
   offsets: ControlOffsets,
-  band: ActionBand = 'radar',
 ): ControlOffsets {
-  const base = buildControlLayout(rightEdge, scale, leftHanded, {}, band);
-  const shown = buildControlLayout(rightEdge, scale, leftHanded, offsets, band);
+  const base = buildControlLayout(rightEdge, scale, leftHanded, {});
+  const shown = buildControlLayout(rightEdge, scale, leftHanded, offsets);
   const out: ControlOffsets = {};
   for (const b of base) {
     const slot = shown.find((x) => x.key === b.key);

@@ -22,8 +22,8 @@ describe('LAN discovery beacons', () => {
         v: DISCOVERY_VERSION,
         port: 8080,
         rooms: [
-          { code: 'abcd', mode: 'coop', players: 2, hostName: '  Sir Knight  ' },
-          { code: 'WXYZ', mode: 'pvp', players: 9, hostName: '' },
+          { code: 'abcd', players: 2, hostName: '  Sir Knight  ' },
+          { code: 'WXYZ', players: 9, hostName: '' },
         ],
       }),
     ).toEqual({
@@ -31,8 +31,8 @@ describe('LAN discovery beacons', () => {
       v: DISCOVERY_VERSION,
       port: 8080,
       rooms: [
-        { code: 'ABCD', mode: 'coop', players: 2, hostName: 'Sir Knight' },
-        { code: 'WXYZ', mode: 'pvp', players: 9, hostName: '' },
+        { code: 'ABCD', players: 2, hostName: 'Sir Knight' },
+        { code: 'WXYZ', players: 9, hostName: '' },
       ],
     });
   });
@@ -46,11 +46,7 @@ describe('LAN discovery beacons', () => {
         t: 'mk-rooms',
         v: 1,
         port: 8080,
-        rooms: [
-          { code: 'BAD', mode: 'coop', players: 1 },
-          { code: 'ABCD', mode: 'solo', players: 1 },
-          { code: 'EF0H', mode: 'pvp', players: 1 },
-        ],
+        rooms: [{ code: 'BAD', players: 1 }, { code: '???', players: 1 }],
       }),
     ).toBeNull();
   });

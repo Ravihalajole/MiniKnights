@@ -39,17 +39,13 @@ export function xpForLevel(level: number): number {
 }
 
 export interface MatchXpInput {
-  mode: 'pvp' | 'coop';
   won: boolean;
   kills: number;
-  floors: number;
 }
 
-/** XP for one finished online match, capped so a single run cannot skip tiers. */
+/** XP for one finished PvP match, capped so a single match cannot skip tiers. */
 export function matchXp(input: MatchXpInput): number {
   const kills = Math.max(0, Math.min(60, Math.floor(input.kills || 0)));
-  const floors = Math.max(0, Math.min(20, Math.floor(input.floors || 0)));
-  const base = 20;
-  const earned = input.mode === 'pvp' ? kills * 12 + (input.won ? 120 : 0) : floors * 45 + (input.won ? 140 : 0);
-  return Math.min(450, base + earned);
+  const earned = kills * 12 + (input.won ? 120 : 0);
+  return Math.min(450, 20 + earned);
 }

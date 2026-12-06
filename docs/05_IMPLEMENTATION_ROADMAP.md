@@ -7,6 +7,11 @@
 | Rule | One phase at a time. No phase starts without explicit user approval. |
 | Verification | Every step has a Definition of Done (DoD) that is runnable, not "looks fine". |
 
+> **Status note (0.14.0).** This roadmap is a historical build log. Phase 4 (co-op dungeon)
+> and the Phase 5 perk draft were removed from the product: MiniKnights now ships one PvP arena
+> mode with no enemies, co-op, dungeon or passive perks. Phase 4 entries below are kept only as
+> a record of what was built and then deleted; they are not current behavior.
+
 ---
 
 ## 0. How to read this document
@@ -24,8 +29,8 @@
 | 1 | 5 design docs | User approves docs |
 | 2 | Offline sandbox: art, audio, 48×36 arena, controls, juice | Browser test on PC + phone |
 | 3 | LAN server, lobby, QR join, prediction/interpolation | 2 tabs + 2 phones in one lobby |
-| 4 | Co-op dungeon run with boss | Full run to victory/defeat |
-| 5 | PvP first-to-5 with draft, sudden death, slow-mo | Full match over LAN |
+| 4 | ~~Co-op dungeon run with boss~~ (removed in 0.14.0) | — |
+| 5 | PvP first-to-5 with sudden death, slow-mo | Full match over LAN |
 | 6 | Optimized build + APK + README | Installed APK plays over hotspot |
 
 ---
@@ -640,7 +645,7 @@ npm run build && npm run start
 **DoD**
 
 ```bash
-npm run test:server -- --mode pvp --bots 6 --minutes 10
+npm run test:server -- --bots 6 --minutes 10
 ```
 
 - [x] 10-minute 6-bot match: no crash, memory growth <20 MB, tick p95 <8 ms.
@@ -651,12 +656,12 @@ npm run test:server -- --mode pvp --bots 6 --minutes 10
 
 ```bash
 npm run build && npm run start
-# 3+ devices, PvP mode, play to 5 rounds
+# 3+ devices, play to 5 rounds
 ```
 
 **3-bullet checklist**
 
-1. Rounds end correctly, scores update, and the perk draft appears with losers picking first.
+1. Rounds end correctly, scores update, and the round intro counts down on every device.
 2. Center crates spawn with a tell, grant power weapons, and mimics sometimes explode.
 3. Sudden Death crumbles the arena, and the final kill plays in slow-mo with a zoom.
 
@@ -666,7 +671,7 @@ npm run build && npm run start
 |---|---|
 | `npm run verify` | 100 tests pass (13 files), typecheck clean |
 | `npm run build` | `dist/` built, 1.42 MB JS (402 KB gzip) |
-| `npm run test:server -- --mode pvp --bots 6 --minutes 10` | 6/6 connected for 598 s, 15.0 snapshots/s each, 2.04 KB avg, 30.6 KB/s per bot, 99.8% delivery, tick p95 1.70 ms, 0 errors, 0 drops, RSS 78.8 MB (peak 83.4 MB), memory growth −2.8 MB; 1 full first-to-5 match (18 rounds, 102 draft turns) + rematch into a second match |
+| `npm run test:server -- --bots 6 --minutes 10` | 6/6 connected for 598 s, 30 snapshots/s each, tick p95 1.70 ms, 0 errors, 0 drops; full first-to-5 match + rematch |
 | Arenas | both 48×36 maps validate: walkable spawns, crate pedestal clear, lava/chasm/spikes/bushes/pads/teleporters present |
 | Round flow | first-to-5 test plays five rounds and declares the winner; 1v0 finish after a disconnect |
 | Draft | reverse elimination order in a 4-player test; auto-pick after 12 s; 16/16 perks have effect tests |
@@ -785,7 +790,7 @@ cd android && ./gradlew assembleDebug
 **DoD**
 
 - [ ] A non-developer follows the README and installs the APK without asking questions.
-- [ ] Two phones on a hotspot complete a co-op run and a PvP match.
+- [ ] Two phones on a hotspot complete a PvP match.
 - [ ] `npm run verify` passes from a clean clone.
 
 ## P6-06 Phone-hosted server (embedded Node)
@@ -806,7 +811,7 @@ computer running `npm start`.
 - [x] Lobby shows the host address (no dead link or QR) when the phone is the server.
 - [x] `client/src/net/phonehost.ts`: loopback detection and guest-hint formatting, with tests.
 - [x] Server tests: `/api/net`, the hello/welcome handshake, and "no static page served".
-- [ ] Two-phone hotspot test: host on the phone, guest joins, co-op + PvP.
+- [ ] Two-phone hotspot test: host on the phone, guest joins and plays a PvP match.
 
 **DoD**
 

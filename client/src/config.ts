@@ -15,7 +15,6 @@ import { NetGameScene } from './scenes/NetGameScene';
 import { NetHudScene } from './scenes/NetHudScene';
 import { PauseScene } from './scenes/PauseScene';
 import { PvpHudScene } from './scenes/PvpHudScene';
-import { CoopHudScene } from './scenes/CoopHudScene';
 import { SettingsScene } from './scenes/SettingsScene';
 import { ControlsEditScene } from './scenes/ControlsEditScene';
 import { ProfileScene } from './scenes/ProfileScene';
@@ -73,7 +72,6 @@ export function createGame(parent: string): Phaser.Game {
       NetHudScene,
       PauseScene,
       PvpHudScene,
-      CoopHudScene,
       SettingsScene,
       ControlsEditScene,
       ProfileScene,

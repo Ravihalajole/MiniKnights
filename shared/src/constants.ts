@@ -24,19 +24,15 @@ export const VIEW_H = 540;
 export const RENDER_SCALE = 2;
 
 export const TICK_RATE = 30;
-/** Co-op snapshot rate; PvP snapshots every tick (30 Hz). */
-export const SNAPSHOT_RATE = 15;
 export const DT = 1 / TICK_RATE;
 /**
- * Remote-entity render delay. Co-op snapshots arrive at 15 Hz, so a 100 ms
- * buffer keeps one future frame in hand. PvP snapshots arrive at 30 Hz
- * (33.3 ms apart), so 50 ms is one and a half frames: enough to always have
- * two samples to lerp between, and the least delay a shooter can be asked to
- * lead a strafing target by. The interpolator raises it automatically when
- * snapshots arrive late (`age + 24 ms`, or `base + measured jitter`), so a
- * shaky link buys buffer instead of extrapolating.
+ * Remote-entity render delay. Snapshots arrive every tick (33.3 ms apart), so
+ * 50 ms is one and a half frames: enough to always have two samples to lerp
+ * between, and the least delay a shooter can be asked to lead a strafing
+ * target by. The interpolator raises it automatically when snapshots arrive
+ * late (`age + 24 ms`, or `base + measured jitter`), so a shaky link buys
+ * buffer instead of extrapolating.
  */
-export const INTERP_DELAY_MS = 100;
 export const PVP_INTERP_DELAY_MS = 50;
 /** Hard ceiling for the adaptive buffer. */
 export const INTERP_DELAY_MAX_MS = 160;

@@ -1,4 +1,4 @@
-import { isCode, isMode, normalizeCode, type Mode } from './protocol';
+import { isCode, normalizeCode } from './protocol';
 
 /**
  * LAN room discovery. The authoritative server broadcasts a small UDP beacon;
@@ -13,7 +13,6 @@ export const DISCOVERY_MAX_ROOMS = 12;
 
 export interface DiscoveryRoom {
   code: string;
-  mode: Mode;
   players: number;
   hostName: string;
 }
@@ -53,11 +52,11 @@ export function parseDiscoveryBeacon(raw: unknown): DiscoveryBeacon | null {
     if (!item || typeof item !== 'object') continue;
     const row = item as Record<string, unknown>;
     const code = normalizeCode(typeof row['code'] === 'string' ? row['code'] : '');
-    if (!isCode(code) || !isMode(row['mode'])) continue;
+    if (!isCode(code)) continue;
     const players = intIn(row['players'], 0, 99, 0);
     const hostName =
       typeof row['hostName'] === 'string' ? [...row['hostName'].trim()].slice(0, 12).join('') : '';
-    rooms.push({ code, mode: row['mode'], players, hostName });
+    rooms.push({ code, players, hostName });
   }
   return rooms.length > 0 ? { t: 'mk-rooms', v: DISCOVERY_VERSION, port, rooms } : null;
 }

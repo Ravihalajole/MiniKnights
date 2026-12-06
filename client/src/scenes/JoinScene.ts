@@ -201,7 +201,7 @@ export class JoinScene extends Phaser.Scene {
     const y = ROW_Y + index * (ROW_H + ROW_GAP);
     const w = FORM_W - 48;
     const h = ROW_H;
-    const accent = room.mode === 'coop' ? C.leaf : C.ember;
+    const accent = C.ember;
 
     const bg = this.add.graphics();
     bg.fillStyle(C.void, 0.55);
@@ -211,7 +211,7 @@ export class JoinScene extends Phaser.Scene {
     bg.strokeRoundedRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5, 10);
 
     const icon = this.add.graphics();
-    drawIcon(icon, room.mode === 'coop' ? 'user' : 'swords', x + 30, y + h / 2, 24, accent);
+    drawIcon(icon, 'swords', x + 30, y + h / 2, 24, accent);
 
     const title = label(this, x + 56, y + 8, roomName(room.hostName), {
       size: 14,
@@ -222,7 +222,7 @@ export class JoinScene extends Phaser.Scene {
       this,
       x + 56,
       y + 29,
-      `${room.mode === 'coop' ? 'CO-OP' : 'PVP'} · ${room.players} PLAYING`,
+      `PVP · ${room.players} PLAYING`,
       { size: 8, color: accent, letterSpacing: 1 },
     );
     const chevron = this.add.graphics();
@@ -264,7 +264,7 @@ export class JoinScene extends Phaser.Scene {
       if (!this.scene.isActive()) return;
       rooms.sort((a, b) => b.players - a.players || a.hostName.localeCompare(b.hostName));
       const sig = rooms
-        .map((r) => `${r.code}:${r.host}:${r.port}:${r.players}:${r.mode}`)
+        .map((r) => `${r.code}:${r.host}:${r.port}:${r.players}`)
         .join('|');
       this.status.setText(rooms.length > 0 ? `${rooms.length} OPEN` : 'SCANNING');
       this.status.setColor(css(rooms.length > 0 ? C.leaf : C.gold));

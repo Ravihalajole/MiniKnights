@@ -1,4 +1,4 @@
-import { ENT, INTERP_DELAY_MAX_MS, INTERP_DELAY_MS, type Ent } from '@shared';
+import { ENT, INTERP_DELAY_MAX_MS, PVP_INTERP_DELAY_MS, type Ent } from '@shared';
 
 export interface SnapshotLike {
   tick: number;
@@ -92,13 +92,13 @@ export class Interpolator {
    * caller uses it both for the render clock and for the lag-compensation
    * value it reports to the server.
    */
-  delayFor(baseMs = INTERP_DELAY_MS): number {
+  delayFor(baseMs = PVP_INTERP_DELAY_MS): number {
     const need = Math.max(baseMs, this.ageMs + AGE_MARGIN_MS, baseMs + this.jitterMs);
     return Math.max(baseMs, Math.min(INTERP_DELAY_MAX_MS, need));
   }
 
   /** Entities at `serverNow - delayMs`. */
-  sample(serverNow: number, delayMs = INTERP_DELAY_MS): Map<number, Ent> {
+  sample(serverNow: number, delayMs = PVP_INTERP_DELAY_MS): Map<number, Ent> {
     return this.sampleAt(serverNow - this.delayFor(delayMs));
   }
 

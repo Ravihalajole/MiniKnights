@@ -117,17 +117,9 @@ export const RECIPES: Record<string, Recipe> = {
     k.tone('sine', P(880, p), P(880, p), 0.05, 0.12, { pan, delay: 0.05 });
     k.tone('sine', P(1320, p), P(1320, p), 0.07, 0.12, { pan, delay: 0.1 });
   },
-  heal_revive: (k, p, pan) => {
-    for (const f of [440, 554, 659]) k.tone('sine', P(f, p), P(f, p), 0.5, 0.09, { pan, attack: 0.05 });
-  },
   trap: (k, p, pan) => {
     k.noise(0.08, 0.22, { pan, type: 'bandpass', f0: 2500, f1: 1500, q: 5 });
     k.tone('square', P(200, p), P(120, p), 0.08, 0.16, { pan });
-  },
-  boss_roar: (k, p, pan) => {
-    k.tone('sawtooth', P(70, p), P(55, p), 1.2, 0.3, { pan });
-    k.tone('sawtooth', P(105, p), P(80, p), 1.1, 0.18, { pan, detune: 14 });
-    k.noise(0.8, 0.14, { pan, type: 'lowpass', f0: 320, f1: 120 });
   },
   round_stinger: (k, p, pan) => {
     k.tone('square', P(440, p), P(440, p), 0.18, 0.1, { pan });

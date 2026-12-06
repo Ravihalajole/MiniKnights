@@ -5,22 +5,17 @@ import {
   ENT,
   ENT_FLAG,
   EV,
-  INTERP_DELAY_MS,
   PVP_INTERP_DELAY_MS,
   RENDER_SCALE,
   Tile,
   VIEW_H,
   buildArena,
-  buildDungeon,
   roomName,
   skillStats,
-  type ChoiceItem,
-  type DungeonFloor,
   type Ent,
   type Ev,
   type MapDef,
   type PvpState,
-  type RunState,
   type S2C,
   type YouState,
 } from '@shared';
@@ -32,7 +27,6 @@ import { Sfx } from '../audio/sfx';
 import { Ambient } from '../game/Ambient';
 import { ArenaView } from '../game/ArenaView';
 import { CameraRig } from '../game/CameraRig';
-import { DungeonView } from '../game/DungeonView';
 import { Juice } from '../game/Juice';
 import { Lighting } from '../game/Lighting';
 import type { RadarBlip } from '../game/PvpRadar';
@@ -41,7 +35,6 @@ import { ArenaEntities } from '../net/ArenaEntities';
 import { Interpolator } from '../net/Interpolator';
 import { enqueueEventBatch, takeDueEventBatches, type TimedEventBatch } from '../net/eventClock';
 import { leadOwnBullets } from '../net/bulletLead';
-import { CoopView } from '../net/CoopView';
 import { NetView } from '../net/NetView';
 import { Predictor } from '../net/Predictor';
 import { incomingAngle } from '../net/damageDirection';
@@ -101,23 +94,13 @@ export class NetGameScene extends Phaser.Scene {
   playerId = 0;
   skill = 0;
   look = 0;
-  run: RunState | null = null;
   pvp: PvpState | null = null;
   pvpResult: { winnerId: number | null; stats: { id: number; name: string; kills: number; deaths: number }[] } | null = null;
-  choice: { kind: 'weapon' | 'shrine'; items: ChoiceItem[] } | null = null;
-  matePos: { x: number; y: number } | null = null;
-  spectatePos: { x: number; y: number } | null = null;
-  downedPos = new Map<number, { x: number; y: number }>();
-  private revivePct = new Map<number, number>();
-  interactHint = '';
-  coop = false;
   private map: MapDef = buildArena('foundry');
   /** Latest interpolated entities, shared with the HUD radar. */
   private sampled = new Map<number, Ent>();
   /** Snapshot events waiting for the render clock to catch up to their tick. */
   private eventQueue: TimedEventBatch<Ev>[] = [];
-  private dungeon: DungeonView | null = null;
-  private coopView: CoopView | null = null;
   private arenaEntities: ArenaEntities | null = null;
   private arena!: ArenaView;
   private lighting: Lighting | null = null;
@@ -135,7 +118,6 @@ export class NetGameScene extends Phaser.Scene {
   private exiting = false;
   private outcomeRecorded = false;
   private matchStartedAt = Date.now();
-  private bestFloor = 1;
   private fatal = false;
   /** Edge buttons are repeated for a few frames so a dropped input cannot swallow them. */
   private dashUntil = 0;
@@ -179,7 +161,6 @@ export class NetGameScene extends Phaser.Scene {
     this.scene.stop('Pause');
     this.outcomeRecorded = false;
     this.matchStartedAt = Date.now();
-    this.bestFloor = 1;
     this.fatal = false;
     this.feed = [];
     this.snapCount = 0;
@@ -195,33 +176,19 @@ export class NetGameScene extends Phaser.Scene {
     this.eventQueue = [];
     this.dashUntil = 0;
     this.reloadUntil = 0;
-    this.bestFloor = this.match?.floor ?? 1;
     this.playerId = this.net.playerId;
     this.you = this.net.lastSnap?.you ?? { ...EMPTY_YOU, id: this.playerId };
-    this.run = this.net.lastSnap?.run ?? null;
     this.pvp = this.net.lastSnap?.pvp ?? null;
     this.pvpResult = null;
-    this.choice = null;
-    this.matePos = null;
-    this.spectatePos = null;
-    this.downedPos.clear();
     this.slowUntil = 0;
     this.localMoving = false;
-    this.coop = this.match?.mode === 'coop';
-    this.visualClock =
-      session.serverNow() - (this.coop ? INTERP_DELAY_MS : PVP_INTERP_DELAY_MS);
-    this.interactHint = '';
+    this.visualClock = session.serverNow() - PVP_INTERP_DELAY_MS;
 
     if (!this.match) {
       this.showFatal('The match data never arrived. Return to the lobby and start again.');
       return;
     }
-    if (this.coop) {
-      const seed = this.match.seed >>> 0;
-      this.map = buildDungeon(seed, this.match.floor ?? 1);
-    } else {
-      this.map = buildArena(this.match.arenaId ?? 'foundry');
-    }
+    this.map = buildArena(this.match.arenaId);
     const mine = this.match.players.find((p) => p.id === this.playerId);
     this.skill = mine?.skill ?? session.skill;
     this.look = mine?.look ?? loadProfile().look;
@@ -241,8 +208,7 @@ export class NetGameScene extends Phaser.Scene {
       cam,
       this.map.width * this.map.tileSize,
       this.map.height * this.map.tileSize,
-      // PvP spawns sit in a lane against the top wall; the dungeon never does.
-      this.coop ? 0 : ARENA_TOP_PAD,
+      ARENA_TOP_PAD,
     );
     this.rig.snapTo(spawn.x, spawn.y);
     this.controls = new InputRouter();
@@ -251,14 +217,8 @@ export class NetGameScene extends Phaser.Scene {
     this.hitMarkG = this.add.graphics().setDepth(905);
     this.fireReveal.clear();
     this.ambient = new Ambient(this, cam, this.quality.ambientParticles);
-    if (this.coop) {
-      const floor = this.map as DungeonFloor;
-      this.dungeon = new DungeonView(this, floor);
-      this.coopView = new CoopView(this, floor, this.dungeon);
-    } else {
-      this.arena = new ArenaView(this, this.map);
-      this.arenaEntities = new ArenaEntities(this);
-    }
+    this.arena = new ArenaView(this, this.map);
+    this.arenaEntities = new ArenaEntities(this);
     this.predictor = new Predictor(this.map, spawn.x, spawn.y, skillStats(this.skill).speed);
     this.aim = 0;
 
@@ -277,8 +237,6 @@ export class NetGameScene extends Phaser.Scene {
       if (this.resumeTimer !== null) window.clearTimeout(this.resumeTimer);
       this.netView?.destroy();
       this.arenaEntities?.destroy();
-      this.coopView?.destroy();
-      this.dungeon?.destroy();
       this.lighting?.destroy();
     });
     document.addEventListener('visibilitychange', this.onVisibility);
@@ -293,7 +251,7 @@ export class NetGameScene extends Phaser.Scene {
       else off();
     });
 
-    this.scene.launch(this.coop ? 'CoopHud' : 'PvpHud');
+    this.scene.launch('PvpHud');
     this.cameras.main.fadeIn(220, 11, 14, 20);
     Sfx.play('ui_confirm');
   }
@@ -313,22 +271,11 @@ export class NetGameScene extends Phaser.Scene {
         this.pvp = msg.pvp;
       }
       this.interpolator.push(msg, session.serverNow());
-      if (this.coop) {
-        this.run = msg.run ?? this.run;
-        if (msg.run) {
-          this.bestFloor = Math.max(this.bestFloor, msg.run.floor);
-          if (msg.run.result && !this.outcomeRecorded) this.recordCoop(msg.run);
-        }
-        if (msg.run && msg.run.doorMask !== this.predictor.lockedMask) {
-          this.predictor.setLockedMask(msg.run.doorMask);
-          this.dungeon?.setDoorMask(msg.run.doorMask);
-        }
-      }
       const local = msg.ents.find((e) => e[0] === this.playerId && e[1] === ENT.Player);
       if (local) {
         this.predError = Math.hypot(this.predictor.body.x - local[2], this.predictor.body.y - local[3]);
-        // Apply the server's speed factor before replaying, so blessings and
-        // hazard slows predict at the same pace as the authoritative body.
+        // Apply the server's speed factor before replaying, so hazard slows
+        // predict at the same pace as the authoritative body.
         this.predictor.setSpeedMul(msg.you.speedMul);
         this.predictor.reconcile(
           local[2],
@@ -357,21 +304,12 @@ export class NetGameScene extends Phaser.Scene {
     } else if (msg.t === 'kick') {
       this.setStatus(msg.reason, C.blood);
       this.time.delayedCall(1200, () => this.exitToMenu());
-    } else if (msg.t === 'choices') {
-      this.choice = { kind: msg.kind, items: msg.items };
     } else if (msg.t === 'err') {
       this.setStatus(msg.message, C.blood, 4000);
     } else if (msg.t === 'matchEnd') {
-      if (this.coop) {
-        // Normally the final snapshot (run.result) already recorded this; keep
-        // the matchEnd path as a fallback so a dropped snapshot cannot lose XP.
-        if (!this.outcomeRecorded && this.run?.result) this.recordCoop(this.run);
-        this.backToLobby();
-      } else {
-        if (!this.outcomeRecorded) this.recordPvp(msg.winnerId, msg.stats);
-        if (msg.winnerId === null) this.backToLobby();
-        else this.pvpResult = { winnerId: msg.winnerId, stats: msg.stats };
-      }
+      if (!this.outcomeRecorded) this.recordPvp(msg.winnerId, msg.stats);
+      if (msg.winnerId === null) this.backToLobby();
+      else this.pvpResult = { winnerId: msg.winnerId, stats: msg.stats };
     }
   }
 
@@ -381,7 +319,6 @@ export class NetGameScene extends Phaser.Scene {
     // clock is a buffer behind and a strafing shot would flash behind you.
     this.netView.events(evs, this.playerId, this.juice, this.localPose());
     this.arenaEntities?.events(evs, this.playerId, this.juice);
-    this.coopView?.events(evs, this.playerId, this.juice);
     for (const e of evs) {
       if (e[0] === EV.Shot && e[4] !== this.playerId) {
         this.fireReveal.set(e[4], this.time.now);
@@ -404,12 +341,7 @@ export class NetGameScene extends Phaser.Scene {
           if (this.hitMarks.length > 6) this.hitMarks.shift();
         }
       }
-      if (e[0] === EV.BossDeath && this.coop) {
-        this.slowUntil = this.time.now + 1200;
-        this.rig.focusZoom(1.35, 1500);
-        this.juice.flash(C.white, 0.55, 450);
-      }
-      if (e[0] === EV.Slowmo && !this.coop) {
+      if (e[0] === EV.Slowmo) {
         this.slowUntil = this.time.now + 1200;
         this.rig.focusZoom(1.35, 1500);
         this.juice.flash(C.white, 0.5, 380);
@@ -476,9 +408,8 @@ export class NetGameScene extends Phaser.Scene {
   private openPause(): void {
     if (this.exiting || this.pausedForBackground || this.scene.isPaused()) return;
     if (this.scene.isActive('Pause')) return;
-    const hud = this.coop ? 'CoopHud' : 'PvpHud';
-    this.scene.launch('Pause', { game: 'NetGame', hud });
-    this.scene.pause(hud);
+    this.scene.launch('Pause', { game: 'NetGame', hud: 'PvpHud' });
+    this.scene.pause('PvpHud');
     this.scene.pause();
   }
 
@@ -514,12 +445,10 @@ export class NetGameScene extends Phaser.Scene {
     const frame = this.controls.read(body.x, body.y, cam);
 
     // Boss-death slow motion: the presentation clock lags the server, then
-    // catches up smoothly so remote bodies (and the boss) visibly crawl.
+    // catches up smoothly so remote bodies visibly crawl.
     const slow = this.time.now < this.slowUntil;
     const serverNowTarget = session.serverNow();
-    const delay = this.interpolator.delayFor(
-      this.coop ? INTERP_DELAY_MS : PVP_INTERP_DELAY_MS,
-    );
+    const delay = this.interpolator.delayFor(PVP_INTERP_DELAY_MS);
     // Track the sample time directly, so a growing adaptive delay does not
     // yank the render target forward. The clock eases toward it and never
     // rewinds; see advanceRenderClock.
@@ -548,11 +477,7 @@ export class NetGameScene extends Phaser.Scene {
     let btn = 0;
     if (frame.firing) btn |= BTN.FIRE;
     if (frame.dashPressed) this.dashUntil = this.time.now + 120;
-    if (this.coop) {
-      if (frame.interact) btn |= BTN.INTERACT;
-      if (frame.reloadPressed) this.reloadUntil = this.time.now + 180;
-      if (frame.swapPressed) this.net.send({ t: 'swap', slot: this.you.active === 0 ? 1 : 0 });
-    } else if (frame.reloadPressed || frame.interactPressed) {
+    if (frame.reloadPressed || frame.interactPressed) {
       this.reloadUntil = this.time.now + 180;
     }
     if (this.time.now < this.dashUntil) btn |= BTN.DASH;
@@ -628,42 +553,11 @@ export class NetGameScene extends Phaser.Scene {
     local[9] = !this.you.alive ? 3 : b.dashTime > 0 ? 2 : this.localMoving ? 1 : 0;
     ents.set(this.playerId, local);
 
-    const revivePct = this.revivePct;
-    revivePct.clear();
-    if (this.coop && this.run) {
-      for (const mate of this.run.party) {
-        if (mate.downed) revivePct.set(mate.id, mate.reviveProgress);
-      }
-    }
-    this.netView.sync(ents, this.playerId, dt, revivePct);
+    this.netView.sync(ents, this.playerId, dt);
     this.drawHitMarks(rx, ry);
-    if (this.coop) {
-      this.matePos = null;
-      this.spectatePos = null;
-      this.downedPos.clear();
-      for (const [id, e] of ents) {
-        if (id === this.playerId || e[1] !== ENT.Player) continue;
-        if (e[9] === 4) {
-          this.matePos = { x: e[2], y: e[3] };
-          this.downedPos.set(id, { x: e[2], y: e[3] });
-        } else if (e[9] <= 2 && !this.spectatePos) {
-          this.spectatePos = { x: e[2], y: e[3] };
-        }
-      }
-      const follow = this.you.downed || !this.you.alive
-        ? (this.spectatePos ?? this.matePos)
-        : null;
-      if (follow) this.rig.update(dt, follow.x, follow.y, 0, 0, this.aim);
-      else this.rig.update(dt, rx, ry, b.vx, b.vy, this.aim);
-      this.interactHint = this.hintAt(b.x, b.y);
-      this.coopView?.sync(ents, dt, time);
-      this.coopView?.update(time);
-      this.dungeon?.update(time, this.run?.roomId ?? 0);
-    } else {
-      this.rig.update(dt, rx, ry, b.vx, b.vy, this.aim);
-      this.arena.update(time);
-      this.arenaEntities?.sync(ents, dt);
-    }
+    this.rig.update(dt, rx, ry, b.vx, b.vy, this.aim);
+    this.arena.update(time);
+    this.arenaEntities?.sync(ents, dt);
     this.lighting?.update(time, rx, ry, this.cameras.main);
     this.ambient.update(dt, time);
     this.juice.update(dt);
@@ -674,7 +568,6 @@ export class NetGameScene extends Phaser.Scene {
 
   /** True while the authoritative body cannot move, so prediction must hold still. */
   private inputLocked(): boolean {
-    if (this.coop) return this.run?.result != null;
     const pvp = this.pvp;
     if (!pvp) return false;
     if (pvp.phase !== 'fight' && pvp.phase !== 'sudden') return true;
@@ -695,11 +588,6 @@ export class NetGameScene extends Phaser.Scene {
   requestRematch(): void {
     this.net.send({ t: 'rematch' });
     Sfx.play('ui_click');
-  }
-
-  /** The generated floor, for HUD minimap markers. */
-  dungeonFloor(): DungeonFloor | null {
-    return this.coop ? (this.map as DungeonFloor) : null;
   }
 
   /** Arena map for the PvP radar. */
@@ -771,18 +659,6 @@ export class NetGameScene extends Phaser.Scene {
     }
   }
 
-  private hintAt(x: number, y: number): string {
-    if (!this.coop || !this.run) return '';
-    const floor = this.map as DungeonFloor;
-    for (const prop of floor.props) {
-      if (prop.kind !== 'chest' && prop.kind !== 'shrine') continue;
-      if (Math.hypot(x - (prop.x + prop.w / 2), y - (prop.y + prop.h / 2)) > 58) continue;
-      if (prop.kind === 'shrine') return 'HOLD GRAB FOR A BLESSING';
-      return 'HOLD GRAB TO OPEN THE CACHE';
-    }
-    return '';
-  }
-
   private fallbackEnt(): Ent {
     const b = this.predictor.body;
     const speed = Math.hypot(b.vx, b.vy);
@@ -836,27 +712,10 @@ export class NetGameScene extends Phaser.Scene {
     if (!mine) return;
     this.outcomeRecorded = true;
     const reward = recordMatch({
-      mode: 'pvp',
       won: winnerId === this.playerId,
       kills: mine.kills,
       deaths: mine.deaths,
-      floors: 0,
       durationMs: Date.now() - this.matchStartedAt,
-    });
-    this.announceReward(reward);
-  }
-
-  private recordCoop(run: NonNullable<NetGameScene['run']>): void {
-    if (this.outcomeRecorded) return;
-    this.outcomeRecorded = true;
-    const mine = run.stats?.find((s) => s.id === this.playerId);
-    const reward = recordMatch({
-      mode: 'coop',
-      won: run.result === 'victory',
-      kills: mine?.kills ?? 0,
-      deaths: 0,
-      floors: Math.max(run.floor, this.bestFloor),
-      durationMs: run.elapsedMs || Date.now() - this.matchStartedAt,
     });
     this.announceReward(reward);
   }
@@ -875,7 +734,6 @@ export class NetGameScene extends Phaser.Scene {
     this.scene.stop('Pause');
     this.scene.stop('NetHud');
     this.scene.stop('PvpHud');
-    this.scene.stop('CoopHud');
     this.scene.start('Lobby');
   }
 
@@ -887,7 +745,6 @@ export class NetGameScene extends Phaser.Scene {
     this.scene.stop('Pause');
     this.scene.stop('NetHud');
     this.scene.stop('PvpHud');
-    this.scene.stop('CoopHud');
     this.scene.start('Menu');
   }
 }

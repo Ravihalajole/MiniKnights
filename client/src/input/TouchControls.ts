@@ -7,7 +7,6 @@ import { uiRight } from '../view';
 import {
   buildControlLayout,
   stickRadius,
-  type ActionBand,
   type ControlOffsets,
 } from './controlLayout';
 import {
@@ -90,11 +89,9 @@ export class TouchControls {
   private leftHanded = false;
   private fireRadius = AUTO_FIRE_RANGE;
   private offsets: ControlOffsets = {};
-  private band: ActionBand;
 
-  constructor(scene: Phaser.Scene, band: ActionBand = 'radar') {
+  constructor(scene: Phaser.Scene) {
     this.scene = scene;
-    this.band = band;
     resetTouchAim(touchState);
     this.visible =
       navigator.maxTouchPoints > 0 ||
@@ -134,7 +131,6 @@ export class TouchControls {
       this.scale,
       this.leftHanded,
       this.offsets,
-      this.band,
     );
     this.buttons = layout.map((slot) => ({
       key: slot.key,
@@ -167,7 +163,6 @@ export class TouchControls {
       this.scale,
       this.leftHanded,
       this.offsets,
-      this.band,
     );
     for (const b of this.buttons) {
       const slot = layout.find((x) => x.key === b.key);
@@ -289,7 +284,7 @@ export class TouchControls {
       this.draw();
     }
     // Only the finger holding ACTION releases the hold: lifting the thumbstick
-    // or fire finger must not cancel a revive/chest channel.
+    // or fire finger must not cancel a channel.
     if (pointer.id === this.useId) {
       this.useId = -1;
       touchState.interact = false;

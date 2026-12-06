@@ -6,8 +6,8 @@ export const config = {
   host: process.env['HOST'] ?? '0.0.0.0',
   maxRooms: Number(process.env['MAX_ROOMS'] ?? 20),
   tickRate: 30,
-  /** Co-op snapshot rate; PvP sends every tick (30 Hz). */
-  snapRate: 15,
+  /** Snapshots are sent every tick; this is the advertised rate. */
+  snapRate: 30,
   maxMessageBytes: 16 * 1024,
   msgPerSecond: 120,
   msgBurst: 60,
@@ -17,14 +17,8 @@ export const config = {
   heartbeatMs: 15_000,
   version: GAME_VERSION,
   phase: GAME_PHASE,
-  /** Test-only: MK_FAST=1 shortens enemy HP and damage for headless runs. */
-  fast: process.env['MK_FAST'] === '1',
-  /** Test-only: MK_START_ROOM=<id> drops the party into that dungeon room. */
-  startRoom: process.env['MK_START_ROOM'] ? Number(process.env['MK_START_ROOM']) : null,
-  /** Test-only: MK_DUNGEON_SEED=<n> pins the generated dungeon layout. */
-  seed: process.env['MK_DUNGEON_SEED'] ? Number(process.env['MK_DUNGEON_SEED']) >>> 0 : null,
-  /** Test-only: MK_BOSS=1 is shorthand for MK_START_ROOM=<boss room>. */
-  startAtBoss: process.env['MK_BOSS'] === '1',
+  /** Test-only: MK_ARENA_SEED=<n> pins the arena crate/mimic dice. */
+  seed: process.env['MK_ARENA_SEED'] ? Number(process.env['MK_ARENA_SEED']) >>> 0 : null,
 } as const;
 
 export interface LanAddress {

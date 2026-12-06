@@ -2,19 +2,12 @@ import {
   BTN,
   DT,
   makeBody,
-  makeDungeonCollision,
   makeMapCollision,
   stepBody,
   type BodyState,
-  type DungeonCollision,
-  type DungeonFloor,
   type MapCollision,
   type MapDef,
 } from '@shared';
-
-function isDungeon(map: MapDef): map is DungeonFloor {
-  return 'rooms' in map && 'doors' in map;
-}
 
 export interface LocalInput {
   seq: number;
@@ -32,7 +25,7 @@ const MAX_PENDING = 120;
  */
 export class Predictor {
   body: BodyState;
-  readonly collision: MapCollision | DungeonCollision;
+  readonly collision: MapCollision;
   private pending: LocalInput[] = [];
   private speed: number;
   private speedMul = 1;
@@ -50,7 +43,7 @@ export class Predictor {
   private alpha = 1;
 
   constructor(map: MapDef, x: number, y: number, speed: number) {
-    this.collision = isDungeon(map) ? makeDungeonCollision(map) : makeMapCollision(map);
+    this.collision = makeMapCollision(map);
     this.body = makeBody(x, y);
     this.spawnX = x;
     this.spawnY = y;
@@ -88,7 +81,7 @@ export class Predictor {
     }
   }
 
-  /** Match the server's effective speed (blessings, hazard slow). */
+  /** Match the server's effective speed (hazard slow). */
   setSpeedMul(mul: number | undefined): void {
     this.speedMul = Number.isFinite(mul) && (mul as number) > 0
       ? Math.max(0.25, Math.min(4, mul as number))
@@ -210,11 +203,6 @@ export class Predictor {
     }
   }
 
-  /** Server-authoritative dungeon doors: closing them blocks prediction too. */
-  setLockedMask(mask: number): void {
-    if ('setLockedMask' in this.collision) this.collision.setLockedMask(mask);
-  }
-
   /** Fallback if a snapshot is missing for too long (host paused, packet loss). */
   respawnAtServer(): void {
     this.reset(this.spawnX, this.spawnY);
@@ -228,10 +216,6 @@ export class Predictor {
   /** Put every solid prop back (round reset / rematch). */
   restoreProps(): void {
     if ('restoreProps' in this.collision) this.collision.restoreProps();
-  }
-
-  get lockedMask(): number {
-    return 'lockedMask' in this.collision ? this.collision.lockedMask : 0;
   }
 
   get isDashing(): boolean {

@@ -41,11 +41,10 @@ import {
   stepCrumble,
   stepFauna,
   stepFighterHazards,
-  stepInvaders,
   type Crumble,
 } from './hazards';
 import { makeFighter, resetBody, resetProps, spawnPoint } from './setup';
-import type { ArenaHost, Bullet, CrateState, Fighter, Invader, PropState, WeaponDrop } from './types';
+import type { ArenaHost, Bullet, CrateState, Fighter, PropState, WeaponDrop } from './types';
 
 const PISTOL = WEAPONS['pistol']!;
 
@@ -67,7 +66,6 @@ export class ArenaMatch implements GameMatch, ArenaHost {
   readonly fighters: Fighter[] = [];
   readonly bullets: Bullet[] = [];
   readonly props: PropState[];
-  readonly invaders: Invader[] = [];
   readonly weaponDrops: WeaponDrop[] = [];
   readonly fauna: readonly FaunaPath[];
   readonly duckStates: DuckState[];
@@ -87,7 +85,6 @@ export class ArenaMatch implements GameMatch, ArenaHost {
   private readonly baseTiles: Uint8Array;
   private readonly crumble: Crumble[] = [];
   private suddenRing = 0;
-  private monsterSpawned = false;
   private nextPulse = 0;
   private pendingMatchEnd = false;
   private finishedMatch = false;
@@ -114,7 +111,6 @@ export class ArenaMatch implements GameMatch, ArenaHost {
 
   start(): MatchStart {
     return {
-      mode: 'pvp',
       mapId: this.arenaId,
       seed: this.seed,
       startTick: this.startTick,
@@ -126,7 +122,6 @@ export class ArenaMatch implements GameMatch, ArenaHost {
         spawn: { x: f.p.body.x, y: f.p.body.y },
       })),
       round: 1,
-      durationMs: 0,
       arenaId: this.arenaId,
     };
   }
@@ -279,7 +274,6 @@ export class ArenaMatch implements GameMatch, ArenaHost {
     stepFauna(this, dt);
     this.applyDashShoves();
     stepBullets(this, dt);
-    stepInvaders(this, dt);
     stepCrumble(this, this.map, this.crumble);
     for (const f of this.fighters) touchCrate(this, this.crate, f);
     touchDrops(this, this.weaponDrops);
@@ -291,22 +285,6 @@ export class ArenaMatch implements GameMatch, ArenaHost {
     if (this.suddenRing < ARENA.crumbleRings && this.roundTime >= ringAt) {
       queueCrumble(this, this.map, this.suddenRing, this.crumble);
       this.suddenRing++;
-    }
-    if (!this.monsterSpawned && this.roundTime >= ARENA.monsterSeconds) {
-      this.monsterSpawned = true;
-      for (let i = 0; i < 3; i++) {
-        const a = (i / 3) * Math.PI * 2;
-        this.invaders.push({
-          id: 8000 + i,
-          x: this.center.x + Math.cos(a) * 70,
-          y: this.center.y + Math.sin(a) * 70,
-          hp: 45,
-          maxHp: 45,
-          fireCd: 0,
-          targetId: 0,
-        });
-      }
-      this.emit(EV.Spawn, this.center.x, this.center.y, 0, 0, 0);
     }
     if (this.roundTime >= ARENA.pulseSeconds && this.time >= this.nextPulse) {
       this.nextPulse = this.time + ARENA.pulseEverySeconds;
@@ -503,13 +481,11 @@ export class ArenaMatch implements GameMatch, ArenaHost {
     this.elimination = [];
     this.crumble.length = 0;
     this.suddenRing = 0;
-    this.monsterSpawned = false;
     this.nextPulse = 0;
     this.pendingMatchEnd = false;
     this.winnerId = null;
     this.finalKill = null;
     this.bullets.length = 0;
-    this.invaders.length = 0;
     this.weaponDrops.length = 0;
     this.crate = makeCrate(this.center, this.rng);
     resetDuckStates(this.duckStates);
@@ -668,9 +644,6 @@ export class ArenaMatch implements GameMatch, ArenaHost {
     for (const d of this.weaponDrops) {
       out.push(makeEnt(d.id, ENT.Weapon, d.x, d.y, 0, 0, 0, 0, 0, 0, 0, powerWeaponIndex(d.weaponId)));
     }
-    for (const inv of this.invaders) {
-      out.push(makeEnt(inv.id, ENT.Invader, inv.x, inv.y, 0, 0, 0, inv.hp, inv.maxHp, 0, 0, 0));
-    }
     for (let i = 0; i < this.fauna.length; i++) {
       const fauna = this.fauna[i]!;
       const state = this.duckStates[i]!;
@@ -745,10 +718,6 @@ export class ArenaMatch implements GameMatch, ArenaHost {
 
   clearEvents(): void {
     this.events.length = 0;
-  }
-
-  runFor(_p: PlayerEnt): null {
-    return null;
   }
 
   get finished(): boolean {

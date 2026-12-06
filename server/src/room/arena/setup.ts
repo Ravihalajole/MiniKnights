@@ -79,9 +79,6 @@ export function resetBody(f: Fighter, spawn: { x: number; y: number }): void {
   f.p.alive = true;
   f.p.firing = false;
   f.p.input = null;
-  f.p.reloadTimer = 0;
-  f.p.fireCd = 0;
-  f.p.ammo = 12;
   f.alive = true;
   f.elim = 0;
   f.shield = 0;

@@ -6,16 +6,16 @@ function player(id: number, x: number, y: number, aim = 0): ReturnType<typeof ma
 }
 
 describe('Interpolator', () => {
-  it('renders remote entities 100 ms in the past and lerps between frames', () => {
+  it('renders remote entities in the past and lerps between frames', () => {
     const it = new Interpolator();
     it.push({ tick: 1, time: 1000, ents: [player(2, 100, 100)] });
     it.push({ tick: 2, time: 1066, ents: [player(2, 166, 100)] });
-    const mid = it.sample(1000 + 66 + 100);
+    const mid = it.sample(1000 + 66 + 100, 100);
     const e = mid.get(2)!;
     expect(e[2]).toBeCloseTo(166, 5);
-    const early = it.sample(1000 + 100);
+    const early = it.sample(1000 + 100, 100);
     expect(early.get(2)![2]).toBeCloseTo(100, 5);
-    const half = it.sample(1000 + 100 + 33);
+    const half = it.sample(1000 + 100 + 33, 100);
     expect(half.get(2)![2]).toBeGreaterThan(100);
     expect(half.get(2)![2]).toBeLessThan(166);
   });
@@ -51,7 +51,7 @@ describe('Interpolator', () => {
     const it = new Interpolator();
     it.push({ tick: 1, time: 1000, ents: [player(2, 0, 0, 3.1)] });
     it.push({ tick: 2, time: 1100, ents: [player(2, 0, 0, -3.1)] });
-    const e = it.sample(1000 + 50 + 100).get(2)!;
+    const e = it.sample(1000 + 50 + 100, 100).get(2)!;
     const wrapped = Math.abs(e[6]) > 3.13;
     expect(wrapped).toBe(true);
   });
@@ -61,7 +61,7 @@ describe('Interpolator', () => {
     const ent = makeEnt(2, ENT.Bullet, 0, 0, 100, 0, 0, 100, 100, 0, 0, 0);
     it.push({ tick: 1, time: 1000, ents: [ent] });
     it.push({ tick: 2, time: 1100, ents: [makeEnt(2, ENT.Bullet, 100, 0, 100, 0, 0, 100, 100, 0, 0, 0)] });
-    const far = it.sample(1000 + 1000 + 100).get(2)!;
+    const far = it.sample(1000 + 1000 + 100, 100).get(2)!;
     expect(far[2]).toBeCloseTo(100 + 100 * 0.09, 3);
   });
 
@@ -69,7 +69,7 @@ describe('Interpolator', () => {
     const it = new Interpolator();
     it.push({ tick: 1, time: 1000, ents: [player(2, 100, 100)] });
     it.push({ tick: 2, time: 1100, ents: [player(2, 140, 100)] });
-    const far = it.sample(1000 + 1000 + 100).get(2)!;
+    const far = it.sample(1000 + 1000 + 100, 100).get(2)!;
     expect(far[2]).toBe(140);
   });
 
@@ -96,7 +96,7 @@ describe('Interpolator', () => {
     const it = new Interpolator();
     it.push({ tick: 1, time: 1000, ents: [player(2, 10, 10), player(3, 20, 20)] });
     it.push({ tick: 2, time: 1066, ents: [player(2, 20, 10)] });
-    const out = it.sample(1000 + 66 + 100);
+    const out = it.sample(1000 + 66 + 100, 100);
     expect(out.has(3)).toBe(false);
     expect(out.has(2)).toBe(true);
   });

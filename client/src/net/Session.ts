@@ -1,4 +1,4 @@
-import type { Mode, S2C } from '@shared';
+import type { S2C } from '@shared';
 import { NetClient } from './NetClient';
 import { loadProfile } from '../profile';
 
@@ -48,7 +48,7 @@ class Session {
     });
   }
 
-  async host(name: string, skill: number, mode: Mode, server = ''): Promise<void> {
+  async host(name: string, skill: number, server = ''): Promise<void> {
     if (this.busy) throw new Error('A connection is already opening.');
     this.busy = true;
     this.name = name;
@@ -57,7 +57,7 @@ class Session {
       await this.net.connect(name, loadProfile().look, skill, server);
       const room = this.waitForRoom();
       // The room grows as friends join; there is no slot picker or capacity cap.
-      if (!this.net.send({ t: 'create', mode, mapId: mode === 'coop' ? 'dungeon' : 'foundry' })) {
+      if (!this.net.send({ t: 'create' })) {
         throw new Error('The socket closed before the room was created.');
       }
       await room;

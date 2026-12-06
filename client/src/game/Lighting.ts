@@ -36,8 +36,8 @@ const VIEW_MARGIN = 1.1;
  * Canvas and WebGL.
  *
  * The canvas is only as large as the visible viewport and follows the camera,
- * so a dungeon floor repaints a few hundred thousand pixels instead of the
- * whole map. That keeps the per-frame cost flat on phones.
+ * so only the visible arena repaints a few hundred thousand pixels instead of
+ * the whole map. That keeps the per-frame cost flat on phones.
  */
 export class Lighting {
   private key: string;

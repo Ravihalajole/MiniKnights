@@ -197,9 +197,8 @@ describe('experience curve', () => {
   });
 
   it('rewards matches and caps a single payout', () => {
-    expect(matchXp({ mode: 'pvp', won: false, kills: 0, floors: 0 })).toBe(20);
-    expect(matchXp({ mode: 'pvp', won: true, kills: 10, floors: 0 })).toBe(260);
-    expect(matchXp({ mode: 'coop', won: true, kills: 0, floors: 3 })).toBe(295);
-    expect(matchXp({ mode: 'pvp', won: true, kills: 999, floors: 99 })).toBe(450);
+    expect(matchXp({ won: false, kills: 0 })).toBe(20);
+    expect(matchXp({ won: true, kills: 10 })).toBe(260);
+    expect(matchXp({ won: true, kills: 999 })).toBe(450);
   });
 });

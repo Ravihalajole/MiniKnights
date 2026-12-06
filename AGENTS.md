@@ -14,11 +14,9 @@ phone hosts. Single root `package.json` — no workspaces, no lint/format step.
   until `npm run build` has been run.
 - `npm test` — all Vitest suites (`shared/test`, `server/test`, `client/test`).
   One file: `npm test -- shared/test/movement.test.ts`.
-- `npm run test:server` is **not** the test suite. It is the headless bot soak
-  (PvP by default; `--mode coop` for co-op; `--bots N --minutes N`, or
-  `--seconds`). Co-op soak:
-  `npm run soak:coop`. Both spawn their own server on `:8080`/`:8092`; pass
-  `--no-spawn` to target a running one.
+- `npm run test:server` is **not** the test suite. It is the headless PvP bot
+  soak (`--bots N --minutes N`, or `--seconds`). It spawns its own server on
+  `:8080`; pass `--no-spawn` to target a running one.
 - Call tools through `npm run ...` / `node tools/run.mjs`. This repo can sit on
   a noexec/no-symlink Android mount; the scripts fall back to `/root/mk_deps`,
   and `npm run cap:sync` invokes the Capacitor CLI by path. Do not use
@@ -41,12 +39,12 @@ phone hosts. Single root `package.json` — no workspaces, no lint/format step.
   `/api/*`, no static files. Socket/manager wiring lives in `net/socket.ts` and
   `net/manager.ts`; if you add an HTTP route, add it to both `http.ts` and
   `net/mobileServer.ts`.
-- `server/src/room/room.ts` owns lifecycle and the fixed tick. PvP and co-op
-  simulations implement `GameMatch` in `room/arena/` and `room/coop/`; put
-  mode-specific behavior there, not in `room.ts`.
+- `server/src/room/room.ts` owns lifecycle and the fixed tick. The PvP match
+  implements `GameMatch` in `room/arena/`; put match-specific behavior there,
+  not in `room.ts`.
 - `client/src` is presentation only. `NetGameScene` draws snapshots and predicts
   only the local avatar; client visuals must never change HP, score or other
-  entities' positions. Tick is 30 Hz, snapshots 15 Hz.
+  entities' positions. Tick and snapshots are both 30 Hz.
 - Logical design is 960×540 at `RENDER_SCALE=2`, but phones get a wider canvas.
   Use `client/src/view.ts` (`uiLeft`, `uiWidth`, `sideInset`, …) for full-bleed
   UI instead of hardcoding 960.
@@ -73,8 +71,8 @@ phone hosts. Single root `package.json` — no workspaces, no lint/format step.
 - `client/dist`, `client/dist/nodejs` and
   `android/app/src/main/assets/public/` are generated; do not hand-edit. Fix the
   source and run `npm run build` / `npm run cap:sync`.
-- Debug knobs: server env `MK_FAST=1`, `MK_START_ROOM=<n>`, `MK_DUNGEON_SEED=<n>`,
-  `MK_BOSS=1`; client URL params `?perf=low|high`, `?renderer=canvas`.
+- Debug knobs: server env `MK_ARENA_SEED=<n>`; client URL params
+  `?perf=low|high`, `?renderer=canvas`.
 - `docs/` is design material and can lag the code. Trust source, config and
   scripts over prose when they disagree. `docs/03_ARCHITECTURE_AND_NETWORKING.md`
   covers netcode; `README_ANDROID_BUILD.md` covers Android/host troubleshooting.

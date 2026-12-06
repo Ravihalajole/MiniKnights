@@ -7,7 +7,7 @@ const MAX_LEAD_MS = 250;
  * Project your own bullets forward to the moment your knight is drawn.
  *
  * Bullet snapshots ride the interpolated timeline, which trails "now" by the
- * render delay (50 ms in PvP, 100 ms in co-op). The local knight is predicted
+ * render delay (50 ms). The local knight is predicted
  * at now, so a bullet is drawn from where the shooter *was*: while strafing
  * that reads as shots leaving from behind the player. Shifting each own bullet
  * along its velocity by the same delay puts the stream back on the muzzle

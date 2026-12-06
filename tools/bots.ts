@@ -1,10 +1,9 @@
 /**
- * Phase 3/5 load test: N bots create/join one room, ready up, then play for a
- * fixed duration. PvP bots also vote and rematch automatically.
+ * PvP load test: N bots create/join one room, vote, ready up, then play for a
+ * fixed duration and rematch automatically.
  * Starts the server itself unless --no-spawn is passed.
  *
- *   node tools/run.mjs tsx tools/bots.ts [--mode pvp] [--bots 6] [--minutes 10]
- *   node tools/run.mjs tsx tools/bots.ts [--mode coop] [--bots 4] [--seconds 120]
+ *   node tools/run.mjs tsx tools/bots.ts [--bots 6] [--minutes 10]
  */
 import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync, openSync, readFileSync } from 'node:fs';
@@ -17,8 +16,7 @@ interface Args {
   port: number;
   spawn: boolean;
   verbose: boolean;
-  mode: 'pvp' | 'coop';
-  /** PvP arena every bot votes for; ignored in co-op. */
+  /** Arena every bot votes for. */
   arena: ArenaId;
 }
 
@@ -29,7 +27,6 @@ function parseArgs(): Args {
     return i >= 0 ? Number(argv[i + 1]) : fallback;
   };
   const minutes = get('minutes', 0);
-  const modeArg = argv[argv.indexOf('--mode') + 1];
   const arenaArg = argv[argv.indexOf('--arena') + 1];
   return {
     bots: Math.max(2, Math.min(6, get('bots', 6))),
@@ -37,7 +34,6 @@ function parseArgs(): Args {
     port: get('port', 8080),
     spawn: !argv.includes('--no-spawn'),
     verbose: argv.includes('--verbose'),
-    mode: modeArg === 'coop' ? 'coop' : 'pvp',
     arena: isArenaId(arenaArg) ? arenaArg : 'ruins',
   };
 }
@@ -300,12 +296,12 @@ async function main(): Promise<void> {
   }
 
   const bots = Array.from({ length: args.bots }, (_, i) => new Bot(i));
-  console.log(`[bots] connecting ${args.bots} bots to ${URL} (${args.mode})`);
+  console.log(`[bots] connecting ${args.bots} bots to ${URL}`);
   await Promise.all(bots.map((b) => b.open()));
   await Promise.all(bots.map((b) => b.hello()));
 
   const host = bots[0]!;
-  host.send({ t: 'create', mode: args.mode });
+  host.send({ t: 'create' });
   const created = await host.wait((m) => m['t'] === 'room');
   const code = String((created['room'] as { code: string }).code);
   console.log(`[bots] room ${code}`);
@@ -320,35 +316,28 @@ async function main(): Promise<void> {
     const room = m['room'] as { players?: unknown[] } | undefined;
     return m['t'] === 'room' && (room?.players?.length ?? 0) === args.bots;
   });
-  if (args.mode === 'pvp') {
-    // Every bot votes for the chosen arena so the soak exercises it.
-    for (const b of bots) b.send({ t: 'vote', arenaId: args.arena });
-  }
+  // Every bot votes for the chosen arena so the soak exercises it.
+  for (const b of bots) b.send({ t: 'vote', arenaId: args.arena });
   for (const b of bots) b.send({ t: 'ready', ready: true });
   await host.wait((m) => {
     const room = m['room'] as { players?: { ready: boolean }[] } | undefined;
     return m['t'] === 'room' && Boolean(room?.players?.every((p) => p.ready));
   });
 
-  // PvP bots rematch themselves; the host restarts once the lobby is ready.
-  let autoStart: NodeJS.Timeout | null = null;
+  // Bots rematch themselves; the host restarts once the lobby is ready.
   let lastStartAt = 0;
-  if (args.mode === 'pvp') {
-    autoStart = setInterval(() => {
-      const room = host.lastRoom;
-      if (!room || room.state !== 'lobby') return;
-      const players = room.players ?? [];
-      if (players.length < 2 || !players.every((p) => p.ready)) return;
-      if (Date.now() - lastStartAt < 3000) return;
-      lastStartAt = Date.now();
-      host.send({ t: 'start' });
-    }, 1000);
-  } else {
+  const autoStart = setInterval(() => {
+    const room = host.lastRoom;
+    if (!room || room.state !== 'lobby') return;
+    const players = room.players ?? [];
+    if (players.length < 2 || !players.every((p) => p.ready)) return;
+    if (Date.now() - lastStartAt < 3000) return;
+    lastStartAt = Date.now();
     host.send({ t: 'start' });
-  }
+  }, 1000);
   await Promise.all(bots.map((b) => b.wait((m) => m['t'] === 'start')));
 
-  const spawns = buildArena(args.mode === 'pvp' ? args.arena : 'foundry').spawns;
+  const spawns = buildArena(args.arena).spawns;
   for (const b of bots) b.startLoop(spawns);
   console.log(`[bots] match started — running ${args.seconds}s`);
 
@@ -374,7 +363,7 @@ async function main(): Promise<void> {
 
   await sleep(args.seconds * 1000);
   clearInterval(progress);
-  if (autoStart) clearInterval(autoStart);
+  clearInterval(autoStart);
 
   let failures = 0;
   let maxBandwidth = 0;
@@ -391,7 +380,7 @@ async function main(): Promise<void> {
     if (b.errors > 0 || b.snaps === 0) failures++;
   }
   const totalSnaps = bots.reduce((n, b) => n + b.snaps, 0);
-  const snapHz = args.mode === 'pvp' ? 30 : 15;
+  const snapHz = 30;
   const expected = args.seconds * snapHz * args.bots;
   const ratio = totalSnaps / Math.max(1, expected);
   console.log(`[bots] snapshot delivery ${(ratio * 100).toFixed(1)}% of the ${snapHz} Hz ideal`);

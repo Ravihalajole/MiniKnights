@@ -43,7 +43,6 @@ export const ARENA = {
   suddenStartSeconds: 60,
   crumbleRingSeconds: 2,
   crumbleRings: 3,
-  monsterSeconds: 75,
   pulseSeconds: 110,
   pulseEverySeconds: 5,
   pulseDamage: 10,

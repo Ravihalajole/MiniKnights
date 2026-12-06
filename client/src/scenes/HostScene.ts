@@ -1,12 +1,12 @@
 import Phaser from 'phaser';
-import { VIEW_H, VIEW_W, roomName, type Mode } from '@shared';
+import { VIEW_H, VIEW_W, roomName } from '@shared';
 import { C } from '../art/palette';
 import { Sfx } from '../audio/sfx';
 import { loadProfile, sanitizeProfileName } from '../profile';
 import { session } from '../net/Session';
 import { phoneHostAddress } from '../net/phonehost';
 import { phoneHostSupported, startPhoneHost } from '../native';
-import { drawIcon, iconButton, type IconButton } from '../ui/icons';
+import { drawIcon, iconButton } from '../ui/icons';
 import { button, label, panel } from '../ui/theme';
 import { centerUiCamera, uiWidth } from '../view';
 
@@ -19,21 +19,18 @@ const BODY_H = 332;
 const PAD = 24;
 
 /**
- * Host setup. Pick a mode, see the room name and create it. The embedded phone
+ * Host setup. See the room name and create a PvP room. The embedded phone
  * server starts automatically.
  */
 export class HostScene extends Phaser.Scene {
   private from = '';
   private skill = 0;
   private name = '';
-  private mode: Mode = 'coop';
   private busy = false;
   private hosting = false;
   private error!: Phaser.GameObjects.Text;
   private createBtn!: { text: Phaser.GameObjects.Text };
   private summary: Phaser.GameObjects.GameObject[] = [];
-  private coopBtn!: IconButton;
-  private pvpBtn!: IconButton;
 
   constructor() {
     super('Host');
@@ -48,7 +45,6 @@ export class HostScene extends Phaser.Scene {
 
     this.busy = false;
     this.hosting = false;
-    this.mode = 'coop';
     const profile = loadProfile();
     this.skill = profile.skill;
     this.name = sanitizeProfileName(profile.name);
@@ -76,31 +72,21 @@ export class HostScene extends Phaser.Scene {
     panel(this, FORM_X, BODY_Y, FORM_W, BODY_H, C.slate, 0.28);
 
     label(this, FORM_X + PAD, BODY_Y + 14, 'MODE', { size: 9, color: C.steel, letterSpacing: 2 });
-    const tileW = (FORM_W - PAD * 2 - 12) / 2;
-    this.coopBtn = iconButton(this, FORM_X + PAD, BODY_Y + 34, tileW, 88, 'user', () => this.setMode('coop'), {
-      accent: C.leaf,
-      label: 'CO-OP',
-      sub: 'TEAM UP · FLOORS',
-      iconSize: 30,
+    const tileW = FORM_W - PAD * 2;
+    panel(this, FORM_X + PAD, BODY_Y + 34, tileW, 88, C.ember, 0.16);
+    const modeIcon = this.add.graphics();
+    drawIcon(modeIcon, 'swords', FORM_X + PAD + 34, BODY_Y + 78, 30, C.ember);
+    label(this, FORM_X + PAD + 64, BODY_Y + 50, 'PVP ARENA', {
       size: 14,
-      active: true,
+      color: C.ember,
+      bold: true,
+      letterSpacing: 1,
     });
-    this.pvpBtn = iconButton(
-      this,
-      FORM_X + PAD + tileW + 12,
-      BODY_Y + 34,
-      tileW,
-      88,
-      'swords',
-      () => this.setMode('pvp'),
-      {
-        accent: C.ember,
-        label: 'PVP',
-        sub: 'FREE-FOR-ALL',
-        iconSize: 30,
-        size: 14,
-      },
-    );
+    label(this, FORM_X + PAD + 64, BODY_Y + 74, 'FREE-FOR-ALL · HOST PICKS THE ARENA', {
+      size: 8,
+      color: C.steel,
+      letterSpacing: 1,
+    });
 
     label(this, FORM_X + PAD, BODY_Y + 148, 'ROOM NAME', { size: 9, color: C.steel, letterSpacing: 2 });
     label(this, FORM_X + PAD, BODY_Y + 168, roomName(this.name), {
@@ -135,10 +121,7 @@ export class HostScene extends Phaser.Scene {
     for (const obj of this.summary) obj.destroy();
     this.summary = [];
 
-    const coop = this.mode === 'coop';
-    const accent = coop ? C.leaf : C.ember;
-    const title = coop ? 'CO-OP DUNGEON' : 'PVP ARENA';
-    const icon = coop ? 'user' : 'swords';
+    const accent = C.ember;
 
     this.summary.push(
       label(this, CARD_X + 20, BODY_Y + 14, 'YOUR ROOM', {
@@ -154,16 +137,16 @@ export class HostScene extends Phaser.Scene {
     );
 
     const glyph = this.add.graphics();
-    drawIcon(glyph, icon, CARD_X + 42, BODY_Y + 112, 34, accent);
+    drawIcon(glyph, 'swords', CARD_X + 42, BODY_Y + 112, 34, accent);
     this.summary.push(
       glyph,
-      label(this, CARD_X + 74, BODY_Y + 96, title, {
+      label(this, CARD_X + 74, BODY_Y + 96, 'PVP ARENA', {
         size: 15,
         color: accent,
         bold: true,
         letterSpacing: 1,
       }),
-      label(this, CARD_X + 74, BODY_Y + 118, coop ? 'TEAM UP · FLOORS' : 'FREE-FOR-ALL', {
+      label(this, CARD_X + 74, BODY_Y + 118, 'FREE-FOR-ALL', {
         size: 8,
         color: C.steel,
         letterSpacing: 1,
@@ -197,15 +180,6 @@ export class HostScene extends Phaser.Scene {
 
   private serverLine(): string {
     return this.hosting ? 'ON THIS PHONE' : 'STARTS WHEN YOU CREATE';
-  }
-
-  private setMode(mode: Mode): void {
-    if (this.mode === mode || this.busy) return;
-    this.mode = mode;
-    this.coopBtn.setActive(mode === 'coop');
-    this.pvpBtn.setActive(mode === 'pvp');
-    Sfx.play('ui_click');
-    this.refreshSummary();
   }
 
   // -------------------------------------------------------------------------
@@ -245,7 +219,7 @@ export class HostScene extends Phaser.Scene {
 
     this.setBusy(true, 'Opening the room…');
     try {
-      await session.host(this.name, this.skill, this.mode, server);
+      await session.host(this.name, this.skill, server);
       Sfx.play('ui_confirm');
       this.cameras.main.fadeOut(160, 11, 14, 20);
       this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {

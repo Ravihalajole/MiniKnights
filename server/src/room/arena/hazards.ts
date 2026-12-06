@@ -19,7 +19,6 @@ import {
   duckAlive,
   faunaPoseAt,
   isChasmEdge,
-  moveCircle,
   type MapDef,
 } from '@shared';
 import type { ArenaHost, Fighter } from './types';
@@ -225,37 +224,6 @@ export function stepFauna(host: ArenaHost, dt: number): void {
       host.damage(f, fauna.damage, credit(host, f), f.p.body.x, f.p.body.y, true);
       if (!f.alive) break;
     }
-  }
-}
-
-export function stepInvaders(host: ArenaHost, dt: number): void {
-  for (let i = host.invaders.length - 1; i >= 0; i--) {
-    const inv = host.invaders[i]!;
-    if (inv.hp <= 0) {
-      host.invaders.splice(i, 1);
-      continue;
-    }
-    let target: Fighter | null = null;
-    let best = 1e9;
-    for (const f of host.fighters) {
-      if (!f.alive || f.out) continue;
-      const d = Math.hypot(f.p.body.x - inv.x, f.p.body.y - inv.y);
-      if (d < best) {
-        best = d;
-        target = f;
-      }
-    }
-    if (!target) continue;
-    inv.targetId = target.p.id;
-    const dx = target.p.body.x - inv.x;
-    const dy = target.p.body.y - inv.y;
-    const len = Math.hypot(dx, dy) || 1;
-    const step = 105 * dt;
-    const pos = { x: inv.x, y: inv.y };
-    moveCircle(pos, (dx / len) * step, (dy / len) * step, host.collision.canOccupy);
-    inv.x = pos.x;
-    inv.y = pos.y;
-    if (len < 26) host.damage(target, 12 * dt, 0, inv.x, inv.y, true);
   }
 }
 

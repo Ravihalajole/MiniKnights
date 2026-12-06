@@ -18,15 +18,14 @@ Requirement IDs are stable and referenced by the roadmap. **MUST** = release blo
 
 Define the functional and non-functional requirements for MiniKnights: a LAN-only, 2D top-down
 action game for Android (Capacitor) and desktop browsers, with an authoritative Node.js game
-server, two modes (co-op dungeon, PvP arena), procedurally generated pixel art, and synthesized
-audio.
+server, one PvP arena mode, procedurally generated pixel art, and synthesized audio.
 
 ### 1.2 Scope
 
 **In scope**
 
 - Host/join over local Wi-Fi or phone hotspot, no internet required after install.
-- Co-op dungeon raid for 1–4 players and PvP arena for 2–6 players on one server.
+- PvP arena for 2–6 players on one server.
 - Touch controls (Android) and keyboard/mouse (desktop) with identical gameplay rules.
 - Procedural sprite/tile generation and Web Audio SFX at runtime.
 - Android APK packaging via Capacitor with landscape fullscreen.
@@ -41,10 +40,9 @@ audio.
 | Term | Meaning |
 |---|---|
 | Tick | One fixed simulation step on the server (1/30 s) |
-| Snapshot | Serialized world state sent server→client (30 Hz PvP, 15 Hz co-op) |
+| Snapshot | Serialized world state sent server→client (30 Hz) |
 | Room | A server-side lobby/match instance identified by a 4-char code |
 | Host | The player whose device runs the Node server (or a PC) |
-| Downed | Co-op state at 0 HP, revivable, not yet eliminated |
 | i-frames | Invulnerability window during dash |
 | TTK | Time to kill a full-HP target |
 | DoD | Definition of Done (verification test) |
@@ -114,15 +112,15 @@ over LAN via `ws://<ip>:8080/ws` and load the client from `http://<ip>:8080`.
 | FR-NET-01 | Server MUST auto-detect and display all non-internal IPv4 addresses and select the most likely LAN IP. | Host screen shows e.g. `192.168.1.24:8080` |
 | FR-NET-02 | Host lobby MUST show the room code and a scannable QR. Browser-hosted lobbies encode `http://<ip>:8080/?room=<CODE>`; phone-hosted lobbies encode `miniknights://join?code=<CODE>&host=<ip>:<port>`. | Scanning opens the join screen/app with the address and code prefilled |
 | FR-NET-03 | Client MUST join a room by code, shared link or QR deep link within 2 s on LAN, and MUST offer one-tap rejoin of the last room. | Join succeeds; invalid code shows inline error; rejoin remembers host and code |
-| FR-NET-04 | Lobby MUST support username (1–12 chars, profanity-free fallback), skill select, per-player look display, ready toggle, mode select (co-op/PvP), and start by host. | 4 clients ready → host starts; non-host cannot start |
-| FR-NET-05 | Server MUST enforce mode player caps: co-op 1–4, PvP 2–6; extra joins get a clear rejection. | 5th co-op join rejected with message |
-| FR-NET-06 | Server MUST run at a fixed 30 Hz tick and send snapshots at 30 Hz in PvP and 15 Hz in co-op. | Server telemetry logs actual Hz within ±2 |
+| FR-NET-04 | Lobby MUST support username (1–12 chars, profanity-free fallback), skill select, per-player look display, ready toggle and start by host. | 4 clients ready → host starts; non-host cannot start |
+| FR-NET-05 | Server MUST cap a PvP room at 6 players; extra joins get a clear rejection. | 7th join rejected with message |
+| FR-NET-06 | Server MUST run at a fixed 30 Hz tick and send a snapshot every tick. | Server telemetry logs actual Hz within ±2 |
 | FR-NET-07 | Client MUST send inputs at 30 Hz with the last 3 inputs redundantly for loss tolerance. | Packet loss simulation at 10% still moves smoothly |
 | FR-NET-08 | Client MUST predict local movement/dash and reconcile against server `ack` without visible snapping. | Max correction < 6 px visually; logged corrections |
-| FR-NET-09 | Remote entities MUST be interpolated with a 50 ms buffer in PvP (30 Hz snapshots) and 100 ms in co-op (15 Hz snapshots); mobs and bullets MAY be projected forward onto the local predicted clock; no teleporting. | Smooth motion at both snapshot rates, and your own shots leave your own muzzle |
+| FR-NET-09 | Remote entities MUST be interpolated with a 50 ms buffer (30 Hz snapshots); bullets MAY be projected forward onto the local predicted clock; no teleporting. | Smooth motion, and your own shots leave your own muzzle |
 | FR-NET-10 | Client MUST display live ping (RTT) and connection quality (Good <60 ms, Fair <120 ms, Poor ≥120 ms). | Values update every 1 s |
 | FR-NET-11 | On disconnect, the client MUST show a reconnect overlay and attempt reconnection for 20 s with the same player slot if the match is <90 s old. | Wi-Fi toggle test: reconnect restores control |
-| FR-NET-12 | Server MUST drop a player after 10 s without input heartbeats and mark them disconnected; co-op continues, PvP round continues. | Kill client process; server logs timeout |
+| FR-NET-12 | Server MUST drop a player after 10 s without input heartbeats and mark them disconnected; the round continues. | Kill client process; server logs timeout |
 | FR-NET-13 | Server MUST reject malformed JSON, unknown message types, and out-of-range inputs without crashing. | Fuzz script sends 1,000 bad frames; server stays up |
 | FR-NET-14 | Server MUST rate-limit inbound messages to 120/s per socket and close abusive sockets. | Flood test closes socket with code 1008 |
 | FR-NET-15 | Host MUST be able to kick a player from the lobby and return them to the menu with a reason. | Kicked client shows reason |
@@ -137,15 +135,13 @@ over LAN via `ws://<ip>:8080/ws` and load the client from `http://<ip>:8080`.
 | FR-GAME-03 | Firing MUST be manual: the projectile follows the commanded aim axis exactly, with no auto-aim or target snapping, on touch and desktop. | Shot angle equals the aim axis for every shot |
 | FR-GAME-04 | Weapons MUST implement all stats in `01_GDD.md` §4 and be data-driven from `/shared/weapons.ts`. | Stat table test harness passes for all 14 |
 | FR-GAME-05 | Weapon swap MUST take 0.25 s and cancel reload; reload MUST be interruptible by dash. | Observed state transitions |
-| FR-GAME-06 | Projectiles MUST collide with walls, solid props, players/enemies per faction, and be despawned on lifetime/range expiry. | No projectile passes a wall |
+| FR-GAME-06 | Projectiles MUST collide with walls, solid props and players, and be despawned on lifetime/range expiry. | No projectile passes a wall |
 | FR-GAME-07 | Explosions MUST apply radial falloff damage, knockback and chain-detonate barrels within 90 px, without moving the camera. | Barrel chain test destroys 3 barrels |
 | FR-GAME-08 | Destructible crates MUST drop health or ammo and play a break effect. | 10/10 crates drop loot |
 | FR-GAME-09 | Spike traps, lava, chasms, bushes, bounce pads, teleporters MUST behave per GDD §6.1. | Per-object test in sandbox |
-| FR-GAME-10 | Downed/revive MUST work in co-op: 20 s bleed-out, 2.5 s hold revive, 50% HP on revive. | Two-client revive test |
 | FR-GAME-11 | PvP rounds MUST be first-to-5 with no passive perks or between-round draft; every round starts from the base kit. | Full 5-round match test |
-| FR-GAME-12 | Sudden Death MUST start at 60 s: lava crumbles, monsters invade, damage pulse at 110 s. | Timer-driven test with accelerated clock |
+| FR-GAME-12 | Sudden Death MUST start at 60 s: lava crumbles, damage pulse at 110 s. No monsters spawn. | Timer-driven test with accelerated clock |
 | FR-GAME-13 | Final kill MUST trigger 1.2 s slow-mo + 1.35× zoom, then results. | Visual verification, inputs ignored |
-| FR-GAME-14 | Co-op boss MUST have 3 phases with the mechanics in GDD §7.1 and a defeat/victory screen. | Scripted boss run |
 
 ### 3.4 Procedural art & audio (FR-ASSET)
 
@@ -154,7 +150,7 @@ over LAN via `ws://<ip>:8080/ws` and load the client from `http://<ip>:8080`.
 | FR-ASSET-01 | All sprites/tiles/icons MUST be generated at runtime into Phaser textures from deterministic pixel matrices. | Texture audit lists 100% of required keys |
 | FR-ASSET-02 | No network requests for images or audio; no `<img>`/`<audio>` tags. | DevTools network tab shows only JS/CSS/WS |
 | FR-ASSET-03 | The one base body MUST have idle (4), walk (8), attack (1), dash (1) frames per supported direction (down/up/side), with seven cosmetic layers drawn on top. | Inventory preview shows every state and every layer |
-| FR-ASSET-04 | 26 SFX MUST exist and play through a single synthesized audio bus with a master limiter. | SFX test scene triggers each |
+| FR-ASSET-04 | 24 SFX MUST exist and play through a single synthesized audio bus with a master limiter. | SFX test scene triggers each |
 | FR-ASSET-05 | Audio MUST unlock on first user gesture and respect a mute toggle persisted in `localStorage`. | Autoplay warning absent; mute persists |
 | FR-ASSET-06 | Dynamic lighting MUST degrade gracefully: full (WebGL), simplified (Canvas), off (low-perf mode). | Toggle in settings changes mode live |
 
@@ -164,15 +160,15 @@ over LAN via `ws://<ip>:8080/ws` and load the client from `http://<ip>:8080`.
 |---|---|---|
 | FR-UI-01 | Touch controls MUST use a floating left stick and right-side action buttons with ≥44 dp targets. | Usability check on 6" phone |
 | FR-UI-02 | UI MUST respect safe-area insets and scale with screen height (single `uiScale`). | Notch devices show no clipped HUD |
-| FR-UI-03 | HUD MUST show party HP / scoreboard, mini-map, ammo, dash cooldown, ping, wave or timer. | All elements visible in both modes |
+| FR-UI-03 | HUD MUST show the scoreboard, mini-map, ammo, dash cooldown, ping and round timer. | All elements visible |
 | FR-UI-04 | Pause MUST be host-controlled in multiplayer with a 3-2-1 resume countdown. | Non-host pause requests notify host |
 | FR-UI-05 | Settings MUST include damage numbers, auto-fire, mute/volume and low-perf mode, persisted locally. | Values survive app restart |
 | FR-UI-06 | All interactive UI MUST have pressed/hover/disabled states and be operable with mouse and touch. | Manual pass |
 | FR-UI-07 | The profile MUST persist callsign, skill, the seven-slot layered look, XP and lifetime stats on the device, and survive an app restart. | `profile.test.ts`; relaunch check |
 | FR-UI-08 | Avatar cosmetics MUST unlock by profile level, and a locked item MUST never be equipped from a tampered save. | Look packing/unlock tests |
 | FR-UI-09 | A player's look MUST be relayed to the lobby and to every `MatchStart`, so remote avatars match on all phones. | Protocol + room tests; two-phone check |
-| FR-UI-10 | XP MUST be awarded once per finished online match or co-op run, and shown as a level/XP reward. | Profile reward tests; on-device match check |
-| FR-UI-11 | The main menu MUST draw the painted dungeon-camp background full-bleed and arrange controls in side columns, keeping the campfire and title unclipped. | `backdrop.test.ts`; no gaps at 16:9/wide aspects; all actions tap-reachable |
+| FR-UI-10 | XP MUST be awarded once per finished online match, and shown as a level/XP reward. | Profile reward tests; on-device match check |
+| FR-UI-11 | The main menu MUST draw the painted hall background full-bleed and arrange controls in side columns, keeping the art focal point and title unclipped. | `backdrop.test.ts`; no gaps at 16:9/wide aspects; all actions tap-reachable |
 
 ### 3.6 Packaging & deployment (FR-PKG)
 
@@ -215,7 +211,7 @@ over LAN via `ws://<ip>:8080/ws` and load the client from `http://<ip>:8080`.
 |---|---|
 | NFR-REL-01 | Server must not crash on any malformed input; all socket handlers wrapped with typed error reporting. |
 | NFR-REL-02 | A single client exception must not stall the match; client shows a recoverable error overlay. |
-| NFR-REL-03 | Match state must survive a client disconnect (co-op continues; PvP continues with the player removed). |
+| NFR-REL-03 | Match state must survive a client disconnect (the round continues with the player removed). |
 | NFR-REL-04 | Server logs include timestamp, room, player, event type, and error stack for every fault. |
 | NFR-REL-05 | 60-minute soak test with 6 bots shows no memory leak >50 MB and no tick drift >2%. |
 
@@ -264,10 +260,10 @@ over LAN via `ws://<ip>:8080/ws` and load the client from `http://<ip>:8080`.
 
 1. **Boot/loading** — progress bar, generated asset count, error panel.
 2. **Main menu** — Host LAN, Join LAN, Settings, How to Play.
-3. **Host screen** — IP list, port, room code, QR, player list, mode toggle, start.
+3. **Host screen** — IP list, port, room code, QR, player list, start.
 4. **Join screen** — code/address entry, recent hosts, QR hint, connection status.
-5. **Lobby** — 6 slots, per-player look and skill display, ready state, chat-free emotes (4), host controls.
-6. **Game HUD** — per mode.
+5. **Lobby** — 6 slots, per-player look and skill display, arena vote, ready state, chat-free emotes (4), host controls.
+6. **Game HUD** — scoreboard, radar, ammo and round timer.
 7. **Results** — stats table, rematch/return.
 8. **Settings** — audio, effects, performance, controls.
 
@@ -315,7 +311,7 @@ over LAN via `ws://<ip>:8080/ws` and load the client from `http://<ip>:8080`.
 | Risk | Impact | Mitigation |
 |---|---|---|
 | Android WebView performance with lighting | Low FPS | Half-res light RT at 20 Hz, additive glows fallback, low-perf mode |
-| Wi-Fi jitter on hotspot | Rubber-banding | 100 ms interpolation, input redundancy, prediction, visible ping |
+| Wi-Fi jitter on hotspot | Rubber-banding | 50 ms adaptive interpolation, input redundancy, prediction, visible ping |
 | Server on phone (Termux) restrictions | Hosting friction | Primary path: host on PC; phone hosting documented as optional |
 | Cleartext HTTP blocked | Cannot join | Capacitor network security config + documented fallback |
 | Procedural art looks flat | Quality | Palette discipline, outline pass, shading pass, animation review per phase |
@@ -329,7 +325,7 @@ over LAN via `ws://<ip>:8080/ws` and load the client from `http://<ip>:8080`.
 |---|---|
 | 2 | FR-BOOT, FR-GAME-01..09, FR-ASSET, FR-UI-01..03, NFR-PERF-02/04 |
 | 3 | FR-NET-01..15, NFR-NET, NFR-REL-01/03 |
-| 4 | FR-GAME-10/14, co-op content, NFR-REL-02 |
+| 4 | NFR-REL-02, PvP arena content |
 | 5 | FR-GAME-11..13, PvP content |
 | 6 | FR-PKG, NFR-PERF-01/03/05/06, NFR-REL-05, NFR-UX |
 

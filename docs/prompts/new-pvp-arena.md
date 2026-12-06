@@ -22,7 +22,7 @@ Target arena:
 - TypeScript strict mode. No new dependencies. No `any` unless the surrounding
   file already uses it.
 - Never edit generated output (`client/dist`, `android/app/src/main/assets`).
-- Do not change movement, weapon, perk, damage or netcode constants.
+- Do not change movement, weapon, damage or netcode constants.
 - Do not reformat unrelated files. Keep the diff focused.
 - Determinism is mandatory: the server and every client call the builder
   independently. The same id must produce byte-identical tiles, props and

@@ -7,7 +7,7 @@
 | Engine | Phaser 3.80+ (WebGL, Canvas fallback) |
 | Server | Node.js 20+ / `ws` 8+, TypeScript compiled with `tsx` in dev |
 | Transport | WebSocket JSON on one port (default 8080), same origin as static client |
-| Tick | 30 Hz simulation; 30 Hz PvP snapshots (15 Hz co-op); 50 ms PvP / 100 ms co-op interpolation buffer |
+| Tick | 30 Hz simulation; 30 Hz snapshots; 50 ms adaptive interpolation buffer |
 
 ---
 
@@ -33,9 +33,9 @@
 │                                        ├─ LobbyState                     │
 │                                        ├─ MatchState (authoritative)     │
 │                                        ├─ Systems: movement, combat,     │
-│                                        │   ai, traps, loot, rounds,      │
-│                                        │   boss, suddenDeath             │
-│                                        └─ SnapshotEncoder (15 Hz)        │
+│                                        │   crates, hazards, rounds,      │
+│                                        │   suddenDeath                   │
+│                                        └─ SnapshotEncoder (30 Hz)        │
 │  shared/ ←── same constants, types, map data, pure helpers ──→ client    │
 └──────────────────────────────────────────────────────────────────────────┘
 ```
@@ -64,13 +64,11 @@ MiniKnights/
 │   │   ├── character.ts        # one base body + 7-slot look catalog
 │   │   ├── skills.ts           # 4 skill loadouts + base stat modifiers
 │   │   ├── weapons.ts          # 14 weapons
-│   │   ├── enemies.ts          # enemy archetypes
 │   │   ├── maps/
 │   │   │   ├── types.ts        # TileMap, RoomDef, PropDef
 │   │   │   ├── tiles.ts        # tile enum + properties
 │   │   │   ├── arena_foundry.ts
 │   │   │   ├── arena_ruins.ts
-│   │   │   ├── dungeon.ts      # deterministic 3×3 generator
 │   │   │   └── validate.ts     # reachability, spawn safety, prop sanity
 │   │   └── sim/
 │   │       ├── movement.ts     # shared step for prediction & authority
@@ -90,7 +88,7 @@ MiniKnights/
 │   │   │   └── codec.ts        # snapshot encode, message validation
 │   │   ├── room/
 │   │   │   ├── room.ts         # lifecycle, loop, arena vote, PvP snapshots
-│   │   │   ├── gamematch.ts    # shared match interface (coop + arena adapters)
+│   │   │   ├── gamematch.ts    # match interface implemented by ArenaMatch
 │   │   │   ├── state.ts        # PlayerEnt and room-level state
 │   │   │   ├── input.ts        # input validation/clamping
 │   │   │   ├── match.ts        # Phase 3 match container (legacy tests)
@@ -98,18 +96,10 @@ MiniKnights/
 │   │   │   │   ├── arenaMatch.ts  # round/match/sudden-death state machine
 │   │   │   │   ├── setup.ts       # spawns, shields, fighters, weapon reset
 │   │   │   │   ├── combat.ts      # firing, bullets, knockback, props, explosions
-│   │   │   │   ├── hazards.ts     # crumble, lava/spikes/pads/teleport, invaders
+│   │   │   │   ├── hazards.ts     # crumble, lava/spikes/pads/teleport
 │   │   │   │   ├── crates.ts      # crate tell/ready/mimic, weapon drops
 │   │   │   │   └── types.ts       # Fighter/ArenaHost contracts
-│   │   │   ├── coop/           # Phase 4 dungeon run (boss, waves, loot)
-│   │   │   ├── systems/
-│   │   │   │   ├── players.ts
-│   │   │   │   ├── projectiles.ts
-│   │   │   │   ├── enemies.ts
-│   │   │   │   ├── props.ts     # crates, barrels, traps, pads
-│   │   │   │   ├── loot.ts
-│   │   │   │   └── boss.ts
-│   │   │   └── snapshot.ts
+│   │   │   └── input.ts
 │   │   └── util/
 │   │       ├── ip.ts           # os.networkInterfaces ranking
 │   │       ├── logger.ts
@@ -134,23 +124,22 @@ MiniKnights/
 │   │   │   ├── LobbyScene.ts
 │   │   │   ├── GameScene.ts    # world render + systems wiring
 │   │   │   ├── HudScene.ts     # overlay UI
-│   │   │   ├── NetGameScene.ts # LAN PvP/co-op match scene (prediction, events, slow-mo)
-│   │   │   ├── NetHudScene.ts  # vitals + touch overlay shared by both modes
+│   │   │   ├── NetGameScene.ts # LAN PvP match scene (prediction, events, slow-mo)
+│   │   │   ├── NetHudScene.ts  # vitals + touch overlay
 │   │   │   ├── PvpHudScene.ts  # score pips, round timer, banners, results
-│   │   │   ├── CoopHudScene.ts # dungeon HUD (floor, blessings, revive)
 │   │   │   ├── ResultsScene.ts
 │   │   │   └── SandboxScene.ts # Phase 2 offline arena
 │   │   ├── art/
 │   │   │   ├── palette.ts
 │   │   │   ├── pixel.ts        # PixelCanvas helpers
-│   │   │   ├── sprites.ts      # player/enemy/prop generators
+│   │   │   ├── sprites.ts      # player/weapon/prop generators
 │   │   │   ├── tiles.ts
 │   │   │   ├── icons.ts
 │   │   │   ├── fx.ts           # particles, glows, light textures
 │   │   │   └── textures.ts     # registry + audit
 │   │   ├── audio/
 │   │   │   ├── synth.ts        # oscillators/noise/envelopes
-│   │   │   ├── sfx.ts          # 26 recipes
+│   │   │   ├── sfx.ts          # 24 recipes
 │   │   │   └── music.ts
 │   │   ├── net/
 │   │   │   ├── NetClient.ts    # ws lifecycle, reconnect, ping, recent rooms
@@ -161,8 +150,7 @@ MiniKnights/
 │   │   │   ├── Predictor.ts    # local movement + reconciliation
 │   │   │   ├── Interpolator.ts # snapshot buffer + render clock
 │   │   │   ├── NetView.ts      # player/entity interpolation and events
-│   │   │   ├── ArenaEntities.ts# crate, drops, invaders, fire, crumble tell
-│   │   │   └── CoopView.ts     # dungeon props/enemies/boss events
+│   │   │   └── ArenaEntities.ts# crate, drops, ducks, crumble tell
 │   │   ├── game/
 │   │   │   ├── WorldView.ts    # entity view registry (pools)
 │   │   │   ├── ArenaView.ts    # arena tiles, props, live tile repaint
@@ -182,12 +170,7 @@ MiniKnights/
 ├── android/                    # generated by Capacitor in Phase 6
 └── tools/
     ├── gen-assets.ts           # optional PNG export for art review
-    ├── bots.ts                 # PvP load-test bots
-    ├── coopsoak.ts             # Phase 4 co-op soak entry point (spawn, runs, rematch)
-    ├── soakcheck.ts            # per-tick desync + loot/shrine invariant checker
-    ├── coopbot.ts              # headless co-op client: socket, latency/loss, snapshots
-    ├── botbrain.ts             # co-op bot AI: revive > fight > loot > route
-    └── coopnav.ts              # tile BFS, door routing, solid-tile queries
+    └── bots.ts                 # PvP load-test bots
 ```
 
 ### 1.2 Module boundaries
@@ -198,7 +181,6 @@ MiniKnights/
 | `server` | `shared`, node stdlib, `ws` | `client` |
 | `client` | `shared`, Phaser, DOM | `server` |
 | `client/art` | `shared/constants` | `net`, `game` |
-| `server/room/systems` | `shared`, room state | `ws` sockets directly |
 
 `shared` must stay isomorphic: no `window`, `document`, `node:fs`.
 
@@ -227,10 +209,10 @@ IDLE ──────────► LOBBY ───────────�
 PLAYING ──(all humans gone)──► DISPOSING ──► (registry delete)
 ```
 
-- `LOBBY`: players join/leave, skill select, look display, ready, mode and map vote.
+- `LOBBY`: players join/leave, skill select, look display, ready and arena vote.
 - `PLAYING`: fixed loop runs; late joiners are rejected (v1) with `MATCH_IN_PROGRESS`.
 - Pause: only host; server stops advancing sim but keeps heartbeats; 3-2-1 resume.
-- A room has: code, mode, hostId, players map, match state, tick counter, seed, RNG.
+- A room has: code, hostId, players map, match state, tick counter, seed, RNG.
 
 ### 2.3 Fixed tick loop
 
@@ -260,17 +242,16 @@ function frame() {
 1. Drain validated input queue (one input per player per tick, latest wins, cap queue 4).
 2. Update player intent: movement, dash state, aim, fire requests, reload, swap.
 3. Step projectiles (swept segment), resolve hits in spawn order.
-4. Step enemies/AI and boss; resolve contact damage.
 5. Step props (traps, barrels fuses, crumbling tiles), loot, pickups.
 6. Resolve explosions (queue, chain reactions with depth cap 6).
-7. Apply damage events, deaths, downs/revives, kill credit.
-8. Mode logic: waves, room clear, round timer, sudden death, round transitions.
-9. Increment tick; encode a snapshot every tick in PvP (30 Hz) and every 2nd tick in co-op (15 Hz); broadcast.
+7. Apply damage events, deaths, eliminations, kill credit.
+8. Round logic: timer, sudden death, round transitions.
+9. Increment tick; encode a snapshot every tick (30 Hz) and broadcast.
 10. Telemetry sample every 30 ticks.
 
 ### 2.4 Snapshot encoding
 
-- Send on even ticks → 15 Hz.
+- Send on every tick → 30 Hz.
 - Entities are tuples, rounded: positions 0.1 px, velocities integer, rotation 0.01 rad.
 - Only entities within `interestRadius` (1400 px) of a player are sent to that player, plus all
   players and objective props. This keeps 6-player matches under 6 KB.
@@ -292,7 +273,7 @@ function frame() {
 
 ```
 BootScene (generate art/audio, audit textures)
-   → MenuScene → HostScene / JoinScene → LobbyScene → NetGameScene (+ PvpHud / CoopHud)
+   → MenuScene → HostScene / JoinScene → LobbyScene → NetGameScene (+ PvpHud)
    → PauseScene (back button / ESC, overlays the live match)
    → SandboxScene (dev only, no network)
 ```
@@ -313,7 +294,7 @@ code so the menu can rejoin in one tap.
 1. Sample input (touch/keyboard) → build `InputFrame` (seq++ at 30 Hz).
 2. Predict own avatar (shared `stepMovement`) with the same fixed dt.
 3. Send input (with last 3 frames for redundancy).
-4. Advance render clock; interpolate remote entities at `serverTime - INTERP_DELAY`.
+4. Advance render clock; interpolate remote entities at `serverTime - PVP_INTERP_DELAY_MS`.
 5. Update view sprites, camera look-ahead, lighting RT (20 Hz), minimap (10 Hz).
 6. Draw HUD in `HudScene` (separate camera, unaffected by world effects).
 
@@ -334,7 +315,7 @@ code so the menu can rejoin in one tap.
 ### 4.1 Envelope & versioning
 
 Every message is a JSON object with `t` (type) and, for client→server, optional `n` (nonce).
-Protocol version `v = 4` is exchanged in `hello`; mismatches are rejected with `ERR_VERSION`.
+Protocol version in `hello` must match `PROTOCOL_VERSION`; mismatches are rejected with `ERR_VERSION`.
 One shared base body is used by every player; identity is the packed cosmetic
 `look` (seven 4-bit slots) plus a `skill` loadout index.
 Server ignores unknown fields. All numbers must be finite and within documented ranges.
@@ -342,21 +323,17 @@ Server ignores unknown fields. All numbers must be finite and within documented 
 ### 4.2 Client → Server messages
 
 ```ts
-type Mode = 'coop' | 'pvp';
-
 type C2S =
-  | { t: 'hello';   v: 5; name: string; look?: number; skill?: number; token?: string }
-  | { t: 'create';  mode: Mode; mapId?: string }
+  | { t: 'hello';   v: number; name: string; look?: number; skill?: number; token?: string }
+  | { t: 'create' }
   | { t: 'join';    code: string }
   | { t: 'profile'; name?: string; look?: number; skill?: number }  // lobby edits
   | { t: 'ready';   ready: boolean }
   | { t: 'start' }
-  | { t: 'input';  seq: number; mx: number; my: number; ax: number; ay: number; btn: number; dt: number }
-  | { t: 'swap';   slot: 0 | 1 }
-  | { t: 'ping';   ts: number }
-  | { t: 'kick';   playerId: number }
-  | { t: 'choose'; index: number }        // weapon/shrine pickup choice
-  | { t: 'vote';   arenaId: string }      // PvP lobby arena vote
+  | { t: 'input';   seq: number; mx: number; my: number; ax: number; ay: number; btn: number; dt: number }
+  | { t: 'ping';    ts: number }
+  | { t: 'kick';    playerId: number }
+  | { t: 'vote';    arenaId: string }     // lobby arena vote
   | { t: 'rematch' }                      // host only, after matchEnd
   | { t: 'leave' };
 ```
@@ -375,12 +352,11 @@ type C2S =
 
 ```ts
 type S2C =
-  | { t: 'welcome'; v: 5; playerId: number; token: string; tickRate: 30; snapRate: 15; serverTime: number; name: string }
+  | { t: 'welcome'; v: number; playerId: number; token: string; tickRate: 30; snapRate: 30; serverTime: number; name: string }
   | { t: 'room';    room: RoomView; youId: number }
   | { t: 'start';   match: MatchStart }
   | { t: 'snap';    tick: number; ack: number; time: number; you: YouState; ents: Ent[]; ev: Ev[];
-                    run?: RunState; pvp?: PvpState }
-  | { t: 'choices'; kind: 'weapon' | 'shrine'; items: ChoiceItem[] }
+                    pvp?: PvpState }
   | { t: 'matchEnd'; winnerId: number | null;
                     stats: { id: number; name: string; kills: number; deaths: number }[] }
   | { t: 'pong';    ts: number; serverTime: number }
@@ -390,30 +366,30 @@ type S2C =
 
 ```ts
 interface RoomView {
-  code: string; mode: Mode; hostId: number; state: 'lobby'|'playing'|'results';
+  code: string; hostId: number; state: 'lobby'|'playing'|'results';
   mapId: string; players: LobbyPlayer[];
-  arenaId?: string;                                // PvP: current vote (host tie-break)
-  votes?: { playerId: number; arenaId: string }[]; // PvP: every ballot
+  hostArenaId?: string;                            // host pick
+  votes?: { playerId: number; arenaId: string }[]; // every ballot
 }
 interface LobbyPlayer {
   id: number; name: string; look: number; skill: number; ready: boolean;
   connected: boolean; ping: number; slot: number; host: boolean;
 }
 interface MatchStart {
-  mode: Mode; mapId: string; seed: number; startTick: number;
+  mapId: string; seed: number; startTick: number;
   players: { id: number; name: string; look: number; skill: number; spawn: {x:number;y:number} }[];
-  round: number; durationMs: number; floor?: number; arenaId?: 'foundry'|'ruins';
+  round: number; arenaId: string;
 }
 interface YouState {
   id: number; hp: number; maxHp: number; weapons: [WeaponState, WeaponState]; active: 0|1;
-  dashCd: number; dashMax: number; alive: boolean; downed: boolean;
+  dashCd: number; dashMax: number; alive: boolean;
 }
 interface WeaponState { id: string; ammo: number; reserve: number; reloading: boolean; reloadMs: number; mag?: number }
 ```
 
 PvP state rides in every snapshot (`pvp`): round, phase (`intro`/`fight`/`sudden`/`result`),
 timer, crate state, per-player score/alive/shield, elimination order, round winner and the
-final-kill freeze. No passive stat or perk list is sent because no such state exists in PvP.
+final-kill freeze. No passive stat or perk list is sent because no such state exists.
 
 ### 4.4 Entity tuple
 
@@ -421,7 +397,7 @@ final-kill freeze. No passive stat or perk list is sent because no such state ex
 // [id, kind, x, y, vx, vy, rot, hp, maxHp, state, flags, aux]
 type Ent = [number, EntKind, number, number, number, number, number, number, number, number, number, number];
 
-enum EntKind { Player=1, Bullet=2, Enemy=3, Pickup=4, Prop=5, Explosion=6, Boss=7, Sentry=8, Effect=9 }
+enum EntKind { Player=1, Bullet=2, Prop=5, Crate=10, Weapon=11, Duck=14 }
 ```
 
 | Index | Name | Notes |
@@ -432,9 +408,9 @@ enum EntKind { Player=1, Bullet=2, Enemy=3, Pickup=4, Prop=5, Explosion=6, Boss=
 | 4,5 | vx,vy | px/s, integer |
 | 6 | rot | radians, 0.01 precision (aim/projectile direction) |
 | 7,8 | hp,maxHp | Omitted/0 for non-damageable |
-| 9 | state | Kind-specific enum (e.g. player: 0 idle,1 walk,2 dash,3 downed; trap: 0 down,1 up) |
-| 10 | flags | bit 1 firing, 2 invulnerable, 4 hidden, 8 burning, 16 reloading, 32 boss-shielded |
-| 11 | aux | Kind-specific: weapon index, projectile type, prop subtype, team, enemy type |
+| 9 | state | Kind-specific enum (player: 0 idle, 1 walk, 2 dash, 3 dead; crate/duck state) |
+| 10 | flags | bit 1 firing, 2 iframe, 4 shield, 8 hidden, 16 reloading |
+| 11 | aux | Kind-specific: weapon index, prop subtype, duck state |
 
 ### 4.5 Event tuple (cosmetic, non-authoritative)
 
@@ -443,9 +419,8 @@ enum EntKind { Player=1, Bullet=2, Enemy=3, Pickup=4, Prop=5, Explosion=6, Boss=
 type Ev = [EvKind, number, number, number, number, number];
 enum EvKind {
   Shot=1, Hit=2, Kill=3, Explosion=4, CrateBreak=5, Pickup=6, Dash=7,
-  Reload=8, TrapFire=9, BarrelChain=10, RoundStart=11, RoundEnd=12,
-  BossPhase=14, SlowMo=15, Revive=16, Down=17, Spawn=18,
-  Mimic=19, SuddenDeath=20, Crumbling=21, ShieldBreak=22, Skill=23
+  Reload=8, Respawn=18, Victory=26, Crate=36, Mimic=37, Crumble=38,
+  Slowmo=39, Pulse=41, Shove=43, Quack=44, DuckDown=45
 }
 ```
 
@@ -496,12 +471,12 @@ onSnapshot(snap):
   else: predicted = replay; log WARN_PREDICTION_SNAP
 ```
 
-- Blessings and hazard slows change the authoritative speed. `YouState.speedMul` carries
-  the effective factor so the client predicts at the same pace instead of rubber-banding.
+- Hazard slows change the authoritative speed. `YouState.speedMul` carries the effective
+  factor so the client predicts at the same pace instead of rubber-banding.
 - Residual corrections are drawn as a decaying visual offset (`renderX`/`renderY`), so a few
   pixels of reconciliation error glide out over ~50 ms instead of snapping. Corrections larger
   than 40 px (respawn, round reset) still read as a snap.
-- Dash, reload and swap are **not** predicted for authority; they are predicted visually and
+- Dash and reload are **not** predicted for authority; they are predicted visually and
   confirmed by `YouState`. If rejected (cooldown), the view snaps back with a brief flash.
 - Firing is authoritative: bullets are spawned by the server and the muzzle flash, short tracer
   streak and casing play when the `Shot` event arrives (one round trip, one tick on a LAN).
@@ -519,7 +494,7 @@ onSnapshot(snap):
 
 ```
 renderTime = serverTimeEstimate - INTERP_DELAY
-// PvP: 50 ms at 30 Hz snapshots. Co-op: 100 ms at 15 Hz snapshots.
+// 50 ms at 30 Hz snapshots.
 find snapshots A,B with A.time <= renderTime <= B.time
 alpha = (renderTime - A.time) / (B.time - A.time)
 pos = lerp(A.pos, B.pos, alpha)   // for local player use predicted pos instead
@@ -545,7 +520,7 @@ rot = lerpAngle(A.rot, B.rot, alpha)
   forward instead of easing. Slow-motion and a backgrounded tab both leak real time, and
   recovering 0.9 s at the 18% ease would mean seconds of fighting a world older than the
   server's, where lag compensation can no longer place your shots.
-- Teleporting entities (revive, teleporter, respawn) set `flags` bit 64 → snap instead of lerp.
+- Teleporting entities (teleporter, respawn) snap instead of lerp.
 
 ### 5.4 Lag compensation
 
@@ -568,7 +543,7 @@ rot = lerpAngle(A.rot, B.rot, alpha)
   local knight snapping backwards on every burst.
 - The queue is capped at 8. On overflow the oldest commands are discarded and acknowledged, so
   the client stops replaying them; the next snapshot corrects the missing step.
-- Inputs are still drained during intro, result and downed states, so acks stay current
+- Inputs are still drained during intro and result states, so acks stay current
   and the queue cannot accumulate stale movement.
 - If no input arrives for 500 ms, the player decelerates to idle; 10 s → disconnect.
 
@@ -584,8 +559,7 @@ with local cosmetic smoothing (HP bar lerps, ammo counts snap). No client-side d
   `{t:'hello', token}`.
 - Server keeps a disconnected player's slot for 20 s if the match is <90 s old; on reconnect it
   re-binds the socket, resends `start` + full snapshot.
-- After 20 s: co-op player becomes a downed ghost and is removed after bleed-out; PvP player is
-  eliminated for the round and the match continues.
+- After 20 s: the player is eliminated for the round and the match continues.
 
 ---
 
@@ -595,30 +569,30 @@ with local cosmetic smoothing (HP bar lerps, ammo counts snap). No client-side d
 
 | Test | Method |
 |---|---|
-| Circle vs tile grid | Sample tiles in AABB, resolve per-axis (X then Y), radius 11 for players, 9 for enemies |
+| Circle vs tile grid | Sample tiles in AABB, resolve per-axis (X then Y), radius 11 for players |
 | Projectile vs tile | Segment vs tile AABB (DDA), earliest hit, reflect if bouncy |
 | Circle vs circle | Squared distance, mass-weighted separation for players (no overlap stacking) |
 | Explosion | Radius check with line-of-sight tile raycast (walls block) |
 | Broadphase | Uniform spatial hash, cell 64 px, rebuilt each tick for entities |
 
 Players collide with: walls, pillars, closed doors, crates, barrels. Players do **not** collide
-with each other (soft push only) to avoid door jams. Projectiles collide with players of hostile
-faction, enemies, props with `blocksBullets`, and walls.
+with each other (soft push only) to avoid jams. Projectiles collide with other players, props
+with `blocksBullets`, and walls.
 
 ### 6.2 Map loading
 
 - Maps are plain data: `width`, `height`, `tileSize=32`, `tiles: Uint8Array`, `props[]`,
-  `spawns[]`, `rooms[]`, `theme`.
-- The client builds a static `RenderTexture` for the whole floor once (chunked into 512² tiles
+  `spawns[]`, `theme`.
+- The client builds a static `RenderTexture` for the whole arena once (chunked into 512² tiles
   for memory) and a collision grid from the same data. Destructible tiles/props are separate
   sprites above the static layer.
 - Server builds only the collision grid and prop list — no rendering data.
 - `validateMap()` runs in unit tests and at server boot: dimensions, spawn walkability,
-  reachability flood fill, door alignment, prop overlap, crate count.
+  reachability flood fill, prop overlap, crate count.
 
 ### 6.3 Determinism & RNG
 
-- Server uses `mulberry32(seed)` per match; all random choices (loot, crits, spawn jitter) go
+- Server uses `mulberry32(seed)` per match; all random choices (crate contents, spawn jitter) go
   through it. Seed is sent in `start` for reproducible replays/debug.
 - Simulation uses fixed dt; no `Math.random()` in server systems (lint rule bans it outside
   `shared/rng`).
@@ -633,7 +607,7 @@ DamageEvent { target, source, amount, type, knockback, flags }
  → armor/shield modifiers (server)
  → apply HP, clamp
  → emit Hit event, spawn damage number data
- → if hp <= 0: death/down, kill credit, loot drop
+ → if hp <= 0: death, kill credit
 ```
 
 Damage is batched per tick and applied in deterministic order (entity id ascending) so
@@ -658,15 +632,15 @@ fairness, not hostility.
   a wall inside 0.45 s it takes 6 extra damage; lava/chasm/spike deaths credit the last attacker
   inside a 5 s window.
 - **Sudden Death:** at 60 s the outer ring telegraphs for 1 s then turns to lava, ring by ring;
-  at 75 s three invaders spawn at the centre; from 110 s a 10-damage pulse hits everyone every
-  5 s. The server only sends tile coordinates in events; clients repaint the same tiles.
+  from 110 s a 10-damage pulse hits everyone every 5 s. No monsters spawn. The server only
+  sends tile coordinates in events; clients repaint the same tiles.
 - **Final kill:** when one fighter remains, the server freezes inputs for 1.2 s and emits
   `EV.Slowmo`; clients run their presentation clock at 0.25× with a 1.35× zoom, white flash and
   a pitch-shifted stinger, then show the round result.
 
 The client keeps the arena map in `ArenaView` (static tiles, props, in-place `setTile` and
-`breakProp`), draws dynamic objects in `ArenaEntities` (crate, weapon drops, invaders,
-crumble telegraph) and puts PvP UI in `PvpHudScene` on top of `NetHudScene`.
+`breakProp`), draws dynamic objects in `ArenaEntities` (crate, weapon drops, ducks, crumble
+telegraph) and puts PvP UI in `PvpHudScene` on top of `NetHudScene`.
 
 ---
 
@@ -695,9 +669,8 @@ uses `console.warn/error` with a `[MK]` prefix and an in-game debug overlay (3-f
 |---|---|---|
 | `PORT` | 8080 | env |
 | `TICK_RATE` | 30 | env/shared |
-| `SNAP_RATE` | 15 | shared |
-| `INTERP_DELAY_MS` | 100 | shared (co-op) |
-| `PVP_INTERP_DELAY_MS` | 50 | shared (PvP) |
+| `SNAP_RATE` | 30 | server |
+| `PVP_INTERP_DELAY_MS` | 50 | shared |
 | `ROOM_IDLE_TIMEOUT_MS` | 60000 | server |
 | `RECONNECT_WINDOW_MS` | 20000 | shared |
 | `MAX_MSG_PER_SEC` | 120 | server |
@@ -716,9 +689,7 @@ npm run dev                 # server (tsx watch) + vite (5173, proxy /ws)
 npm run build               # typecheck → client vite build (client/dist)
 npm run start               # tsx server, serves client/dist on 8080
 npm run verify              # typecheck + unit/map/protocol tests
-npm run test:server -- --mode pvp --bots 6 --minutes 10   # PvP soak (Phase 5 gate)
-npm run test:server -- --mode coop --bots 4 --seconds 120 # short co-op bot match
-npm run soak:coop           # Phase 4 co-op soak (4 bots, 15 min, 100 ms RTT, 5% loss)
+npm run test:server -- --bots 6 --minutes 10   # PvP soak (Phase 5 gate)
 npm run gen:brand           # regenerate Android icons + splashes
 npm run cap:sync            # copy client/dist + plugins into android/
 npm run android:apk         # build + sync + gradlew assembleDebug
@@ -791,7 +762,6 @@ bundle), `npx cap sync android` and `./gradlew assembleDebug`, then uploads
 | PvP flow | node ws bots | vote → start → rounds → matchEnd → rematch |
 | Room lifecycle | Vitest | host migration, token rebind, vote/rematch guards |
 | Quality tiers | Vitest | `?perf=` override, low tier cheaper lighting/particles, no shadows/casings |
-| Co-op soak | 4 bots 15 min, 100 ms RTT, 5% loss | 0 desyncs, 0 loot violations, all rooms, boss phases 1–3 |
 | Visual | sandbox scenes | manual checklist per phase |
 | Device | 2 phones + PC | phase gates |
 

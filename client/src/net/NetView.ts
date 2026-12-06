@@ -68,13 +68,13 @@ export class NetView {
   }
 
   /** `ents` should already contain the predicted local entity. */
-  sync(ents: Map<number, Ent>, localId: number, dt: number, revivePct: Map<number, number> = new Map()): void {
+  sync(ents: Map<number, Ent>, localId: number, dt: number): void {
     const seen = this.seen;
     seen.clear();
     for (const [id, e] of ents) {
       if (e[1] === ENT.Player) {
         seen.add(id);
-        this.syncPlayer(id, e, id === localId, dt, revivePct.get(id) ?? 0);
+        this.syncPlayer(id, e, id === localId, dt);
       } else if (e[1] === ENT.Bullet) {
         seen.add(id);
         this.syncBullet(id, e);
@@ -96,7 +96,7 @@ export class NetView {
     }
   }
 
-  private syncPlayer(id: number, e: Ent, local: boolean, dt: number, reviveProgress: number): void {
+  private syncPlayer(id: number, e: Ent, local: boolean, dt: number): void {
     let r = this.remotes.get(id);
     if (!r) {
       const look = this.lookOf(id);
@@ -147,7 +147,6 @@ export class NetView {
     }
 
     const state = e[9];
-    const downed = state === 4;
     const out = state === 5;
     const hidden = (e[10] & ENT_FLAG.Hidden) !== 0;
     const alive = state !== 3 && !out;
@@ -174,7 +173,7 @@ export class NetView {
     }
     const dir = r.dir;
     const flipX = dir === 'side' && Math.cos(aim) < 0;
-    const animState = !alive || downed ? 'idle' : state === 2 ? 'dash' : r.moving ? 'walk' : 'idle';
+    const animState = !alive ? 'idle' : state === 2 ? 'dash' : r.moving ? 'walk' : 'idle';
     const step = frameTime('walk', speed);
     const frame =
       animState === 'walk'
@@ -187,12 +186,10 @@ export class NetView {
       .setTexture(playerKey(dir, animState, frame, r.look))
       .setPosition(e[2], e[3])
       .setFlipX(flipX)
-      .setAngle(downed ? 90 : 0)
       .setDepth(e[3])
-      .setAlpha(out ? 0.12 : hidden ? 0.45 : downed ? 0.72 : (e[10] & ENT_FLAG.Iframe) ? 0.6 : 1)
-      .setTint(downed ? 0xff6b7a : 0xffffff);
+      .setAlpha(out ? 0.12 : hidden ? 0.45 : (e[10] & ENT_FLAG.Iframe) ? 0.6 : 1);
     r.shadow.setPosition(e[2], e[3] + PLAYER_SHADOW_Y).setVisible(!out && !hidden && this.showShadows);
-    r.tag.setPosition(e[2], e[3] - 46).setAlpha(local ? 0 : out ? 0.2 : downed ? 0.6 : 0.85);
+    r.tag.setPosition(e[2], e[3] - 46).setAlpha(local ? 0 : out ? 0.2 : 0.85);
 
     const hand = 14;
     r.weapon
@@ -201,23 +198,10 @@ export class NetView {
       .setRotation(aim)
       .setFlipY(Math.cos(aim) < 0)
       .setDepth(e[3] + 1)
-      .setVisible(alive && !downed && !hidden);
+      .setVisible(alive && !hidden);
 
     r.bar.clear();
-    if (downed) {
-      // Revive ring: every client sees the same 0..1 hold progress.
-      r.bar.lineStyle(4, C.void, 0.75);
-      r.bar.strokeCircle(e[2], e[3] - 2, 17);
-      const pct = Math.max(0, Math.min(1, reviveProgress));
-      if (pct > 0) {
-        r.bar.lineStyle(3, C.leaf, 1);
-        r.bar.beginPath();
-        r.bar.arc(e[2], e[3] - 2, 17, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct, false);
-        r.bar.strokePath();
-      }
-      r.bar.lineStyle(1, C.blood, 0.8);
-      r.bar.strokeCircle(e[2], e[3] - 2, 21);
-    } else if (!local && alive && e[8] > 0) {
+    if (!local && alive && e[8] > 0) {
       const pct = Math.max(0, Math.min(1, e[7] / e[8]));
       const w = 26;
       r.bar.fillStyle(C.void, 0.8);

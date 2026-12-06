@@ -107,17 +107,6 @@ export function stepBullets(host: ArenaHost, dt: number): void {
         hitProp = null;
       }
     }
-    for (const inv of host.invaders) {
-      const t = segmentCircle(x0, y0, x1, y1, inv.x, inv.y, 14);
-      if (t !== null && t < bestT) {
-        bestT = t;
-        hitFighter = null;
-        hitProp = null;
-        hitDuck = -1;
-        inv.hp -= b.damage;
-        host.emit(EV.Hit, x0 + (x1 - x0) * bestT, y0 + (y1 - y0) * bestT, b.damage, inv.id, b.owner);
-      }
-    }
     for (let i = 0; i < host.fauna.length; i++) {
       const state = host.duckStates[i];
       if (!state || !duckAlive(state, host.time)) continue;
@@ -238,9 +227,6 @@ export function explode(
     if (d > radius + PLAYER_RADIUS) continue;
     const falloff = 1 - (d / radius) * 0.5;
     host.damage(f, damage * falloff, sourceId, f.p.body.x, f.p.body.y, true);
-  }
-  for (const inv of host.invaders) {
-    if (Math.hypot(inv.x - x, inv.y - y) <= radius + 14) inv.hp -= damage;
   }
   for (const prop of host.props) {
     if (prop.dead || prop.kind === 'torch') continue;

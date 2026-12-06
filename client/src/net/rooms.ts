@@ -1,4 +1,4 @@
-import { isCode, isMode, normalizeCode } from '@shared';
+import { isCode, normalizeCode } from '@shared';
 import {
   discoveredRooms,
   discoverySupported,
@@ -19,12 +19,11 @@ function fromPayload(raw: unknown): RoomListing[] {
     if (!item || typeof item !== 'object') continue;
     const row = item as Record<string, unknown>;
     const code = normalizeCode(typeof row['code'] === 'string' ? row['code'] : '');
-    if (!isCode(code) || !isMode(row['mode'])) continue;
+    if (!isCode(code)) continue;
     const players = Math.max(0, Math.min(99, Math.trunc(Number(row['players']) || 0)));
     const hostName = typeof row['hostName'] === 'string' ? [...row['hostName']].slice(0, 24).join('') : '';
     out.push({
       code,
-      mode: row['mode'],
       players,
       hostName,
       // Same-origin rooms are reached through the page itself.

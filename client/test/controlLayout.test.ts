@@ -32,17 +32,6 @@ describe('touch control layout', () => {
     expect(b.fire).toBeUndefined();
   });
 
-  it('keeps the co-op action cluster in the bottom-right corner', () => {
-    const list = buildControlLayout(VIEW_W, 1, false, {}, 'corner');
-    const b = Object.fromEntries(list.map((x) => [x.key, x]));
-    expect(b.use?.x).toBe(VIEW_W - 186);
-    expect(b.use?.y).toBe(VIEW_H - 178);
-    expect(b.swap?.x).toBe(VIEW_W - 88);
-    expect(b.swap?.y).toBe(VIEW_H - 196);
-    expect(b.dash?.x).toBe(VIEW_W - 84);
-    expect(b.dash?.y).toBe(VIEW_H - 88);
-  });
-
   it('keeps the same edge padding on a wide phone', () => {
     const wide = 1280;
     const inset = (wide - VIEW_W) / 2;
