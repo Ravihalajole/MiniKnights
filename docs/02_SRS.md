@@ -57,7 +57,7 @@ audio.
 
 A monorepo with three packages: `client` (Phaser 3 + Vite, also the Capacitor web root),
 `server` (Node + `ws`, authoritative simulation, static file host), `shared` (types, constants,
-weapons, perks, maps, pure simulation helpers). One machine runs the server; all devices connect
+weapons, maps, pure simulation helpers). One machine runs the server; all devices connect
 over LAN via `ws://<ip>:8080/ws` and load the client from `http://<ip>:8080`.
 
 ### 2.2 User classes
@@ -142,7 +142,7 @@ over LAN via `ws://<ip>:8080/ws` and load the client from `http://<ip>:8080`.
 | FR-GAME-08 | Destructible crates MUST drop health or ammo and play a break effect. | 10/10 crates drop loot |
 | FR-GAME-09 | Spike traps, lava, chasms, bushes, bounce pads, teleporters MUST behave per GDD §6.1. | Per-object test in sandbox |
 | FR-GAME-10 | Downed/revive MUST work in co-op: 20 s bleed-out, 2.5 s hold revive, 50% HP on revive. | Two-client revive test |
-| FR-GAME-11 | PvP rounds MUST be first-to-5 with perk draft between rounds, losers picking first. | Full 5-round match test |
+| FR-GAME-11 | PvP rounds MUST be first-to-5 with no passive perks or between-round draft; every round starts from the base kit. | Full 5-round match test |
 | FR-GAME-12 | Sudden Death MUST start at 60 s: lava crumbles, monsters invade, damage pulse at 110 s. | Timer-driven test with accelerated clock |
 | FR-GAME-13 | Final kill MUST trigger 1.2 s slow-mo + 1.35× zoom, then results. | Visual verification, inputs ignored |
 | FR-GAME-14 | Co-op boss MUST have 3 phases with the mechanics in GDD §7.1 and a defeat/victory screen. | Scripted boss run |
@@ -289,7 +289,7 @@ over LAN via `ws://<ip>:8080/ws` and load the client from `http://<ip>:8080`.
 
 | Data | Owner | Persistence |
 |---|---|---|
-| Weapon/perk/base-body/look/skill definitions | `/shared` | Code constants |
+| Weapon/base-body/look/skill definitions | `/shared` | Code constants |
 | Map layouts | `/shared/maps` | Code, deterministic generation from seed |
 | Match state | Server memory | Ephemeral |
 | Player settings/name/recent hosts | Client | `localStorage` |

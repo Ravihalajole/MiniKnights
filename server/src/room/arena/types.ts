@@ -5,7 +5,6 @@ import type { PlayerEnt } from '../state';
 export interface Fighter {
   p: PlayerEnt;
   score: number;
-  perks: Map<string, number>;
   alive: boolean;
   out: boolean;
   /** 0 while alive, otherwise 1-based elimination order. */
@@ -25,8 +24,6 @@ export interface Fighter {
   lastHitAt: number;
   shoveBy: number;
   shoveAt: number;
-  secondWindUsed: boolean;
-  vampHeal: number;
   maxHp: number;
   kills: number;
   deaths: number;
@@ -58,17 +55,9 @@ export interface Bullet {
   knockback: number;
   bounces: number;
   pierce: number;
-  ricochet: boolean;
   color: number;
   /** Shooter's reported view lag at fire time, in ms. */
   lag: number;
-}
-
-export interface FirePatch {
-  x: number;
-  y: number;
-  until: number;
-  owner: number;
 }
 
 export interface Invader {
@@ -110,7 +99,7 @@ export interface PropState {
   dead: boolean;
 }
 
-/** Shared surface used by combat, hazards, crates and the draft. */
+/** Shared surface used by combat, hazards and crates. */
 export interface ArenaHost {
   readonly map: MapDef;
   readonly collision: MapCollision;
@@ -119,7 +108,6 @@ export interface ArenaHost {
   readonly fighters: Fighter[];
   readonly bullets: Bullet[];
   readonly props: PropState[];
-  readonly firePatches: FirePatch[];
   readonly invaders: Invader[];
   readonly weaponDrops: WeaponDrop[];
   readonly fauna: readonly FaunaPath[];
@@ -132,7 +120,7 @@ export interface ArenaHost {
   aliveFighters(): Fighter[];
   /** Where this fighter was `lagMs` ago; used to rewind targets for a shot. */
   positionAt(f: Fighter, lagMs: number): { x: number; y: number };
-  /** Concealed by a bush: not visible to, or aim-assistable by, other players. */
+  /** Concealed by a bush: not visible to other players. */
   isHidden(f: Fighter): boolean;
   weaponOf(f: Fighter): WeaponDef;
   damage(f: Fighter, amount: number, sourceId: number, x: number, y: number, contact?: boolean): void;

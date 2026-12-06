@@ -230,7 +230,7 @@ export class NetHudScene extends Phaser.Scene {
       if (g.pvp) {
         this.deathText.setText('ELIMINATED');
         this.deathSub.setText(
-          g.pvp.phase === 'result' || g.pvp.phase === 'draft'
+          g.pvp.phase === 'result'
             ? 'SPECTATING · NEXT ROUND SOON'
             : 'SPECTATING · WAIT FOR THE ROUND TO END',
         );

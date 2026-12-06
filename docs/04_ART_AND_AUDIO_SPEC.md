@@ -289,7 +289,7 @@ must sit correctly in all three directions, and switching looks must not stutter
 
 ### 3.6 Icons & UI art
 
-- Weapon icons 24×24, perk cards 64×64 with a 1 px inner border and rarity glow.
+- Weapon icons 24×24 with a 1 px inner border and rarity glow.
 - Character portraits 96×96 stored (48×48 logical).
 - Mini-map drawn with `Graphics`, not textures.
 - UI panels: 9-slice generated 24×24 with 8 px corners, 1 px `Void` outline, 1 px `Steel`
@@ -369,12 +369,12 @@ if still < 45 → disable darkness layer, keep additive glows (low-perf mode).
 | Lava ember | 1/0.4 s per vent | 1.2 s | rise 30 px/s, sway | ADD |
 | Rain/dust motes (theme) | 40 ambient | loop | slow drift | NORMAL |
 | Revive ring | 1 | 2.5 s | arc fills, pulse | ADD |
-| Level-up/perk | 10 | 700 ms | radial gold | ADD |
+| Level-up | 10 | 700 ms | radial gold | ADD |
 
 Pools: 512 particles, 64 casings, 48 damage numbers. Spawn functions never allocate after warmup.
 
-**Damage numbers:** bitmap font, 8/10/12 px, white for normal, gold + 1.3× for crit, purple for
-perk damage, green for heal. Rise 28 px, 700 ms, 80 ms punch scale.
+**Damage numbers:** bitmap font, 8/10/12 px, white for normal, gold + 1.3× for crit, green for
+heal. Rise 28 px, 700 ms, 80 ms punch scale.
 
 ---
 
@@ -384,7 +384,8 @@ perk damage, green for heal. Rise 28 px, 700 ms, 80 ms punch scale.
 - Buttons: `Slate` fill, `Steel` border, `Gold` focus ring; pressed scales 0.94 and darkens 8%.
 - Health bars: 4 px tall, `Blood` fill with `Bone` 1 px cap; party bars 96×8 with skill icon.
 - Dash ring: 2 px arc, `Ice` when ready, `Steel` when cooling, pulsing when <0.2 s.
-- Perk cards: 132×176, neutral frame, rarity border, icon top, name, 2-line effect, key hint.
+- Choice cards (co-op weapon/shrine): 132×176, neutral frame, rarity border, icon top, name,
+  2-line effect, key hint.
 - Ping indicator: 3 bars + ms text; green <60, amber <120, red ≥120.
 - Mini-map: 120×90, `Ink` 80% background, explored rooms `Stone`, current room `Gold` pulse,
   enemies as 2 px `Blood` dots only when within 300 px (co-op), boss skull icon.

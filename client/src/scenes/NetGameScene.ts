@@ -104,7 +104,7 @@ export class NetGameScene extends Phaser.Scene {
   run: RunState | null = null;
   pvp: PvpState | null = null;
   pvpResult: { winnerId: number | null; stats: { id: number; name: string; kills: number; deaths: number }[] } | null = null;
-  choice: { kind: 'weapon' | 'shrine' | 'perk'; items: ChoiceItem[] } | null = null;
+  choice: { kind: 'weapon' | 'shrine'; items: ChoiceItem[] } | null = null;
   matePos: { x: number; y: number } | null = null;
   spectatePos: { x: number; y: number } | null = null;
   downedPos = new Map<number, { x: number; y: number }>();
@@ -327,8 +327,8 @@ export class NetGameScene extends Phaser.Scene {
       const local = msg.ents.find((e) => e[0] === this.playerId && e[1] === ENT.Player);
       if (local) {
         this.predError = Math.hypot(this.predictor.body.x - local[2], this.predictor.body.y - local[3]);
-        // Apply the server's speed factor before replaying, so perks, blessings
-        // and hazard slows predict at the same pace as the authoritative body.
+        // Apply the server's speed factor before replaying, so blessings and
+        // hazard slows predict at the same pace as the authoritative body.
         this.predictor.setSpeedMul(msg.you.speedMul);
         this.predictor.reconcile(
           local[2],
@@ -561,7 +561,7 @@ export class NetGameScene extends Phaser.Scene {
     const ax = Math.cos(this.aim);
     const ay = Math.sin(this.aim);
 
-    // Round intro, draft, result and the kill slow-motion all freeze the
+    // Round intro, result and the kill slow-motion all freeze the
     // authoritative body. Predicting through them made the local knight walk
     // away from the server and snap back when the fight resumed.
     const locked = this.inputLocked();
@@ -690,12 +690,6 @@ export class NetGameScene extends Phaser.Scene {
     const room = this.net?.room;
     const host = room?.players.find((p) => p.id === room.hostId);
     return roomName(host?.name ?? '');
-  }
-
-  choosePerk(index: number): void {
-    if (!this.pvp?.draft || this.pvp.draft.order[this.pvp.draft.current] !== this.playerId) return;
-    this.net.send({ t: 'choose', index });
-    Sfx.play('ui_confirm');
   }
 
   requestRematch(): void {

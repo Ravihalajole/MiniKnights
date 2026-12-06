@@ -236,10 +236,7 @@ export class CoopHudScene extends Phaser.Scene {
       }
     }
 
-    const raw = g.choice;
-    const choices = raw && raw.kind !== 'perk'
-      ? { kind: raw.kind as 'weapon' | 'shrine', items: raw.items }
-      : null;
+    const choices = g.choice;
     const key = choices ? `${choices.kind}:${choices.items.map((i) => i.id).join(',')}` : '';
     if (key && key !== this.choiceKey) {
       this.choiceKey = key;

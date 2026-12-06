@@ -8,8 +8,8 @@ import type { Juice } from '../game/Juice';
 
 /**
  * Dynamic PvP objects the arena map cannot pre-draw: the centre crate,
- * dropped power weapons, sudden-death invaders, fire patches and the Park's
- * wandering ducks.
+ * dropped power weapons, sudden-death invaders and the Park's wandering
+ * ducks.
  */
 export class ArenaEntities {
   private scene: Phaser.Scene;
@@ -17,7 +17,6 @@ export class ArenaEntities {
   private crateRing: Phaser.GameObjects.Image | null = null;
   private weapons = new Map<number, Phaser.GameObjects.Image>();
   private invaders = new Map<number, Phaser.GameObjects.Image>();
-  private fires = new Map<number, Phaser.GameObjects.Image>();
   private ducks = new Map<number, Phaser.GameObjects.Image>();
   private duckWakes = new Map<number, Phaser.GameObjects.Image>();
   private pulse = 0;
@@ -30,7 +29,6 @@ export class ArenaEntities {
     this.pulse += dt;
     const seenW = new Set<number>();
     const seenI = new Set<number>();
-    const seenF = new Set<number>();
     const seenD = new Set<number>();
     for (const [id, e] of ents) {
       if (e[1] === ENT.Crate) this.syncCrate(e);
@@ -40,9 +38,6 @@ export class ArenaEntities {
       } else if (e[1] === ENT.Invader) {
         seenI.add(id);
         this.syncInvader(id, e);
-      } else if (e[1] === ENT.Fire) {
-        seenF.add(id);
-        this.syncFire(id, e);
       } else if (e[1] === ENT.Duck) {
         seenD.add(id);
         this.syncDuck(id, e);
@@ -50,7 +45,6 @@ export class ArenaEntities {
     }
     this.sweep(this.weapons, seenW);
     this.sweep(this.invaders, seenI);
-    this.sweep(this.fires, seenF);
     this.sweep(this.ducks, seenD);
     for (const [id, wake] of this.duckWakes) {
       if (seenD.has(id)) continue;
@@ -106,24 +100,6 @@ export class ArenaEntities {
     }
     const pct = e[8] > 0 ? Math.max(0, e[7] / e[8]) : 0;
     img.setPosition(e[2], e[3]).setDepth(e[3] + 1).setAlpha(0.55 + 0.45 * pct).setScale(0.8 * ART_INV);
-  }
-
-  private syncFire(id: number, e: Ent): void {
-    let img = this.fires.get(id);
-    if (!img) {
-      img = this.scene.add
-        .image(e[2], e[3], 'fx_glow')
-        .setTint(C.ember)
-        .setBlendMode(Phaser.BlendModes.ADD)
-        .setScale(0.3 * ART_INV)
-        .setDepth(e[3] + 1);
-      this.fires.set(id, img);
-    }
-    img
-      .setPosition(e[2], e[3])
-      .setDepth(e[3] + 1)
-      .setAlpha(0.35 + 0.2 * Math.sin(this.pulse * 9 + id))
-      .setScale((0.26 + 0.05 * Math.sin(this.pulse * 7 + id)) * ART_INV);
   }
 
   private syncDuck(id: number, e: Ent): void {
@@ -216,8 +192,6 @@ export class ArenaEntities {
         juice.burst(e[1], e[2], 14, C.bone, 130, 0.55, 'fx_pixel', 2);
         juice.burst(e[1], e[2], 6, C.gold, 90, 0.4, 'fx_spark', 1.6);
         Sfx.play('quack', { pitch: 0.8, volume: 0.9 });
-      } else if (kind === EV.Perk && e[4] === 1) {
-        juice.burst(e[1], e[2], 8, C.ice, 90, 0.35);
       } else if (kind === EV.Explosion && e[3] > 40) {
         juice.burst(e[1], e[2], 16, C.ember, 200, 0.5);
         juice.ring(e[1], e[2], C.ember, 1.6);
@@ -230,12 +204,10 @@ export class ArenaEntities {
     this.crateRing?.destroy();
     for (const img of this.weapons.values()) img.destroy();
     for (const img of this.invaders.values()) img.destroy();
-    for (const img of this.fires.values()) img.destroy();
     for (const img of this.ducks.values()) img.destroy();
     for (const img of this.duckWakes.values()) img.destroy();
     this.weapons.clear();
     this.invaders.clear();
-    this.fires.clear();
     this.ducks.clear();
     this.duckWakes.clear();
   }

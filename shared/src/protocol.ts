@@ -9,7 +9,7 @@ import { LAG_COMP_MAX_MS } from './constants';
 import { sanitizeSkill } from './skills';
 import { WEAPONS } from './weapons';
 
-export const PROTOCOL_VERSION = 14;
+export const PROTOCOL_VERSION = 15;
 export const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const CODE_LENGTH = 4;
 export const MAX_NAME_LENGTH = 12;
@@ -42,7 +42,6 @@ export const ENT = {
   Crate: 10,
   Weapon: 11,
   Invader: 12,
-  Fire: 13,
   Duck: 14,
 } as const;
 
@@ -86,9 +85,7 @@ export const EV = {
   Mimic: 37,
   Crumble: 38,
   Slowmo: 39,
-  Fire: 40,
   Pulse: 41,
-  Perk: 42,
   Shove: 43,
   Quack: 44,
   DuckDown: 45,
@@ -158,9 +155,9 @@ export interface YouState {
   dashCd: number;
   dashMax: number;
   /**
-   * Effective movement speed divided by the skill's base speed. Perks,
-   * blessings and hazards change the server's speed, so prediction must apply
-   * the same factor or the local body snaps back on every snapshot.
+   * Effective movement speed divided by the skill's base speed. Blessings
+   * and hazards change the server's speed, so prediction must apply the same
+   * factor or the local body snaps back on every snapshot.
    */
   speedMul?: number;
   alive: boolean;
@@ -226,12 +223,9 @@ export interface ChoiceItem {
   desc: string;
   rarity: string;
   color: number;
-  /** Perk draft only: current stacks / cap, for the card footer. */
-  stacks?: number;
-  maxStacks?: number;
 }
 
-export type PvpPhase = 'intro' | 'fight' | 'sudden' | 'result' | 'draft' | 'matchEnd';
+export type PvpPhase = 'intro' | 'fight' | 'sudden' | 'result' | 'matchEnd';
 
 export interface PvpPlayerState {
   id: number;
@@ -240,18 +234,6 @@ export interface PvpPlayerState {
   alive: boolean;
   out: boolean;
   shield: boolean;
-  perks: string[];
-}
-
-export interface PvpDraftState {
-  /** Milliseconds left for the current picker. */
-  msLeft: number;
-  /** Pick order; index 0 picks first (last eliminated). */
-  order: number[];
-  /** Index into order of the player picking now. */
-  current: number;
-  /** Picks already made this draft. */
-  picked: number;
 }
 
 export interface PvpState {
@@ -266,7 +248,6 @@ export interface PvpState {
   crate: { state: 'idle' | 'tell' | 'ready'; inMs: number; x: number; y: number };
   players: PvpPlayerState[];
   elimination: number[];
-  draft: PvpDraftState | null;
   winnerId: number | null;
   slowmoMs: number;
   finalKill: { killer: number; victim: number; x: number; y: number } | null;
@@ -304,7 +285,7 @@ export type S2C =
   | { t: 'room'; room: RoomView; youId: number }
   | { t: 'start'; match: MatchStart }
   | { t: 'snap'; tick: number; ack: number; time: number; you: YouState; ents: Ent[]; ev: Ev[]; run?: RunState; pvp?: PvpState }
-  | { t: 'choices'; kind: 'weapon' | 'shrine' | 'perk'; items: ChoiceItem[] }
+  | { t: 'choices'; kind: 'weapon' | 'shrine'; items: ChoiceItem[] }
   | { t: 'pong'; ts: number; serverTime: number }
   | { t: 'err'; code: string; message: string }
   | { t: 'kick'; reason: string }

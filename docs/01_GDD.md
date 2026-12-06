@@ -31,8 +31,8 @@ last-second revive under boss fire. If a feature does not produce those moments,
 
 1. **Readable chaos.** Up to 6 players, 60+ projectiles, explosions and traps on one screen.
    Silhouettes, team colors, outline glow and audio priority keep it legible.
-2. **Movement is the skill.** Dash is the core verb: it dodges, repositions, shoves, and (with
-   perks) burns. Shooting is generous; *surviving* is the mastery curve.
+2. **Movement is the skill.** Dash is the core verb: it dodges, repositions and shoves.
+   Shooting is generous; *surviving* is the mastery curve.
 3. **Short runs, hard resets.** No meta-progression grind. A co-op run is 15 minutes. A PvP
    match is best-of-9 rounds. Everything resets, so a new player is never behind.
 4. **Zero broken assets.** Every sprite, tile, icon, particle and sound is generated from code
@@ -74,17 +74,15 @@ Lobby → Skill select → Dungeon floor (3×3 rooms)
 ### 2.2 Chaotic PvP Arena (2–6 players)
 
 ```
-Lobby → Arena vote → Round 1 → Perk draft (losers first) → Round 2 → ...
+Lobby → Arena vote → Round 1 → Round 2 → ...
    → First to 5 round wins → Slow-mo final kill → Match results
 ```
 
 - **Round:** 60 s normal, then Sudden Death. Last player standing wins the round. If the timer
   expires with 3+ alive, Sudden Death begins (not a draw).
 - **Scoring:** Round win = 1 point. First to 5 points wins the match. No respawns inside a round.
-- **Perk draft:** After every round, each player is dealt 3 random perk cards from a shared pool
-  and picks 1. **Pick order is reverse of round placement** (last eliminated picks first), so
-  losing players get the first look. Picks are simultaneous within a tier to keep it fast; a
-  12 s pick timer auto-selects.
+- **No passive perks:** Every round starts from the same base kit, so a player who is behind is
+  never out-stat-ed. Temporary power comes only from the crate's weapon at the arena center.
 - **Power crates:** One crate spawns at the arena center at round start and every 15 s after.
   Contents are announced 2 s before spawn by a pillar of light. 12% chance the crate is a
   **Mimic** that bites for 30 damage and releases a small shockwave.
@@ -94,8 +92,8 @@ Lobby → Arena vote → Round 1 → Perk draft (losers first) → Round 2 → .
 - **Slow-mo final kill:** When the killing blow lands on the second-to-last player, the world
   runs at 0.25× for 1.2 s real time, the camera zooms 1.35× toward the kill, and a white flash +
   kill banner plays. Inputs are ignored for the duration (spectacle, not advantage).
-- **Round flow:** 3 s "READY" countdown → fight → 2 s result banner → draft (if match not over)
-  → next round.
+- **Round flow:** 3 s "READY" countdown → fight → 2 s result banner → next round (if the match
+  is not over). There is no between-round pick screen.
 
 ---
 
@@ -165,33 +163,13 @@ any hit. No weapon may kill a full-HP player in under 0.55 s (TTK floor).
 
 ---
 
-## 5. PvP Perk Cards (16)
+## 5. No Passive Perks (PvP)
 
-Draft 3, pick 1. Perks stack only where stated; duplicates are removed from the pool. Perks
-reset every match. Perk effects are applied server-side from `/shared/perks.ts`.
-
-| # | Perk | Rarity | Effect |
-|---|---|---|---|
-| 1 | Bouncing Bullets | Common | Projectiles bounce once off walls (+35% range) |
-| 2 | Fire Dash Trail | Common | Dash leaves a 1.2 s flame trail, 8 dmg/s |
-| 3 | Drop Grenade on Death | Common | Death drops a live grenade (25 dmg, 70 px) |
-| 4 | Vampiric Hits | Rare | Heal 1.5 HP per bullet hit (cap 6 HP/s) |
-| 5 | Giant Knockback | Common | +80% knockback dealt, −10% knockback taken |
-| 6 | Glass Cannon | Rare | +30% damage dealt, −25% max HP |
-| 7 | Quick Feet | Common | +12% move speed, −20% dash cooldown |
-| 8 | Ricochet Rounds | Rare | Bullets that miss a player ricochet toward the nearest enemy once |
-| 9 | Second Wind | Epic | Once per round: survive a lethal hit at 1 HP + 0.8 s invulnerability |
-| 10 | Ammo Magnet | Common | Auto-collect pickups in 140 px; +1 ammo per pickup |
-| 11 | Bullet Time | Epic | 0.4 s of 40% slow on all enemies/projectiles after your dash |
-| 12 | Thorns | Rare | Reflect 30% of contact/melee damage |
-| 13 | Juggernaut | Rare | +35 max HP, −8% speed |
-| 14 | Phase Shift | Epic | Dash passes through players and projectiles (already i-frames; this adds wall-phase 1 tile) |
-| 15 | Lucky Shells | Common | 15% chance for a shot to deal double damage |
-| 16 | Berserker | Rare | Below 40% HP: +25% fire rate and +15% speed |
-
-**Draft UI rules:** 3 cards fanned center-screen, class-colored border, name + one-line effect,
-tap/click to pick, 12 s timer ring. Losers pick first (ordered by elimination time, descending).
-Picked cards are visible to all as small icons next to the scoreboard.
+PvP has no perk cards and no between-round draft. Every round begins with the same base body,
+skill and pistol; the only mid-round power spike is the weapon dropped by the center crate.
+This keeps rematches honest and makes the fight about aim, movement and positioning rather than
+about who accumulated more stats. Co-op keeps its per-floor shrine blessings (section 2.1); the
+two modes no longer share a passive-skill system.
 
 ---
 
@@ -337,7 +315,7 @@ projectile trails capped at 6 px. When >50 projectiles, trails disable automatic
 
 - **Cosmetics, not power.** Co-op gold buys in-run items only (weapons, heals, revive tokens).
   Nothing earned outside a match changes damage, speed or health.
-- **Perks** are per-match in PvP, per-floor in co-op (shrine blessings).
+- **Passive power** does not exist in PvP. Co-op blessings are per floor and reset with the run.
 - **Unlocks:** all 14 weapons and the base body are available from first launch. The seven
   cosmetic slots unlock across levels 1–16, so play earns style rather than stats.
 - **Player profile:** callsign, skill and layered look persist on the device. XP comes from
@@ -367,7 +345,6 @@ synthesized with the Web Audio API — no audio files. Full SFX list in `04_ART_
 |---|---|
 | Classes | 4 |
 | Weapons | 14 |
-| PvP perks | 16 |
 | PvP arenas | 2 |
 | Co-op floors | 3 themes × 9 rooms (procedural) |
 | Enemy types | 7 + 1 boss |

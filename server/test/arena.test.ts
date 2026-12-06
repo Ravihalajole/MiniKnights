@@ -153,15 +153,6 @@ describe('ArenaMatch — round and match flow', () => {
       expect(match.phase).toBe('result');
       match.step(ARENA.resultSeconds + 0.1);
       if (round < ARENA.firstTo) {
-        expect(match.phase).toBe('draft');
-        for (let pick = 0; pick < 4; pick++) {
-          const state = match.pvpFor(ps[0]!);
-          expect(state.draft).not.toBeNull();
-          const id = state.draft!.order[state.draft!.current]!;
-          const f = match.fighterById(id)!;
-          match.choose(f.p, 0);
-        }
-        match.step(DT);
         expect(match.phase).toBe('intro');
         match.skipIntro();
       }
@@ -181,32 +172,6 @@ describe('ArenaMatch — round and match flow', () => {
     expect(match.finalKill).not.toBeNull();
     match.step(ARENA.slowmoSeconds + 0.05);
     expect(match.slowmo).toBe(0);
-  });
-
-  it('orders the draft by reverse elimination (last out picks first)', () => {
-    const { match, ps } = four();
-    for (const id of [2, 3, 4]) {
-      const f = match.fighterById(id)!;
-      match.damage(f, 999, ps[0]!.id, f.p.body.x, f.p.body.y);
-    }
-    match.step(ARENA.resultSeconds + 0.1);
-    const draft = match.pvpFor(ps[0]!).draft;
-    expect(draft?.order).toEqual([4, 3, 2, 1]);
-    expect(draft?.current).toBe(0);
-  });
-
-  it('auto-picks the first card after 12 s so a sleeping phone cannot stall', () => {
-    const { match, ps } = four();
-    for (const id of [2, 3, 4]) {
-      const f = match.fighterById(id)!;
-      match.damage(f, 999, ps[0]!.id, f.p.body.x, f.p.body.y);
-    }
-    match.step(ARENA.resultSeconds + 0.1);
-    expect(match.phase).toBe('draft');
-    const before = match.pvpFor(ps[0]!).draft!.picked;
-    match.step(ARENA.draftSeconds + 0.1);
-    const after = match.pvpFor(ps[0]!).draft!.picked;
-    expect(after).toBeGreaterThan(before);
   });
 
   it('ends a round immediately when a player disconnects, and can finish 1v0', () => {

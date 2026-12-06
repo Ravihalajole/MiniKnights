@@ -83,7 +83,7 @@ export function touchDrops(host: ArenaHost, drops: WeaponDrop[]): void {
     }
     for (const f of host.fighters) {
       if (!f.alive || f.out) continue;
-      const range = f.perks.has('ammo_magnet') ? 140 : 26;
+      const range = 26;
       if (Math.hypot(f.p.body.x - d.x, f.p.body.y - d.y) > range) continue;
       grant(host, f, d.weaponId);
       drops.splice(i, 1);

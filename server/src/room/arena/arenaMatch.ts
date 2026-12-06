@@ -20,7 +20,6 @@ import {
   powerWeaponIndex,
   skillStats,
   stepBody,
-  type ChoiceItem,
   type DuckState,
   type Ent,
   type Ev,
@@ -34,9 +33,8 @@ import { Rng } from '@shared';
 import type { GameMatch } from '../gamematch';
 import { enqueueInput, takeInput, type InputCmd } from '../input';
 import type { PlayerEnt } from '../state';
-import { explode, resetBulletIds, stepBullets, stepFirePatches, tryFire } from './combat';
+import { resetBulletIds, stepBullets, tryFire } from './combat';
 import { makeCrate, stepCrate, touchCrate, touchDrops } from './crates';
-import { choosePerk, draftOrder, startDraft, stepDraft, takeDraftChoice, type Draft } from './draft';
 import {
   pulseAll,
   queueCrumble,
@@ -46,18 +44,8 @@ import {
   stepInvaders,
   type Crumble,
 } from './hazards';
-import {
-  applyPerk,
-  dashCdMul,
-  hasPerk,
-  knockbackDealt,
-  knockbackTaken,
-  perkCount,
-  recomputeMaxHp,
-  speedOf,
-} from './perks';
 import { makeFighter, resetBody, resetProps, spawnPoint } from './setup';
-import type { ArenaHost, Bullet, CrateState, Fighter, FirePatch, Invader, PropState, WeaponDrop } from './types';
+import type { ArenaHost, Bullet, CrateState, Fighter, Invader, PropState, WeaponDrop } from './types';
 
 const PISTOL = WEAPONS['pistol']!;
 
@@ -67,14 +55,6 @@ const PISTOL = WEAPONS['pistol']!;
  * the thumb lifts.
  */
 const FIRE_HOLD_SECONDS = 0.07;
-
-interface Grenade {
-  x: number;
-  y: number;
-  at: number;
-  owner: number;
-  damage: number;
-}
 
 export class ArenaMatch implements GameMatch, ArenaHost {
   readonly map: MapDef;
@@ -87,7 +67,6 @@ export class ArenaMatch implements GameMatch, ArenaHost {
   readonly fighters: Fighter[] = [];
   readonly bullets: Bullet[] = [];
   readonly props: PropState[];
-  readonly firePatches: FirePatch[] = [];
   readonly invaders: Invader[] = [];
   readonly weaponDrops: WeaponDrop[] = [];
   readonly fauna: readonly FaunaPath[];
@@ -103,12 +82,10 @@ export class ArenaMatch implements GameMatch, ArenaHost {
   slowmo = 0;
   finalKill: PvpState['finalKill'] = null;
   crate: CrateState;
-  draft: Draft | null = null;
   elimination: number[] = [];
   readonly rng: Rng;
   private readonly baseTiles: Uint8Array;
   private readonly crumble: Crumble[] = [];
-  private readonly grenades: Grenade[] = [];
   private suddenRing = 0;
   private monsterSpawned = false;
   private nextPulse = 0;
@@ -249,7 +226,7 @@ export class ArenaMatch implements GameMatch, ArenaHost {
     this.time += dt;
     this.tick++;
     this.slowmo = Math.max(0, this.slowmo - dt);
-    // Drain one input per fighter every tick, including intro/draft/result.
+    // Drain one input per fighter every tick, including intro/result.
     // The client keeps sending so the ack stays current; movement is simply
     // not applied outside a fight phase.
     for (const f of this.fighters) takeInput(f.p);
@@ -283,14 +260,7 @@ export class ArenaMatch implements GameMatch, ArenaHost {
       this.timer -= dt;
       if (this.timer <= 0) {
         if (this.pendingMatchEnd) this.finishMatch();
-        else this.beginDraft();
-      }
-      return;
-    }
-    if (this.phase === 'draft' && this.draft) {
-      if (stepDraft(this, this.draft, dt)) {
-        this.round++;
-        this.resetRound();
+        else this.resetRound();
       }
     }
   }
@@ -309,10 +279,8 @@ export class ArenaMatch implements GameMatch, ArenaHost {
     stepFauna(this, dt);
     this.applyDashShoves();
     stepBullets(this, dt);
-    stepFirePatches(this, dt);
     stepInvaders(this, dt);
     stepCrumble(this, this.map, this.crumble);
-    this.stepGrenades();
     for (const f of this.fighters) touchCrate(this, this.crate, f);
     touchDrops(this, this.weaponDrops);
     this.checkRoundEnd();
@@ -348,7 +316,6 @@ export class ArenaMatch implements GameMatch, ArenaHost {
 
   private stepFighter(f: Fighter, dt: number): void {
     f.fireCd = Math.max(0, f.fireCd - dt);
-    f.vampHeal = Math.max(0, f.vampHeal - dt * 6);
     if (f.reload > 0) {
       f.reload = Math.max(0, f.reload - dt);
       if (f.reload === 0) f.ammo = this.weaponOf(f).mag;
@@ -390,21 +357,11 @@ export class ArenaMatch implements GameMatch, ArenaHost {
     const move = cmd && fresh && !frozen
       ? { mx: cmd.mx, my: cmd.my, dash: (cmd.btn & BTN.DASH) !== 0 }
       : { mx: 0, my: 0, dash: false };
-    const phase = hasPerk(f, 'phase_shift');
-    const occupy = phase ? (x: number, y: number) => this.canPhase(x, y) : this.collision.canOccupy;
-    const speed = speedOf(f) * f.slowMul * (this.time < f.slowUntil ? 0.5 : 1);
-    const res = stepBody(f.p.body, move, dt, speed, occupy);
+    const speed = skillStats(f.p.skill).speed * f.slowMul * (this.time < f.slowUntil ? 0.5 : 1);
+    const res = stepBody(f.p.body, move, dt, speed, this.collision.canOccupy);
     if (res.dashStarted) {
-      f.p.body.dashCd *= dashCdMul(f);
       this.emit(EV.Dash, f.p.body.x, f.p.body.y, f.p.aim, f.p.id, 0);
-      if (hasPerk(f, 'fire_dash')) this.spawnFire(f);
-      if (hasPerk(f, 'bullet_time')) {
-        for (const o of this.fighters) if (o !== f && o.alive) this.slow(o, 0.4 * perkCount(f, 'bullet_time'));
-      }
       this.dashStarted.push(f);
-    }
-    if (phase && f.p.body.dashTime === 0 && this.collision.isSolidAt(f.p.body.x, f.p.body.y)) {
-      this.nudgeWalkable(f);
     }
     if ((res.blockedX || res.blockedY) && this.time - f.shoveAt < ARENA.wallSlamWindow && f.shoveBy > 0) {
       const by = this.fighterById(f.shoveBy);
@@ -432,7 +389,7 @@ export class ArenaMatch implements GameMatch, ArenaHost {
         const d = Math.hypot(ox, oy);
         if (d > 46) continue;
         if ((ox / (d || 1)) * dx + (oy / (d || 1)) * dy < 0.2) continue;
-        const power = ARENA.dashShove * knockbackDealt(dasher) * knockbackTaken(other);
+        const power = ARENA.dashShove;
         other.p.body.vx += dx * power;
         other.p.body.vy += dy * power;
         other.shoveBy = dasher.p.id;
@@ -453,44 +410,6 @@ export class ArenaMatch implements GameMatch, ArenaHost {
       }
     }
     this.dashStarted.length = 0;
-  }
-
-  private spawnFire(f: Fighter): void {
-    for (let i = 0; i < 3; i++) {
-      const t = i * 0.05;
-      this.firePatches.push({
-        x: f.p.body.x - f.p.body.dashDirX * i * 18,
-        y: f.p.body.y - f.p.body.dashDirY * i * 18,
-        until: this.time + 2 + t,
-        owner: f.p.id,
-      });
-    }
-  }
-
-  private canPhase(x: number, y: number): boolean {
-    if (x < TILE_SIZE || y < TILE_SIZE || x > this.map.width * TILE_SIZE - TILE_SIZE || y > this.map.height * TILE_SIZE - TILE_SIZE) {
-      return false;
-    }
-    for (const r of this.collision.solidRects) {
-      if (x > r.x - 8 && x < r.x + r.w + 8 && y > r.y - 8 && y < r.y + r.h + 8) return false;
-    }
-    return true;
-  }
-
-  private nudgeWalkable(f: Fighter): void {
-    for (let r = 1; r <= 5; r++) {
-      for (let dy = -r; dy <= r; dy++) {
-        for (let dx = -r; dx <= r; dx++) {
-          const x = f.p.body.x + dx * TILE_SIZE * 0.5;
-          const y = f.p.body.y + dy * TILE_SIZE * 0.5;
-          if (this.collision.canOccupy(x, y)) {
-            f.p.body.x = x;
-            f.p.body.y = y;
-            return;
-          }
-        }
-      }
-    }
   }
 
   /**
@@ -514,27 +433,14 @@ export class ArenaMatch implements GameMatch, ArenaHost {
 
   damage(f: Fighter, amount: number, sourceId: number, x: number, y: number, contact = false): void {
     if (!f.alive || f.out || f.shield > 0) return;
-    let dmg = amount;
-    if (contact && sourceId !== f.p.id && hasPerk(f, 'thorns')) {
-      const src = this.fighterById(sourceId);
-      if (src && src.alive) {
-        this.damage(src, amount * 0.3 * perkCount(f, 'thorns'), f.p.id, src.p.body.x, src.p.body.y, false);
-      }
-    }
-    if (hasPerk(f, 'berserker')) dmg *= 1;
-    f.p.hp = Math.max(0, f.p.hp - dmg);
+    void contact;
+    f.p.hp = Math.max(0, f.p.hp - amount);
     f.lastHitBy = sourceId;
     f.lastHitAt = this.time;
     // Taking a hit rustles the bush and exposes the target briefly.
     f.revealUntil = this.time + BUSH_REVEAL_TIME;
-    this.emit(EV.Hit, x, y, dmg, f.p.id, sourceId);
+    this.emit(EV.Hit, x, y, amount, f.p.id, sourceId);
     if (f.p.hp > 0) return;
-    if (hasPerk(f, 'second_wind') && !f.secondWindUsed) {
-      f.secondWindUsed = true;
-      f.p.hp = 1;
-      this.emit(EV.Respawn, f.p.body.x, f.p.body.y, 0, f.p.id, 0);
-      return;
-    }
     this.eliminate(f, sourceId);
   }
 
@@ -549,15 +455,6 @@ export class ArenaMatch implements GameMatch, ArenaHost {
     const killer = sourceId > 0 && sourceId !== f.p.id ? this.fighterById(sourceId) : null;
     if (killer) killer.kills++;
     this.emit(EV.Kill, f.p.body.x, f.p.body.y, sourceId, f.p.id, 0);
-    if (hasPerk(f, 'death_grenade')) {
-      this.grenades.push({
-        x: f.p.body.x,
-        y: f.p.body.y,
-        at: this.time + 0.6,
-        owner: f.p.id,
-        damage: 45 * perkCount(f, 'death_grenade'),
-      });
-    }
     const alive = this.aliveFighters();
     if (alive.length === 1) {
       this.slowmo = ARENA.slowmoSeconds;
@@ -567,23 +464,13 @@ export class ArenaMatch implements GameMatch, ArenaHost {
     if (alive.length <= 1) this.endRound();
   }
 
-  private stepGrenades(): void {
-    for (let i = this.grenades.length - 1; i >= 0; i--) {
-      const g = this.grenades[i]!;
-      if (this.time < g.at) continue;
-      this.grenades.splice(i, 1);
-      this.emit(EV.Explosion, g.x, g.y, 90, 0, g.owner);
-      explode(this, g.x, g.y, 90, g.damage, g.owner);
-    }
-  }
-
   private checkRoundEnd(): void {
     if (this.phase !== 'fight' && this.phase !== 'sudden') return;
     if (this.aliveFighters().length <= 1) this.endRound();
   }
 
   private endRound(): void {
-    if (this.phase === 'result' || this.phase === 'matchEnd' || this.phase === 'draft') return;
+    if (this.phase === 'result' || this.phase === 'matchEnd') return;
     const alive = this.aliveFighters();
     const winner = alive.length === 1 ? alive[0]! : null;
     if (winner) {
@@ -601,21 +488,13 @@ export class ArenaMatch implements GameMatch, ArenaHost {
   private finishMatch(): void {
     this.finishedMatch = true;
     this.phase = 'matchEnd';
-    this.draft = null;
     const best = [...this.fighters].sort((a, b) => b.score - a.score)[0];
     this.winnerId = best?.p.id ?? null;
     this.emit(EV.Victory, 0, 0, this.winnerId ?? 0, best?.score ?? 0, 0);
   }
 
-  private beginDraft(): void {
-    const alive = this.aliveFighters().map((f) => f.p.id);
-    const order = draftOrder(this.elimination, alive);
-    this.draft = startDraft(this, order);
-    this.phase = 'draft';
-    this.timer = 0;
-  }
-
   private resetRound(): void {
+    this.round++;
     this.map.tiles.set(this.baseTiles);
     this.phase = 'intro';
     this.timer = ARENA.introSeconds;
@@ -630,11 +509,8 @@ export class ArenaMatch implements GameMatch, ArenaHost {
     this.winnerId = null;
     this.finalKill = null;
     this.bullets.length = 0;
-    this.firePatches.length = 0;
     this.invaders.length = 0;
     this.weaponDrops.length = 0;
-    this.grenades.length = 0;
-    this.draft = null;
     this.crate = makeCrate(this.center, this.rng);
     resetDuckStates(this.duckStates);
     this.introGate = ARENA.introWaitSeconds;
@@ -650,7 +526,6 @@ export class ArenaMatch implements GameMatch, ArenaHost {
         f.p.alive = false;
         return;
       }
-      recomputeMaxHp(f);
       const spawn = spawnPoint(this.map, this.collision, i, this.round);
       resetBody(f, spawn);
       f.revealUntil = 0;
@@ -692,30 +567,6 @@ export class ArenaMatch implements GameMatch, ArenaHost {
     }
   }
 
-  takeChoices(): { playerId: number; kind: 'perk'; items: ChoiceItem[] }[] {
-    if (!this.draft) return [];
-    const pending = takeDraftChoice(this.draft);
-    if (!pending) return [];
-    return [
-      {
-        playerId: pending.playerId,
-        kind: 'perk',
-        items: pending.items.map((p) => ({
-          id: p.id,
-          name: p.name,
-          desc: p.effect,
-          rarity: p.rarity,
-          color: 0xd7dee8,
-        })),
-      },
-    ];
-  }
-
-  choose(p: PlayerEnt, index: number): void {
-    if (this.phase !== 'draft' || !this.draft) return;
-    choosePerk(this, this.draft, p.id, index);
-  }
-
   pvpFor(_p: PlayerEnt): PvpState {
     const alive = this.aliveFighters().length;
     const fightTime = this.phase === 'fight' || this.phase === 'sudden'
@@ -740,17 +591,8 @@ export class ArenaMatch implements GameMatch, ArenaHost {
         alive: f.alive,
         out: f.out,
         shield: f.shield > 0,
-        perks: [...f.perks.keys()],
       })),
       elimination: this.elimination,
-      draft: this.draft && this.phase === 'draft'
-        ? {
-            msLeft: Math.max(0, Math.round(this.draft.timer * 1000)),
-            order: this.draft.order,
-            current: this.draft.current,
-            picked: this.draft.picked,
-          }
-        : null,
       winnerId: this.winnerId,
       slowmoMs: Math.round(this.slowmo * 1000),
       finalKill: this.finalKill,
@@ -851,10 +693,6 @@ export class ArenaMatch implements GameMatch, ArenaHost {
         ),
       );
     }
-    for (let i = 0; i < this.firePatches.length; i++) {
-      const p = this.firePatches[i]!;
-      out.push(makeEnt(6000 + i, ENT.Fire, p.x, p.y, 0, 0, 0, 0, 0, 0, 0, 0));
-    }
     return out;
   }
 
@@ -888,7 +726,7 @@ export class ArenaMatch implements GameMatch, ArenaHost {
       reloadMs: Math.round(f.reload * 1000),
     };
     const baseSpeed = skillStats(f.p.skill).speed;
-    const effectiveSpeed = speedOf(f) * f.slowMul * (this.time < f.slowUntil ? 0.5 : 1);
+    const effectiveSpeed = baseSpeed * f.slowMul * (this.time < f.slowUntil ? 0.5 : 1);
     return {
       id: f.p.id,
       hp: Math.round(f.p.hp),
@@ -921,12 +759,6 @@ export class ArenaMatch implements GameMatch, ArenaHost {
     return this.bullets.length;
   }
 
-  /** Test/debug helper: grant a perk outside the draft. */
-  grantPerk(id: number, perk: string): boolean {
-    const f = this.fighterById(id);
-    return f ? applyPerk(f, perk) : false;
-  }
-
   /** Test/debug helper: advance straight to the fight phase. */
   skipIntro(): void {
     this.phase = 'fight';
@@ -944,9 +776,4 @@ export class ArenaMatch implements GameMatch, ArenaHost {
     }
   }
 
-  get activePerks(): Map<number, Map<string, number>> {
-    const m = new Map<number, Map<string, number>>();
-    for (const f of this.fighters) m.set(f.p.id, new Map(f.perks));
-    return m;
-  }
 }

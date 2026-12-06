@@ -6,7 +6,6 @@ export * from './collision';
 export * from './character';
 export * from './skills';
 export * from './weapons';
-export * from './perks';
 export * from './arena';
 export * from './sim/movement';
 export * from './maps/tiles';

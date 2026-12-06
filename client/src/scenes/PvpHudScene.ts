@@ -1,13 +1,5 @@
 import Phaser from 'phaser';
-import {
-  ARENA,
-  PERKS,
-  VIEW_H,
-  VIEW_W,
-  perkRarityColor,
-  type ChoiceItem,
-  type PvpState,
-} from '@shared';
+import { ARENA, VIEW_H, VIEW_W, type PvpState } from '@shared';
 import { C, css } from '../art/palette';
 import { PvpRadar, RADAR_MARGIN, RADAR_W } from '../game/PvpRadar';
 import { session } from '../net/Session';
@@ -16,9 +8,9 @@ import { NetHudScene } from './NetHudScene';
 import { uiRight, uiWidth } from '../view';
 
 /**
- * PvP overlay: round scoreboard, round/sudden-death banners, the perk draft
- * and the end-of-match rematch panel. Base vitals and touch controls come
- * from NetHudScene.
+ * PvP overlay: round scoreboard, round/sudden-death banners and the
+ * end-of-match rematch panel. Base vitals and touch controls come from
+ * NetHudScene.
  */
 export class PvpHudScene extends NetHudScene {
   private scoreTexts: Phaser.GameObjects.Text[] = [];
@@ -26,12 +18,7 @@ export class PvpHudScene extends NetHudScene {
   private timerText!: Phaser.GameObjects.Text;
   private banner!: Phaser.GameObjects.Text;
   private bannerSub!: Phaser.GameObjects.Text;
-  private perkKey = '';
-  private perkIcons: Phaser.GameObjects.Container | null = null;
   private crateText!: Phaser.GameObjects.Text;
-  private draftKey = '';
-  private draftBox: Phaser.GameObjects.Container | null = null;
-  private draftBar!: Phaser.GameObjects.Graphics;
   private resultBox: Phaser.GameObjects.Container | null = null;
   private resultFor: number | null = null;
   private radar!: PvpRadar;
@@ -46,11 +33,7 @@ export class PvpHudScene extends NetHudScene {
   override create(): void {
     this.scoreTexts = [];
     this.resultBox = null;
-    this.perkIcons = null;
-    this.draftBox = null;
     super.create();
-    this.perkKey = '';
-    this.draftKey = '';
     this.resultFor = null;
     panel(this, 304, 12, 500, 58, C.ink, 0.78);
     for (let i = 0; i < 6; i++) {
@@ -119,7 +102,6 @@ export class PvpHudScene extends NetHudScene {
       .setVisible(false);
     this.fightFlashUntil = 0;
     this.lastPhase = 'intro';
-    this.draftBar = this.add.graphics().setDepth(955);
     this.radar = new PvpRadar(
       this,
       this.gameScene.currentMap(),
@@ -149,7 +131,6 @@ export class PvpHudScene extends NetHudScene {
     this.updateScores(pvp);
     this.updateBanners(pvp);
     this.updateCountdown(pvp);
-    this.updateDraft(pvp);
   }
 
   /** 3-2-1 on the intro, then a brief FIGHT! flash as the round opens. */
@@ -190,38 +171,6 @@ export class PvpHudScene extends NetHudScene {
         .setColor(css(p.out ? C.steel : !p.alive ? C.blood : p.id === this.gameScene.playerId ? C.gold : C.bone))
         .setAlpha(p.out ? 0.45 : 1);
     });
-    const me = pvp.players.find((p) => p.id === this.gameScene.playerId);
-    const perks = me?.perks ?? [];
-    const key = perks.join(',');
-    if (key !== this.perkKey) {
-      this.perkKey = key;
-      this.buildPerkIcons(perks);
-    }
-  }
-
-  /** Rarity-coloured chips: one letter per perk, capped at 8 visible stacks. */
-  private buildPerkIcons(perks: string[]): void {
-    this.perkIcons?.destroy(true);
-    const box = this.add.container(20, 92).setDepth(930);
-    this.perkIcons = box;
-    perks.slice(0, 8).forEach((id, i) => {
-      const perk = PERKS[id];
-      if (!perk) return;
-      const color = perkRarityColor(perk.rarity);
-      const x = i * 17;
-      const g = this.add.graphics();
-      g.fillStyle(C.void, 0.8).fillRoundedRect(x, 0, 15, 15, 3);
-      g.lineStyle(1, color, 0.95).strokeRoundedRect(x, 0, 15, 15, 3);
-      g.fillStyle(color, 0.22).fillRoundedRect(x + 1, 1, 13, 13, 2);
-      const letter = this.add
-        .text(x + 7.5, 7.5, id.slice(0, 1).toUpperCase(), {
-          fontFamily: 'monospace',
-          fontSize: '9px',
-          color: css(color),
-        })
-        .setOrigin(0.5);
-      box.add([g, letter]);
-    });
   }
 
   private updateBanners(pvp: PvpState): void {
@@ -233,9 +182,6 @@ export class PvpHudScene extends NetHudScene {
     } else if (pvp.phase === 'result') {
       this.timerText.setText('ROUND OVER');
       this.timerText.setColor(css(C.gold));
-    } else if (pvp.phase === 'draft') {
-      this.timerText.setText('PERK DRAFT');
-      this.timerText.setColor(css(C.ice));
     } else {
       this.timerText.setText('');
     }
@@ -280,110 +226,6 @@ export class PvpHudScene extends NetHudScene {
 
   private nameOf(id: number): string {
     return this.gameScene.pvp?.players.find((p) => p.id === id)?.name ?? `P${id}`;
-  }
-
-  private updateDraft(pvp: PvpState): void {
-    const g = this.gameScene;
-    const draft = pvp.draft;
-    const picker = draft ? draft.order[draft.current] ?? -1 : -1;
-    const mine = picker === g.playerId;
-    const choice = mine && g.choice?.kind === 'perk' ? g.choice : null;
-    const key = draft ? `${pvp.round}:${draft.current}:${picker}:${choice?.items.map((i) => i.id).join(',') ?? ''}` : '';
-    if (key !== this.draftKey) {
-      this.draftKey = key;
-      this.draftBox?.destroy(true);
-      this.draftBox = null;
-      if (draft) this.draftBox = this.buildDraft(picker, mine, choice, draft.msLeft);
-    }
-    this.draftBar.clear();
-    if (!draft) return;
-    const pct = Phaser.Math.Clamp(draft.msLeft / 12000, 0, 1);
-    this.draftBar.fillStyle(C.void, 0.85);
-    this.draftBar.fillRect(352, 414, 320, 6);
-    this.draftBar.fillStyle(mine ? C.ice : C.steel, 0.95);
-    this.draftBar.fillRect(352, 414, 320 * pct, 6);
-  }
-
-  private buildDraft(
-    picker: number,
-    mine: boolean,
-    choice: { items: ChoiceItem[] } | null,
-    msLeft: number,
-  ): Phaser.GameObjects.Container {
-    const box = this.add.container(0, 0).setDepth(950);
-    box.add(panel(this, 192, 116, 640, 312, C.ink, 0.94));
-    box.add(
-      label(this, VIEW_W / 2, 130, 'PERK DRAFT', {
-        size: 16,
-        color: C.gold,
-        bold: true,
-        align: 'center',
-        letterSpacing: 4,
-      }).setOrigin(0.5, 0),
-    );
-    box.add(
-      label(this, VIEW_W / 2, 154, mine ? 'PICK ONE — FIRST PICK GOES TO THE LAST ELIMINATED' : `${this.nameOf(picker).toUpperCase()} IS PICKING…`, {
-        size: 9,
-        color: C.silver,
-        align: 'center',
-      }).setOrigin(0.5, 0),
-    );
-    if (mine && choice) {
-      choice.items.forEach((item, i) => {
-        const x = 214 + i * 202;
-        const y = 182;
-        const w = 188;
-        const h = 196;
-        const accent = perkRarityColor(item.rarity as 'common' | 'rare' | 'epic');
-        const g = this.add.graphics();
-        g.fillStyle(C.void, 0.95);
-        g.fillRect(x, y, w, h);
-        g.lineStyle(2, accent, 0.9);
-        g.strokeRect(x + 1, y + 1, w - 2, h - 2);
-        g.fillStyle(accent, 0.1);
-        g.fillRect(x + 4, y + 4, w - 8, 42);
-        box.add(g);
-        box.add(label(this, x + 12, y + 12, item.rarity.toUpperCase(), { size: 8, color: accent, letterSpacing: 2 }));
-        box.add(
-          label(this, x + 12, y + 54, item.name.toUpperCase(), {
-            size: 13,
-            color: C.bone,
-            bold: true,
-          }).setWordWrapWidth(w - 24),
-        );
-        box.add(
-          label(this, x + 12, y + 96, item.desc, { size: 10, color: C.silver }).setWordWrapWidth(w - 24),
-        );
-        if (item.maxStacks && item.maxStacks > 1) {
-          box.add(label(this, x + 12, y + h - 24, `STACKS ${item.stacks ?? 0} / ${item.maxStacks}`, {
-            size: 8,
-            color: C.steel,
-          }));
-        }
-        const zone = this.add.zone(x, y, w, h).setOrigin(0, 0).setInteractive({ useHandCursor: true });
-        zone.on('pointerover', () => g.lineStyle(3, C.white, 1).strokeRect(x + 1, y + 1, w - 2, h - 2));
-        zone.on('pointerout', () => g.lineStyle(2, accent, 0.9).strokeRect(x + 1, y + 1, w - 2, h - 2));
-        zone.on('pointerdown', () => this.gameScene.choosePerk(i));
-        box.add(zone);
-      });
-    } else {
-      box.add(
-        label(this, VIEW_W / 2, 250, 'EVERYONE PICKS ONE PERK BETWEEN ROUNDS', {
-          size: 11,
-          color: C.steel,
-          align: 'center',
-        }).setOrigin(0.5),
-      );
-      box.add(
-        label(this, VIEW_W / 2, 286, `${Math.ceil(msLeft / 1000)}s`, {
-          size: 26,
-          color: C.bone,
-          bold: true,
-          align: 'center',
-        }).setOrigin(0.5),
-      );
-    }
-    return box;
   }
 
   private updateResult(): void {

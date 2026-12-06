@@ -17,10 +17,8 @@ export const ARENA = {
    * without it means it drops in after the shields are gone.
    */
   introWaitSeconds: 8,
-  /** Result banner before the draft / next round. */
+  /** Result banner before the next round. */
   resultSeconds: 2.5,
-  /** Per-tier perk pick time. */
-  draftSeconds: 12,
   spawnShieldSeconds: 3,
 
   /** One power crate at the centre, announced 2 s early. */

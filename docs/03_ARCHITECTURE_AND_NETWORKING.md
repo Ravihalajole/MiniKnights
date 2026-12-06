@@ -34,7 +34,7 @@
 │                                        ├─ MatchState (authoritative)     │
 │                                        ├─ Systems: movement, combat,     │
 │                                        │   ai, traps, loot, rounds,      │
-│                                        │   perks, boss, suddenDeath      │
+│                                        │   boss, suddenDeath             │
 │                                        └─ SnapshotEncoder (15 Hz)        │
 │  shared/ ←── same constants, types, map data, pure helpers ──→ client    │
 └──────────────────────────────────────────────────────────────────────────┘
@@ -64,7 +64,6 @@ MiniKnights/
 │   │   ├── character.ts        # one base body + 7-slot look catalog
 │   │   ├── skills.ts           # 4 skill loadouts + base stat modifiers
 │   │   ├── weapons.ts          # 14 weapons
-│   │   ├── perks.ts            # 16 perks
 │   │   ├── enemies.ts          # enemy archetypes
 │   │   ├── maps/
 │   │   │   ├── types.ts        # TileMap, RoomDef, PropDef
@@ -96,13 +95,11 @@ MiniKnights/
 │   │   │   ├── input.ts        # input validation/clamping
 │   │   │   ├── match.ts        # Phase 3 match container (legacy tests)
 │   │   │   ├── arena/          # Phase 5 PvP, one concern per file
-│   │   │   │   ├── arenaMatch.ts  # round/match/draft/sudden-death state machine
+│   │   │   │   ├── arenaMatch.ts  # round/match/sudden-death state machine
 │   │   │   │   ├── setup.ts       # spawns, shields, fighters, weapon reset
-│   │   │   │   ├── combat.ts      # firing, bullets, knockback, props, fire
+│   │   │   │   ├── combat.ts      # firing, bullets, knockback, props, explosions
 │   │   │   │   ├── hazards.ts     # crumble, lava/spikes/pads/teleport, invaders
 │   │   │   │   ├── crates.ts      # crate tell/ready/mimic, weapon drops
-│   │   │   │   ├── draft.ts       # reverse-elimination perk draft
-│   │   │   │   ├── perks.ts       # perk math, caps, draft pool
 │   │   │   │   └── types.ts       # Fighter/ArenaHost contracts
 │   │   │   ├── coop/           # Phase 4 dungeon run (boss, waves, loot)
 │   │   │   ├── systems/
@@ -139,7 +136,7 @@ MiniKnights/
 │   │   │   ├── HudScene.ts     # overlay UI
 │   │   │   ├── NetGameScene.ts # LAN PvP/co-op match scene (prediction, events, slow-mo)
 │   │   │   ├── NetHudScene.ts  # vitals + touch overlay shared by both modes
-│   │   │   ├── PvpHudScene.ts  # score pips, round timer, draft cards, results
+│   │   │   ├── PvpHudScene.ts  # score pips, round timer, banners, results
 │   │   │   ├── CoopHudScene.ts # dungeon HUD (floor, blessings, revive)
 │   │   │   ├── ResultsScene.ts
 │   │   │   └── SandboxScene.ts # Phase 2 offline arena
@@ -267,7 +264,7 @@ function frame() {
 5. Step props (traps, barrels fuses, crumbling tiles), loot, pickups.
 6. Resolve explosions (queue, chain reactions with depth cap 6).
 7. Apply damage events, deaths, downs/revives, kill credit.
-8. Mode logic: waves, room clear, round timer, sudden death, draft transitions.
+8. Mode logic: waves, room clear, round timer, sudden death, round transitions.
 9. Increment tick; encode a snapshot every tick in PvP (30 Hz) and every 2nd tick in co-op (15 Hz); broadcast.
 10. Telemetry sample every 30 ticks.
 
@@ -358,7 +355,7 @@ type C2S =
   | { t: 'swap';   slot: 0 | 1 }
   | { t: 'ping';   ts: number }
   | { t: 'kick';   playerId: number }
-  | { t: 'choose'; index: number }        // weapon/shrine pickup or perk card
+  | { t: 'choose'; index: number }        // weapon/shrine pickup choice
   | { t: 'vote';   arenaId: string }      // PvP lobby arena vote
   | { t: 'rematch' }                      // host only, after matchEnd
   | { t: 'leave' };
@@ -383,7 +380,7 @@ type S2C =
   | { t: 'start';   match: MatchStart }
   | { t: 'snap';    tick: number; ack: number; time: number; you: YouState; ents: Ent[]; ev: Ev[];
                     run?: RunState; pvp?: PvpState }
-  | { t: 'choices'; kind: 'weapon' | 'shrine' | 'perk'; items: ChoiceItem[] }
+  | { t: 'choices'; kind: 'weapon' | 'shrine'; items: ChoiceItem[] }
   | { t: 'matchEnd'; winnerId: number | null;
                     stats: { id: number; name: string; kills: number; deaths: number }[] }
   | { t: 'pong';    ts: number; serverTime: number }
@@ -409,15 +406,14 @@ interface MatchStart {
 }
 interface YouState {
   id: number; hp: number; maxHp: number; weapons: [WeaponState, WeaponState]; active: 0|1;
-  dashCd: number; dashMax: number; alive: boolean; downed: boolean; perks: string[];
+  dashCd: number; dashMax: number; alive: boolean; downed: boolean;
 }
 interface WeaponState { id: string; ammo: number; reserve: number; reloading: boolean; reloadMs: number; mag?: number }
 ```
 
-PvP state rides in every snapshot (`pvp`): round, phase (`intro`/`fight`/`sudden`/`result`/`draft`),
-timer, crate state, per-player score/alive/perks, elimination order, the active draft hand and the
-final-kill freeze. The perk draft reuses `choices` with `kind: 'perk'`, sent only to the current
-picker, so no card list leaks to players who are not choosing.
+PvP state rides in every snapshot (`pvp`): round, phase (`intro`/`fight`/`sudden`/`result`),
+timer, crate state, per-player score/alive/shield, elimination order, round winner and the
+final-kill freeze. No passive stat or perk list is sent because no such state exists in PvP.
 
 ### 4.4 Entity tuple
 
@@ -448,7 +444,7 @@ type Ev = [EvKind, number, number, number, number, number];
 enum EvKind {
   Shot=1, Hit=2, Kill=3, Explosion=4, CrateBreak=5, Pickup=6, Dash=7,
   Reload=8, TrapFire=9, BarrelChain=10, RoundStart=11, RoundEnd=12,
-  PerkPicked=13, BossPhase=14, SlowMo=15, Revive=16, Down=17, Spawn=18,
+  BossPhase=14, SlowMo=15, Revive=16, Down=17, Spawn=18,
   Mimic=19, SuddenDeath=20, Crumbling=21, ShieldBreak=22, Skill=23
 }
 ```
@@ -461,7 +457,7 @@ Events are sent once and are safe to drop. The client must never derive HP from 
 - `code`: exactly 4 chars from `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (no I/O/0/1).
 - `look`: must re-encode exactly to the same 32-bit value (every slot in range).
 - `skill`: sanitised to a valid `SKILLS` index (falls back to 0).
-- `mapId`, `perkId`, `weaponId`: must exist in shared registries.
+- `mapId`, `weaponId`: must exist in shared registries.
 - `mx,my,ax,ay`: finite, clamped to [−1,1]; zero-length aim allowed.
 - `seq`: must be > last processed seq (else ignored, not an error).
 - `btn`: unknown bits masked off.
@@ -500,7 +496,7 @@ onSnapshot(snap):
   else: predicted = replay; log WARN_PREDICTION_SNAP
 ```
 
-- Perks, blessings and hazard slows change the authoritative speed. `YouState.speedMul` carries
+- Blessings and hazard slows change the authoritative speed. `YouState.speedMul` carries
   the effective factor so the client predicts at the same pace instead of rubber-banding.
 - Residual corrections are drawn as a decaying visual offset (`renderX`/`renderY`), so a few
   pixels of reconciliation error glide out over ~50 ms instead of snapping. Corrections larger
@@ -572,13 +568,13 @@ rot = lerpAngle(A.rot, B.rot, alpha)
   local knight snapping backwards on every burst.
 - The queue is capped at 8. On overflow the oldest commands are discarded and acknowledged, so
   the client stops replaying them; the next snapshot corrects the missing step.
-- Inputs are still drained during intro, draft, result and downed states, so acks stay current
+- Inputs are still drained during intro, result and downed states, so acks stay current
   and the queue cannot accumulate stale movement.
 - If no input arrives for 500 ms, the player decelerates to idle; 10 s → disconnect.
 
 ### 5.6 Reconciliation of non-movement state
 
-HP, ammo, cooldowns, perks, gold, score: **server only**. Client displays `YouState` directly
+HP, ammo, cooldowns, gold, score: **server only**. Client displays `YouState` directly
 with local cosmetic smoothing (HP bar lerps, ammo counts snap). No client-side damage prediction.
 
 ### 5.7 Disconnect / reconnect
@@ -634,10 +630,10 @@ faction, enemies, props with `blocksBullets`, and walls.
 ```
 DamageEvent { target, source, amount, type, knockback, flags }
  → immunity/i-frame check
- → armor/shield/perk modifiers (server)
+ → armor/shield modifiers (server)
  → apply HP, clamp
  → emit Hit event, spawn damage number data
- → if hp <= 0: death/down, kill credit, on-death perks, loot drop
+ → if hp <= 0: death/down, kill credit, loot drop
 ```
 
 Damage is batched per tick and applied in deterministic order (entity id ascending) so
@@ -654,8 +650,8 @@ fairness, not hostility.
 `ArenaMatch` (server) owns the whole match state machine and mutates its own copy of the map:
 
 - **Phases:** `intro` (3 s, spawn shields) → `fight` (60 s) → `sudden` → `result` (2.5 s) →
-  `draft` (12 s per picker) → next round. First to 5 round wins takes the match; a disconnect
-  ends the current round immediately and can finish the match 1v0.
+  next round. First to 5 round wins takes the match; a disconnect ends the current round
+  immediately and can finish the match 1v0. There is no between-round pick phase.
 - **Crates:** one pedestal at the map centre. 2 s tell, 15 s ready, 12% mimic. A normal crate
   drops an epic power weapon; a mimic bites for 30 HP, shocks nearby players and still drops.
 - **Dash shove:** a dashing fighter pushes a nearby fighter with 420 impulse. If the victim hits
@@ -664,15 +660,12 @@ fairness, not hostility.
 - **Sudden Death:** at 60 s the outer ring telegraphs for 1 s then turns to lava, ring by ring;
   at 75 s three invaders spawn at the centre; from 110 s a 10-damage pulse hits everyone every
   5 s. The server only sends tile coordinates in events; clients repaint the same tiles.
-- **Perk draft:** reverse elimination order (last out picks first, round winner last), three
-  unique cards per hand, 12 s auto-pick, stack caps enforced server-side. `choices` is sent only
-  to the picker.
 - **Final kill:** when one fighter remains, the server freezes inputs for 1.2 s and emits
   `EV.Slowmo`; clients run their presentation clock at 0.25× with a 1.35× zoom, white flash and
   a pitch-shifted stinger, then show the round result.
 
 The client keeps the arena map in `ArenaView` (static tiles, props, in-place `setTile` and
-`breakProp`), draws dynamic objects in `ArenaEntities` (crate, weapon drops, invaders, fire,
+`breakProp`), draws dynamic objects in `ArenaEntities` (crate, weapon drops, invaders,
 crumble telegraph) and puts PvP UI in `PvpHudScene` on top of `NetHudScene`.
 
 ---
@@ -794,8 +787,8 @@ bundle), `npx cap sync android` and `./gradlew assembleDebug`, then uploads
 | Lobby integration | node ws bots | create/join/ready/start/kick |
 | Reconnect | bot kill/resume | control restored <2 s |
 | Soak (PvP transport) | 6 bots 10 min per phase gate, 60 min in Phase 6 | tick p95 <8 ms, growth <20 MB, ≤120 KB/s |
-| PvP arena tests | Vitest on `ArenaMatch` + perk/weapon matrix | rounds, draft, crates, hazards, TTK, 16 perks × 14 weapons |
-| PvP flow | node ws bots | vote → start → rounds → draft → matchEnd → rematch |
+| PvP arena tests | Vitest on `ArenaMatch` + weapon matrix | rounds, crates, hazards, TTK, 14 weapons |
+| PvP flow | node ws bots | vote → start → rounds → matchEnd → rematch |
 | Room lifecycle | Vitest | host migration, token rebind, vote/rematch guards |
 | Quality tiers | Vitest | `?perf=` override, low tier cheaper lighting/particles, no shadows/casings |
 | Co-op soak | 4 bots 15 min, 100 ms RTT, 5% loss | 0 desyncs, 0 loot violations, all rooms, boss phases 1–3 |

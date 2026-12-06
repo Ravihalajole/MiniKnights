@@ -14,13 +14,6 @@ import {
   type WeaponDef,
 } from '@shared';
 import { segmentCircle, segmentRect } from '../match';
-import {
-  damageMul,
-  fireRateMul,
-  hasPerk,
-  knockbackDealt,
-  perkCount,
-} from './perks';
 import type { ArenaHost, Bullet, Fighter, PropState } from './types';
 
 let nextBulletId = 5000;
@@ -36,7 +29,7 @@ function inShield(f: Fighter): boolean {
 export function tryFire(host: ArenaHost, f: Fighter): void {
   if (f.fireCd > 0 || f.reload > 0 || f.ammo <= 0 || !f.alive || f.out) return;
   const w = host.weaponOf(f);
-  f.fireCd = 1 / (w.fireRate * fireRateMul(f));
+  f.fireCd = 1 / w.fireRate;
   f.ammo--;
   const rng = host.rng;
   const shots = w.pellets;
@@ -45,7 +38,6 @@ export function tryFire(host: ArenaHost, f: Fighter): void {
     const angle = f.p.aim + spread;
     const x = f.p.body.x + Math.cos(angle) * 15;
     const y = f.p.body.y + Math.sin(angle) * 15;
-    const lucky = hasPerk(f, 'lucky_shells') && rng.chance(0.15);
     if (host.bullets.length >= MAX_PROJECTILES) host.bullets.shift();
     host.bullets.push({
       id: nextBulletId++,
@@ -55,11 +47,10 @@ export function tryFire(host: ArenaHost, f: Fighter): void {
       vx: Math.cos(angle) * w.projectileSpeed,
       vy: Math.sin(angle) * w.projectileSpeed,
       life: w.range / w.projectileSpeed,
-      damage: w.damage * damageMul(f) * (lucky ? 2 : 1),
-      knockback: w.knockback * knockbackDealt(f),
-      bounces: hasPerk(f, 'bouncing_bullets') ? Math.max(1, w.bounce ?? 0) : w.bounce ?? 0,
+      damage: w.damage,
+      knockback: w.knockback,
+      bounces: w.bounce ?? 0,
       pierce: w.pierce ?? 0,
-      ricochet: hasPerk(f, 'ricochet'),
       color: w.color,
       lag: f.p.lagMs,
     });
@@ -74,27 +65,6 @@ function reflect(b: Bullet, nx: number, ny: number): void {
   else b.vy = -b.vy;
   b.bounces--;
   b.life = Math.max(b.life, 0.25);
-}
-
-function ricochetAtNearest(host: ArenaHost, b: Bullet): boolean {
-  let best: Fighter | null = null;
-  let bestD = 1e9;
-  for (const f of host.aliveFighters()) {
-    if (f.p.id === b.owner || host.isHidden(f)) continue;
-    const d = Math.hypot(f.p.body.x - b.x, f.p.body.y - b.y);
-    if (d < bestD) {
-      bestD = d;
-      best = f;
-    }
-  }
-  if (!best) return false;
-  const a = Math.atan2(best.p.body.y - b.y, best.p.body.x - b.x);
-  const speed = Math.hypot(b.vx, b.vy);
-  b.vx = Math.cos(a) * speed;
-  b.vy = Math.sin(a) * speed;
-  b.ricochet = false;
-  b.life = Math.max(b.life, 0.3);
-  return true;
 }
 
 export function stepBullets(host: ArenaHost, dt: number): void {
@@ -186,12 +156,6 @@ export function stepBullets(host: ArenaHost, dt: number): void {
       const hy = y0 + (y1 - y0) * bestT;
       host.damage(hitFighter, b.damage, b.owner, hx, hy, false);
       applyKnockback(hitFighter, b, hx, hy);
-      const owner = host.fighterById(b.owner);
-      if (owner && hasPerk(owner, 'vampiric') && owner.vampHeal < 6) {
-        const heal = Math.min(1.5 * perkCount(owner, 'vampiric'), 6 - owner.vampHeal);
-        owner.vampHeal += heal;
-        owner.p.hp = Math.min(owner.maxHp, owner.p.hp + heal);
-      }
       if (b.pierce > 0) {
         b.pierce--;
         b.x = hx + (b.vx / 1000) * 6;
@@ -219,7 +183,6 @@ export function stepBullets(host: ArenaHost, dt: number): void {
         reflect(b, wall.nx, wall.ny);
         continue;
       }
-      if (b.ricochet && ricochetAtNearest(host, b)) continue;
       const hx = x0 + (x1 - x0) * bestT;
       const hy = y0 + (y1 - y0) * bestT;
       host.emit(EV.Hit, hx, hy, 0, 0, 0);
@@ -290,22 +253,6 @@ export function explode(
     } else {
       damageProp(host, prop, damage * (1 - (Math.hypot(cx - x, cy - y) / radius) * 0.5), x, y, sourceId);
     }
-  }
-}
-
-export function stepFirePatches(host: ArenaHost, dt: number): void {
-  for (let i = host.firePatches.length - 1; i >= 0; i--) {
-    const p = host.firePatches[i]!;
-    if (host.time >= p.until) {
-      host.firePatches.splice(i, 1);
-      continue;
-    }
-    for (const f of host.fighters) {
-      if (!f.alive || f.out || f.p.id === p.owner) continue;
-      if (Math.hypot(f.p.body.x - p.x, f.p.body.y - p.y) > 24) continue;
-      host.damage(f, 12 * dt, p.owner, p.x, p.y, true);
-    }
-    void dt;
   }
 }
 

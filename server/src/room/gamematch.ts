@@ -19,7 +19,7 @@ export interface GameMatch {
   /** PvP round state; null in co-op. */
   pvpFor?(p: PlayerEnt): PvpState | null;
   choose?(p: PlayerEnt, index: number): void;
-  takeChoices?(): { playerId: number; kind: 'weapon' | 'shrine' | 'perk'; items: { id: string; name: string; desc: string; rarity: string; color: number }[] }[];
+  takeChoices?(): { playerId: number; kind: 'weapon' | 'shrine'; items: { id: string; name: string; desc: string; rarity: string; color: number }[] }[];
   /** A player's reconnect window expired or they left; retire their body. */
   playerLeft?(p: PlayerEnt): void;
   /** A disconnected player reconnected inside the window. */

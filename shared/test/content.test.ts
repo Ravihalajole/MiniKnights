@@ -9,13 +9,11 @@ import {
   wavesForRoom,
   Rng,
   WEAPON_LIST,
-  PERK_LIST,
 } from '@shared';
 
 describe('shared content', () => {
-  it('ships 14 weapons and 16 perks', () => {
+  it('ships 14 weapons', () => {
     expect(WEAPON_LIST).toHaveLength(14);
-    expect(PERK_LIST).toHaveLength(16);
   });
 
   it('has unique weapon ids and positive stats', () => {

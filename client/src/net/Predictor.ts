@@ -88,7 +88,7 @@ export class Predictor {
     }
   }
 
-  /** Match the server's effective speed (perks, blessings, hazard slow). */
+  /** Match the server's effective speed (blessings, hazard slow). */
   setSpeedMul(mul: number | undefined): void {
     this.speedMul = Number.isFinite(mul) && (mul as number) > 0
       ? Math.max(0.25, Math.min(4, mul as number))

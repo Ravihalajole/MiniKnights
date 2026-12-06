@@ -591,6 +591,9 @@ npm run build && npm run start
 
 ## P5-03 Perk draft
 
+> Superseded by P7-02 (0.13.4): the perk pool, the between-round draft and every
+> perk effect are removed. Kept here as the Phase 5 implementation record.
+
 - [x] 16 perks implemented server-side with stacking rules and caps.
 - [x] Draft UI: 3 cards, rarity border, effect text, 12 s timer, auto-pick.
 - [x] Losers pick first (reverse elimination order), simultaneous tiers.
@@ -1502,6 +1505,38 @@ Two leftover sources of "that is not where I aimed":
 - [x] `client/test/renderClock.test.ts`: a 0.9 s lag snaps onto the target, a 180 ms lag still
       eases, and a deliberate crawl is allowed while the effect runs.
 - [x] `npm run verify` (294 tests).
+
+---
+
+## P7-02 No passive perks in PvP (0.13.4)
+
+The between-round perk draft is removed, together with the 16-perk pool and every effect that
+depended on it. A PvP match is now pure base-kit duels:
+
+- **Round flow:** `intro` → `fight`/`sudden` → `result` → next round. The
+  `draft` phase, the 12 s pick timer and the reverse-elimination hand are gone; the result
+  banner flows straight into the next countdown.
+- **No stat snowball.** `Fighter.perks`, `recomputeMaxHp`'s perk terms, `speedOf`/`damageMul`/
+  `fireRateMul`/knockback multipliers and the dash cooldown multiplier are deleted. The only
+  mid-round power change left is the crate weapon.
+- **Perk-only mechanics removed:** fire-dash trails, death grenades, second wind, vampiric
+  healing, thorns, phase-shift wall pass, bullet-time slow, bounce/ricochet/lucky-shell
+  overrides, ammo magnet and the HUD perk chips.
+- **Wire and UI:** `PvpPhase` no longer has `draft`, `PvpState` no longer carries `draft` or
+  `perks`, `PvpPlayerState` no longer carries `perks`, and `choices` is co-op-only
+  (`weapon`/`shrine`). `EV.Perk` and `ENT.Fire` (used only for fire-dash patches) are gone.
+  `PROTOCOL_VERSION` is 15, so 0.13.3 and 0.13.4 clients cannot share a room.
+- **Co-op is untouched:** shrine blessings and weapon choices remain; only the PvP passive
+  draft was removed.
+
+**DoD**
+
+- [x] `server/test/arena.test.ts`: a full first-to-5 match goes `result` → `intro` with no
+      draft phase and no player input between rounds.
+- [x] `shared/test/content.test.ts`: the shared content still ships 14 weapons and no perk
+      catalog.
+- [x] `npm run verify` (274 tests).
+- [x] PvP bot soak: no draft turns, rounds and rematches still complete, 0 errors.
 
 ---
 

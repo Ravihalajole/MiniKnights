@@ -9,8 +9,8 @@ layered on top procedurally at boot. FX and UI are generated the same way; all
 audio is synthesized with Web Audio, and the home screen uses one painted
 backdrop (`client/public/art/menu-hall.jpg`).
 
-- **PvP arena** — first to 5 rounds, perk draft between rounds, crates, hazards,
-  sudden death, dash knockback and a slow-motion final kill.
+- **PvP arena** — first to 5 rounds, no passive perks, crates, hazards, sudden
+  death, dash knockback and a slow-motion final kill.
 - **Co-op dungeon** — seeded floors, elites, bosses, revives and shrines.
 - **One body, many looks** — seven cosmetic slots, 107 cosmetics (39 skins and 39 faces) and four skill loadouts.
 - **Player profile** — name, skill loadout, XP levels, lifetime stats and recent match
@@ -44,7 +44,7 @@ phone after `npm run build && npm start`; the app build itself embeds the server
 ## Layout
 
 ```
-shared/    pure rules, maps, protocol, perks, movement — one source of truth
+shared/    pure rules, maps, protocol, movement — one source of truth
 server/    authoritative rooms, match simulation, HTTP/WS, bots
 client/    Phaser scenes, procedural + bitmap art, input, HUD, netcode
 android/   Capacitor shell (committed; build output ignored)
@@ -56,7 +56,7 @@ docs/      GDD, SRS, architecture, art/audio spec, roadmap
 
 `npm run verify` runs TypeScript in strict mode and the full Vitest suite:
 protocol fuzzing, dungeon/arena map validation, collision, weapons,
-perk matrix, co-op and PvP match flow, room lifecycle, host migration,
+weapon matrix, co-op and PvP match flow, room lifecycle, host migration,
 reconnect, layered look packing and unlocks, skill stat lines, base-character
 drawing, profile persistence/XP, quality tiers and snapshot budgets.
 

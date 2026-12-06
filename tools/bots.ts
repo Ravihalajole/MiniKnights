@@ -1,6 +1,6 @@
 /**
  * Phase 3/5 load test: N bots create/join one room, ready up, then play for a
- * fixed duration. PvP bots also vote, draft perks and rematch automatically.
+ * fixed duration. PvP bots also vote and rematch automatically.
  * Starts the server itself unless --no-spawn is passed.
  *
  *   node tools/run.mjs tsx tools/bots.ts [--mode pvp] [--bots 6] [--minutes 10]
@@ -74,10 +74,8 @@ class Bot {
   private nextDash = 0;
   lastSnap: Msg | null = null;
   lastRoom: { state?: string; players?: { id: number; ready: boolean }[] } | null = null;
-  drafts = 0;
   rounds = 0;
   matchEnds = 0;
-  private draftOpen = false;
   private lastRound = 0;
 
   constructor(index: number) {
@@ -126,25 +124,18 @@ class Bot {
       }
       this.lastSnapAt = now;
       this.lastSnap = msg;
-      const pvp = msg['pvp'] as { round?: number; draft?: unknown } | undefined;
+      const pvp = msg['pvp'] as { round?: number } | undefined;
       if (pvp) {
         const round = pvp.round ?? 0;
         if (round !== this.lastRound) {
           this.lastRound = round;
           this.rounds++;
         }
-        const open = Boolean(pvp.draft);
-        if (open && !this.draftOpen) this.drafts++;
-        this.draftOpen = open;
       }
     }
     if (msg['t'] === 'room' && msg['youId']) this.id = Number(msg['youId']);
     if (msg['t'] === 'room' && msg['room']) {
       this.lastRoom = msg['room'] as { state?: string; players?: { id: number; ready: boolean }[] };
-    }
-    if (msg['t'] === 'choices' && msg['kind'] === 'perk') {
-      // Draft turns are sent only to the picker; take the first card.
-      setTimeout(() => this.send({ t: 'choose', index: 0 }), 250);
     }
     if (msg['t'] === 'matchEnd') {
       this.matchEnds++;
@@ -405,11 +396,8 @@ async function main(): Promise<void> {
   const ratio = totalSnaps / Math.max(1, expected);
   console.log(`[bots] snapshot delivery ${(ratio * 100).toFixed(1)}% of the ${snapHz} Hz ideal`);
   const rounds = Math.max(...bots.map((b) => b.rounds));
-  const draftTurns = bots.reduce((n, b) => n + b.drafts, 0);
   const matchEnds = bots.reduce((n, b) => n + b.matchEnds, 0);
-  console.log(
-    `[bots] play coverage: ${rounds} rounds entered, ${draftTurns} draft turns, ${matchEnds} matchEnd frames`,
-  );
+  console.log(`[bots] play coverage: ${rounds} rounds entered, ${matchEnds} matchEnd frames`);
 
   const health = (await (await fetch(HEALTH)).json()) as Record<string, number>;
   const finalRss = health['rssMb'] ?? 0;

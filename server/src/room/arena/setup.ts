@@ -9,7 +9,6 @@ export function makeFighter(p: PlayerEnt): Fighter {
   return {
     p,
     score: 0,
-    perks: new Map(),
     alive: true,
     out: false,
     elim: 0,
@@ -26,8 +25,6 @@ export function makeFighter(p: PlayerEnt): Fighter {
     revealUntil: 0,
     shoveBy: 0,
     shoveAt: -99,
-    secondWindUsed: false,
-    vampHeal: 0,
     maxHp,
     kills: 0,
     deaths: 0,
@@ -95,8 +92,6 @@ export function resetBody(f: Fighter, spawn: { x: number; y: number }): void {
   f.ammo = 12;
   f.reload = 0;
   f.fireCd = 0;
-  f.secondWindUsed = false;
-  f.vampHeal = 0;
   f.lastHitBy = 0;
   f.lastHitAt = -99;
   f.revealUntil = 0;
