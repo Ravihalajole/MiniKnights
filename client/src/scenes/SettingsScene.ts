@@ -235,24 +235,18 @@ export class SettingsScene extends Phaser.Scene {
       { label: 'MAX', value: 88 },
     ], s.fireRadius, (value) => this.set({ fireRadius: value }));
 
-    this.row(x + 24, y + 218, 'AIM ASSIST');
+    this.row(x + 24, y + 218, 'VIBRATION');
     this.options(x + 250, y + 218, [
-      { label: 'ON', value: true },
-      { label: 'OFF', value: false },
-    ], s.aimAssist, (value) => this.set({ aimAssist: value }));
-
-    this.row(x + 24, y + 260, 'VIBRATION');
-    this.options(x + 250, y + 260, [
       { label: 'ON', value: true },
       { label: 'OFF', value: false },
     ], s.haptics, (value) => this.set({ haptics: value }));
 
-    button(this, x + 24, y + 302, 220, 40, 'POSITION BUTTONS', () => this.openPositions(), C.ice);
+    button(this, x + 24, y + 260, 220, 40, 'POSITION BUTTONS', () => this.openPositions(), C.ice);
 
     label(
       this,
       x + 24,
-      y + 352,
+      y + 310,
       'TOUCH THE EMPTY SIDE TO AIM · PUSH PAST THE RING TO FIRE.',
       { size: 9, color: C.steel },
     ).setWordWrapWidth(w(x) - 48);

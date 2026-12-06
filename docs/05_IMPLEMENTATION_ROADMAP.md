@@ -180,7 +180,7 @@ http://127.0.0.1:5173/?scene=sandbox
 - [x] `shared/src/sim/movement.ts`: acceleration 2400, friction 1800, class speeds, diagonal
       normalization, wall sliding.
 - [x] Dash: 150 px / 0.18 s, 0.22 s i-frames, 1.4 s cooldown, blocked by walls, afterimages.
-- [x] Aim: auto-aim cone 55°/420 px with 150 ms stickiness; manual override.
+- [x] Aim: manual twin-stick only (auto-aim added later, then removed in 0.13.3).
 - [x] Firing: data-driven from `shared/src/weapons.ts`; all 14 weapons reachable (T cycles).
 - [x] Projectiles: swept collision, pierce/bounce/homing/grenade/flame/grapple/laser, wall FX.
 - [x] Reload, weapon swap (0.25 s), ammo HUD.
@@ -951,6 +951,10 @@ The on-screen hint now reads `TAP / HOLD: AUTO-AIM · DRAG: MANUAL AIM`.
 
 ## P6-06f Right-side aim pad + camera look (0.6.6)
 
+> Superseded in part by P7-01 (0.13.3): the drag-magnitude look push,
+> `aimLook`/`aimLookStrength()` and the auto-aim fallback described below are
+> gone. The aim pad itself and the fixed directional look-ahead remain.
+
 Aiming always pushed the camera in the aim direction, but the only way to aim
 on touch was to drag FIRE, which also shot. The empty right side is now an aim
 pad:
@@ -964,9 +968,9 @@ pad:
   also pushes the camera, so aiming and shooting share the same feel.
 - `TouchControls` draws a ring and direction line while the pad is held. The
   action buttons and the minimap take priority over the pad.
-- `chooseAim()` now returns `look` alongside the angle; `InputRouter` exposes
-  it as `InputFrame.aimLook`, and `CameraRig.update(..., look)` scales the
-  extra look-ahead. A desktop mouse always reports `look: 0`.
+- ~~`chooseAim()` returns `look`; `InputRouter` exposes `InputFrame.aimLook`
+  and `CameraRig.update(..., look)` scales the extra look-ahead.~~ Removed in
+  0.13.3: the lead is fixed, so the pad cannot slide the frame.
 
 **DoD**
 
@@ -1434,6 +1438,70 @@ cd android && ./gradlew assembleDebug
 **Remaining before "Project complete":** install the CI artifact on two phones, host on one of
 them, play a co-op run and a PvP match over a hotspot, and record FPS, 1% low, heap growth and
 airplane-mode recovery on the weakest device.
+
+## P7-01 Manual aim only; your own shots on your own clock (0.13.3)
+
+Two leftover sources of "that is not where I aimed":
+
+- **Auto-aim is gone.** The server still bent a shot onto the nearest enemy in a 55° / 420 px
+  cone (and a held burst could keep re-aiming), a 5° assist snapped touch aims, practice and
+  co-op had their own copies, and the AIM ASSIST toggle did nothing but hide the truth. Every
+  layer is removed. The shot angle is now always the commanded `ax,ay`; a command without
+  `BTN.AIM_ACTIVE` keeps the last facing. `resolveAim` no longer re-aims a drained tick, so a
+  held trigger cannot fan a burst.
+- **Bullets no longer leave from behind a strafing knight.** Bullet snapshots ride the
+  interpolated clock, one render buffer behind "now" (83 ms then, 50 ms now), while your own
+  knight is predicted at "now".
+  Your bullets are now projected forward along their velocity by that same delay
+  (`client/src/net/bulletLead.ts`) minus the tick the drawn knight is still smoothing through,
+  so the stream comes out of the muzzle. Remote bullets are untouched; their shooter is delayed
+  too.
+- **Own shot feedback comes from the live knight.** The muzzle flash, 90 ms tracer streak and
+  casing were drawn at the position stored in the `Shot` event, which is already a buffer old.
+  They now use the predicted pose, so they start at the muzzle. The *angle* still comes from the
+  event, because that is the angle the server built the bullet with.
+- **The PvP buffer is half a frame shorter.** `PVP_INTERP_DELAY_MS` went from 83 ms to 50 ms:
+  one and a half 30 Hz frames, still enough that a future frame is always in hand, and 33 ms
+  less lead for every shot at a moving target. A `client/test/interpolator.test.ts` case pins
+  the property (the sample time stays strictly behind the newest frame).
+- **Hit resolution rewinds to what you actually saw.** The reported `lag` used the nominal
+  buffer, so a render clock still catching up (up to a tick) made bullets pass behind a moving
+  target. It now uses the real offset between "now" and the frame on screen.
+- **The timeline is monotonic.** `snap.time`, `welcome.serverTime` and `pong.serverTime` come
+  from `serverMs()` (derived from `performance.now()`), and the client's estimate is built on
+  `performance.now()` too, seeded from the welcome frame. A clock step on either phone can no
+  longer move the render clock and freeze remote bodies for seconds.
+- **A second match no longer loses prediction.** The input `ack` is a high-water mark that only
+  grew, and every `NetGameScene` counts its commands from 1. After a rematch (or any second
+  scene on the same player slot) the client saw `ack` far above its own `seq`, dropped every
+  pending command as already acknowledged and snapped the body to the server position on every
+  snapshot — full rubber-banding for the whole match, with no error anywhere. `startMatch` now
+  resets `ackSeq`, `lastSeq`, `input` and `inputQueue` per player.
+- **The render clock snaps back after a crawl.** A kill slow-motion runs the presentation at
+  0.25× for 1.2 s, leaving the clock 0.9 s behind; easing back at 18% took five seconds, all of
+  them played against a world older than the host's (lag compensation is capped at 180 ms).
+  Anything more than one buffer behind now snaps forward in a single frame.
+- **Camera look-ahead no longer grows with the aim drag.** Pushing the thumb from the 22 px dead
+  zone to the 60 px fire ring used to slide the frame by up to `CAM_LOOKAHEAD_PUSH_PX` (140 px)
+  on top of the default lead, moving the target under the reticle just as you fired. The lead is
+  now a fixed 0.55 × `CAM_LOOKAHEAD_PX` in the facing direction. `aimLook` /
+  `aimLookStrength()` and the setting went away with it.
+
+**DoD**
+
+- [x] `server/test/arena.test.ts`: a command without `BTN.AIM_ACTIVE` keeps the facing even with
+      an enemy inside the old cone, and a held burst without commands does not move the aim.
+- [x] `client/test/bulletLead.test.ts`: own bullets lead along their velocity, other players'
+      bullets and every non-bullet entity stay put, and a stalled clock is capped.
+- [x] `client/test/touchAim.test.ts`: the drag heading is identical at 23 px and 120 px, so
+      pushing out to fire cannot bend the shot.
+- [x] `server/test/room.test.ts`: a 30-command first match leaves `ackSeq` at 30, and the second
+      match starts at 0 so a `seq: 1` command is acked instead of ignored.
+- [x] `server/test/clock.test.ts`: `serverMs()` reads like epoch milliseconds, never goes
+      backwards, and ignores a moved wall clock.
+- [x] `client/test/renderClock.test.ts`: a 0.9 s lag snaps onto the target, a 180 ms lag still
+      eases, and a deliberate crawl is allowed while the effect runs.
+- [x] `npm run verify` (294 tests).
 
 ---
 

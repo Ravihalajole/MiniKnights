@@ -14,10 +14,7 @@ export interface InputState {
   interact: boolean;
 }
 
-export interface InputFrame extends InputState {
-  /** 0 = normal camera look-ahead, 1 = aim pad pushed to its limit. */
-  aimLook: number;
-}
+export type InputFrame = InputState;
 
 /**
  * Turns the on-screen touch controls into one frame consumed by the player.
@@ -35,7 +32,6 @@ export class InputRouter {
     reloadPressed: false,
     interactPressed: false,
     interact: false,
-    aimLook: 0,
   };
 
   read(_playerX: number, _playerY: number, _camera: Phaser.Cameras.Scene2D.Camera): InputFrame {
@@ -45,7 +41,6 @@ export class InputRouter {
     f.moveY = touchState.moveY;
     f.aimAngle = touchState.aimAngle;
     f.aimActive = touchState.aimActive;
-    f.aimLook = touchState.aimLook;
     f.firing = touchState.firing;
     f.dashPressed = touchState.dashPressed;
     f.swapPressed = touchState.swapPressed;

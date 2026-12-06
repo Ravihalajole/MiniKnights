@@ -188,6 +188,32 @@ export class Juice {
     this.scene.tweens.add({ targets: n.text, scale: 1, duration: 80, ease: 'Quad.out' });
   }
 
+  /**
+   * A short streak leaving the muzzle along the shot.
+   *
+   * The authoritative bullet only enters the interpolated buffer one delay
+   * later, so without this the gun flashes and then nothing moves for ~80 ms.
+   * The streak ends roughly where the bullet first appears, which hides the
+   * hand-off between local feedback and the server's projectile.
+   */
+  tracer(x: number, y: number, angle: number, color: number, length = 52): void {
+    const img = this.scene.add
+      .image(x + Math.cos(angle) * 18, y + Math.sin(angle) * 18, 'fx_bullet')
+      .setRotation(angle)
+      .setOrigin(0, 0.5)
+      .setTint(color)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setDepth(817)
+      .setDisplaySize(length, 3)
+      .setAlpha(0.85);
+    this.scene.tweens.add({
+      targets: img,
+      alpha: 0,
+      duration: 90,
+      onComplete: () => img.destroy(),
+    });
+  }
+
   muzzle(x: number, y: number, angle: number, color: number, scale = 1): void {
     const img = this.scene.add
       .image(x, y, 'fx_muzzle')

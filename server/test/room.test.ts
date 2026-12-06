@@ -102,6 +102,38 @@ describe('Room — PvP vote and rematch wiring', () => {
     room.dispose();
   });
 
+  it('starts every match from a fresh input ack baseline', () => {
+    const { room, host } = makeRoom();
+    const guest = [...room.players.values()].find((p) => p.id !== host)!;
+    const tick = (room as unknown as { tick: () => void }).tick.bind(room);
+    const ready = (): void => {
+      for (const p of room.players.values()) room.handle(p, { t: 'ready', ready: true });
+    };
+    const input = (seq: number) =>
+      room.handle(guest, { t: 'input', seq, mx: 0, my: 0, ax: 1, ay: 0, btn: 0, dt: 1 });
+
+    ready();
+    room.handle(room.players.get(host)!, { t: 'start' });
+    for (let i = 1; i <= 30; i++) {
+      input(i);
+      tick();
+    }
+    expect(guest.ackSeq).toBe(30);
+
+    room.match = { finished: true } as GameMatch;
+    room.handle(room.players.get(host)!, { t: 'rematch' });
+    ready();
+    room.handle(room.players.get(host)!, { t: 'start' });
+    // A new scene counts from 1 again. If the old high-water mark survived,
+    // the client would treat every command as already acked, drop its pending
+    // list on each snapshot and lose prediction for the whole match.
+    expect(guest.ackSeq).toBe(0);
+    input(1);
+    tick();
+    expect(guest.ackSeq).toBe(1);
+    room.dispose();
+  });
+
   it('sends a PvP snapshot every simulation tick', () => {
     const { room, host, sent } = makeRoom();
     for (const p of room.players.values()) room.handle(p, { t: 'ready', ready: true });

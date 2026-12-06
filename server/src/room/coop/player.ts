@@ -8,7 +8,6 @@ export interface PlayerHost extends CoopWorld {
   tryFire(p: PlayerEnt): void;
   startReload(p: PlayerEnt): void;
   handleInteract(p: PlayerEnt): void;
-  autoAim(p: PlayerEnt): number;
 }
 
 /** One authoritative player tick: input, movement, weapons, downed bleed-out. */
@@ -42,12 +41,11 @@ export function stepPlayer(w: PlayerHost, p: PlayerEnt, dt: number): void {
   p.interactHeld = false;
   if (cmd && fresh) {
     p.interactHeld = (cmd.btn & BTN.INTERACT) !== 0;
-    p.aim = (cmd.btn & BTN.AIM_ACTIVE) !== 0 && (cmd.ax !== 0 || cmd.ay !== 0)
-      ? Math.atan2(cmd.ay, cmd.ax)
-      : w.autoAim(p);
+    // Manual aim only: a command without AIM_ACTIVE keeps the last facing.
+    if ((cmd.btn & BTN.AIM_ACTIVE) !== 0 && (cmd.ax !== 0 || cmd.ay !== 0)) {
+      p.aim = Math.atan2(cmd.ay, cmd.ax);
+    }
     p.firing = (cmd.btn & BTN.FIRE) !== 0;
-  } else {
-    p.aim = w.autoAim(p);
   }
 
   const mv = fresh && cmd

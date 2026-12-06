@@ -7,7 +7,7 @@
 | Engine | Phaser 3.80+ (WebGL, Canvas fallback) |
 | Server | Node.js 20+ / `ws` 8+, TypeScript compiled with `tsx` in dev |
 | Transport | WebSocket JSON on one port (default 8080), same origin as static client |
-| Tick | 30 Hz simulation; 30 Hz PvP snapshots (15 Hz co-op); 66 ms PvP / 100 ms co-op interpolation buffer |
+| Tick | 30 Hz simulation; 30 Hz PvP snapshots (15 Hz co-op); 50 ms PvP / 100 ms co-op interpolation buffer |
 
 ---
 
@@ -316,7 +316,7 @@ code so the menu can rejoin in one tap.
 1. Sample input (touch/keyboard) → build `InputFrame` (seq++ at 30 Hz).
 2. Predict own avatar (shared `stepMovement`) with the same fixed dt.
 3. Send input (with last 3 frames for redundancy).
-4. Advance render clock; interpolate remote entities at `serverTime - 100ms`.
+4. Advance render clock; interpolate remote entities at `serverTime - INTERP_DELAY`.
 5. Update view sprites, camera look-ahead, lighting RT (20 Hz), minimap (10 Hz).
 6. Draw HUD in `HudScene` (separate camera, unaffected by world effects).
 
@@ -370,7 +370,7 @@ type C2S =
 |---|---|---|
 | `seq` | 0..2^31 | Monotonic per client, used for ack/reconciliation |
 | `mx,my` | −1..1 | Move axis, normalized server-side if length >1 |
-| `ax,ay` | −1..1 | Aim axis in world space; length 0 = auto-aim |
+| `ax,ay` | −1..1 | Aim axis in world space, applied verbatim when `aimActive` is set; otherwise the last heading is kept |
 | `btn` | bitmask | 1 fire, 2 dash, 4 reload, 8 skill, 16 firePressed(edge), 32 aimActive |
 | `dt` | 1..3 | Ticks this input covers (for lossy links); server clamps |
 
@@ -507,33 +507,60 @@ onSnapshot(snap):
   than 40 px (respawn, round reset) still read as a snap.
 - Dash, reload and swap are **not** predicted for authority; they are predicted visually and
   confirmed by `YouState`. If rejected (cooldown), the view snaps back with a brief flash.
-- Firing is predicted cosmetically (muzzle flash, recoil, sound) but bullets are spawned by the
-  server. Local tracer is drawn immediately; the authoritative bullet replaces it when the
-  snapshot arrives (same origin/direction, so no visual pop).
+- Firing is authoritative: bullets are spawned by the server and the muzzle flash, short tracer
+  streak and casing play when the `Shot` event arrives (one round trip, one tick on a LAN).
+  They are drawn from the **live predicted knight**, not from the position stored in the event,
+  because that position is already a render buffer old. The *direction* is the event's angle:
+  that is the exact angle the server built the bullet with, whereas the live aim may have moved
+  on by the time the snapshot lands.
+- Your own bullets are drawn on the predicted clock. The interpolated position is projected
+  forward along its velocity by the render delay (minus the part of a tick the drawn knight is
+  still smoothing through), so a shot fired while strafing leaves the muzzle instead of trailing
+  behind the player. Remote bullets keep the delayed position, since their shooter is delayed too.
+  (`client/src/net/bulletLead.ts`.)
 
 ### 5.3 Interpolation
 
 ```
 renderTime = serverTimeEstimate - INTERP_DELAY
-// PvP: 66 ms at 30 Hz snapshots. Co-op: 100 ms at 15 Hz snapshots.
+// PvP: 50 ms at 30 Hz snapshots. Co-op: 100 ms at 15 Hz snapshots.
 find snapshots A,B with A.time <= renderTime <= B.time
 alpha = (renderTime - A.time) / (B.time - A.time)
 pos = lerp(A.pos, B.pos, alpha)   // for local player use predicted pos instead
 rot = lerpAngle(A.rot, B.rot, alpha)
 ```
 
+- 50 ms is one and a half 30 Hz frames: enough that a future frame is always in hand (so a
+  player is never held at its last spot), and the least delay a shooter can be asked to lead a
+  strafing target by. Every millisecond here is also a millisecond of lag compensation the
+  server has to rewind, so the two are kept as small as the buffer allows. The buffer grows to
+  `max(age + 24 ms, base + measured jitter)` up to `INTERP_DELAY_MAX_MS` (160 ms) when frames
+  arrive late.
+
 - Buffer 3 snapshots (target). If buffer starves: hold last position and extrapolate ≤100 ms
   using velocity, then freeze (never extrapolate through walls visually).
-- `serverTimeEstimate` comes from the ping offset (median of 8). The render clock only moves
-  forward: a re-estimated offset may slow or speed the clock, but never drags it backwards,
-  which used to replay snapshots in reverse and look like flicker.
+- `serverTimeEstimate` comes from the ping offset (median of 8), applied to `performance.now()`.
+  Both ends time their snapshots from a monotonic clock (`serverMs()` on the server,
+  `performance.now()` in the client), so an NTP step on either phone cannot move the timeline
+  and freeze every remote body.
+- The render clock only moves forward: a re-estimated offset may slow or speed the clock, but
+  never drags it backwards, which used to replay snapshots in reverse and look like flicker.
+- Easing is capped: if the clock falls more than one buffer (200 ms) behind the target it snaps
+  forward instead of easing. Slow-motion and a backgrounded tab both leak real time, and
+  recovering 0.9 s at the 18% ease would mean seconds of fighting a world older than the
+  server's, where lag compensation can no longer place your shots.
 - Teleporting entities (revive, teleporter, respawn) set `flags` bit 64 → snap instead of lerp.
 
 ### 5.4 Lag compensation
 
 - Server keeps a 600 ms ring buffer (18 ticks) of player hitboxes and solid prop states.
-- Hitscan weapons (Laser, Grapple) rewind targets to `now - clamp(rtt/2, 0, 150ms)`.
-- Projectiles are **not** rewound (they travel over time; standard and fair on LAN).
+- A shot rewinds the target to the snapshot time the shooter drew it from:
+  `lag = rtt/2 + (serverNow - visualClock)`, clamped to `LAG_COMP_MAX_MS` (180 ms). The client
+  reports the *actual* render skew, not the nominal buffer, so a clock still catching up cannot
+  make bullets land behind a moving target.
+- Projectiles keep the lag they were fired with (`b.lag`) and rewind the target along their
+  flight. A shot therefore checks the same world the shooter saw, and a target that runs still
+  has to be led.
 - Rewind only affects hit tests, never movement or damage dealt to the shooter.
 
 ### 5.5 Input buffering & loss
@@ -677,7 +704,7 @@ uses `console.warn/error` with a `[MK]` prefix and an in-game debug overlay (3-f
 | `TICK_RATE` | 30 | env/shared |
 | `SNAP_RATE` | 15 | shared |
 | `INTERP_DELAY_MS` | 100 | shared (co-op) |
-| `PVP_INTERP_DELAY_MS` | 66 | shared (PvP) |
+| `PVP_INTERP_DELAY_MS` | 50 | shared (PvP) |
 | `ROOM_IDLE_TIMEOUT_MS` | 60000 | server |
 | `RECONNECT_WINDOW_MS` | 20000 | shared |
 | `MAX_MSG_PER_SEC` | 120 | server |

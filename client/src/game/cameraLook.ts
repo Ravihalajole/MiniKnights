@@ -28,11 +28,10 @@ export interface Scroll {
 /**
  * Cap the aim look-ahead so the camera target stays reasonable.
  *
- * The camera chases `player + look`, and the look distance itself (up to
- * ~193 px with the aim pad at full stretch) is more than half of the visible
- * 337 px height, so aiming down while walking up would push the knight far up
- * the screen. The limit is view-relative so it also holds on wide phone
- * canvases.
+ * The camera chases `player + look`. The lead is a fixed 53 px in the facing
+ * direction plus a little velocity, which is small beside the visible 337 px
+ * height, but walking a full sprint straight up still adds to it. The limit is
+ * view-relative so it also holds on wide phone canvases.
  */
 export function clampLook(
   lookX: number,

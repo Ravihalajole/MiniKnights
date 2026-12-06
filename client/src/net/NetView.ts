@@ -244,14 +244,36 @@ export class NetView {
    * Local-owner events get extra feedback; all events are safe to replay once.
    * Firing deliberately never moves the camera.
    */
-  events(evs: Ev[], localId: number, juice: Juice): void {
+  events(
+    evs: Ev[],
+    localId: number,
+    juice: Juice,
+    /**
+     * Where your knight is drawn right now. Your own shots are resolved on the
+     * server a buffer ahead of the render clock, so the event carries a stale
+     * muzzle position; the origin comes from the live body instead.
+     *
+     * The *direction* always comes from the event, because that is the exact
+     * angle the server built the bullet with. Using the live aim instead would
+     * point the tracer at wherever you look when the snapshot lands, which is
+     * not necessarily where the bullet went.
+     */
+    localPose?: { x: number; y: number },
+  ): void {
     for (const e of evs) {
       const kind = e[0];
       if (kind === EV.Shot) {
-        juice.muzzle(e[1], e[2], e[3], C.gold, 0.9);
-        Sfx.play('pistol', { pitch: 1.05, pan: this.pan(e[1], e[2]) });
-        juice.casing(e[1], e[2], e[3] + Math.PI / 2);
-        if (e[4] === localId) buzz(7);
+        const mine = e[4] === localId;
+        const x = mine && localPose ? localPose.x : e[1];
+        const y = mine && localPose ? localPose.y : e[2];
+        const angle = e[3];
+        juice.muzzle(x, y, angle, C.gold, 0.9);
+        // Only your own streak: remote shots already arrive on the same delayed
+        // frame as the bullet they produced, so a tracer would be a duplicate.
+        if (mine) juice.tracer(x, y, angle, C.gold);
+        Sfx.play('pistol', { pitch: 1.05, pan: this.pan(x, y) });
+        juice.casing(x, y, angle + Math.PI / 2);
+        if (mine) buzz(7);
       } else if (kind === EV.Hit) {
         const victim = e[4];
         const amount = e[3];
@@ -277,7 +299,7 @@ export class NetView {
     }
   }
 
-  private pan(x: number, y: number): number {
+  private pan(x: number, _y: number): number {
     const cam = this.scene.cameras.main;
     const rel = (x - (cam.worldView.x + cam.worldView.width / 2)) / Math.max(1, cam.worldView.width / 2);
     return Math.max(-0.7, Math.min(0.7, rel));

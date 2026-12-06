@@ -22,6 +22,7 @@ import {
 import { config } from '../config';
 import type { Connection } from '../net/connection';
 import { logger } from '../util/logger';
+import { serverMs } from '../util/clock';
 import { ArenaMatch } from './arena/arenaMatch';
 import { CoopMatch } from './coop/coopmatch';
 import type { GameMatch } from './gamematch';
@@ -232,7 +233,7 @@ export class Room {
         this.rematch(p);
         return;
       case 'ping':
-        this.send(p, { t: 'pong', ts: msg.ts, serverTime: Date.now() });
+        this.send(p, { t: 'pong', ts: msg.ts, serverTime: serverMs() });
         return;
       case 'leave':
         this.removePlayer(p.id, 'left');
@@ -253,6 +254,15 @@ export class Room {
     list.forEach((x, i) => {
       x.slot = i;
       x.ready = false;
+      // Every match starts from a fresh command sequence: the client builds a
+      // new scene and counts from 1 again. Keeping the previous match's
+      // high-water mark would make the client treat every new command as
+      // already acknowledged, which silently turns prediction off (the body
+      // then snaps to the server position every snapshot) for the whole match.
+      x.ackSeq = 0;
+      x.lastSeq = 0;
+      x.input = null;
+      x.inputQueue = [];
     });
     const seed = config.seed ?? ((Date.now() ^ (this.code.charCodeAt(0) * 7919)) >>> 0);
     if (this.mode === 'coop') {
@@ -408,7 +418,7 @@ export class Room {
       t: 'snap',
       tick: match.tick,
       ack: p.ackSeq,
-      time: Date.now(),
+      time: serverMs(),
       you: match.youFor(p),
       ents: match.entsFor(p),
       ev: match.events.slice(0, 40),

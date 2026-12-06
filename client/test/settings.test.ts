@@ -30,12 +30,6 @@ describe('control settings sanitising', () => {
     expect(sanitizeSettings({ fireRadius: 72 }).fireRadius).toBe(72);
   });
 
-  it('coerces the aim-assist toggle to a boolean and defaults it on', () => {
-    expect(sanitizeSettings({}).aimAssist).toBe(true);
-    expect(sanitizeSettings({ aimAssist: false }).aimAssist).toBe(false);
-    expect(sanitizeSettings({ aimAssist: 0 as unknown as boolean }).aimAssist).toBe(false);
-  });
-
   it('keeps the hidden developer flags off by default', () => {
     expect(sanitizeSettings({}).devRevealed).toBe(false);
     expect(sanitizeSettings({}).devUnlock).toBe(false);

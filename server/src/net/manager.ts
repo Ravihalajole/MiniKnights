@@ -12,6 +12,7 @@ import {
 } from '@shared';
 import { config } from '../config';
 import { logger } from '../util/logger';
+import { serverMs } from '../util/clock';
 import { Connection } from './connection';
 import { Room } from '../room/room';
 import type { PlayerEnt } from '../room/state';
@@ -77,7 +78,7 @@ export class Manager {
       return;
     }
     if (msg.t === 'ping') {
-      conn.send({ t: 'pong', ts: msg.ts, serverTime: Date.now() });
+      conn.send({ t: 'pong', ts: msg.ts, serverTime: serverMs() });
       return;
     }
     if (!session.hello) {
@@ -120,7 +121,7 @@ export class Manager {
             token: msg.token,
             tickRate: config.tickRate,
             snapRate: config.snapRate,
-            serverTime: Date.now(),
+            serverTime: serverMs(),
             name: player.name,
           });
           room.syncTo(player);
@@ -140,7 +141,7 @@ export class Manager {
       token,
       tickRate: config.tickRate,
       snapRate: config.snapRate,
-      serverTime: Date.now(),
+      serverTime: serverMs(),
       name: msg.name,
     });
     logger.info('hello', { conn: conn.id, name: msg.name, skill: msg.skill ?? 0 });

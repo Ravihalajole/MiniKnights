@@ -14,8 +14,13 @@ class Session {
   busy = false;
   lastError = '';
 
+  /**
+   * Best estimate of the host's monotonic clock (`serverMs()`), in ms.
+   * `performance.now()` never steps, so neither does this; `Date.now()` can
+   * jump when the phone syncs its clock, which would stall the render clock.
+   */
   serverNow(): number {
-    return Date.now() + this.net.offset;
+    return performance.now() + this.net.offset;
   }
 
   private waitForRoom(): Promise<RoomMsg> {

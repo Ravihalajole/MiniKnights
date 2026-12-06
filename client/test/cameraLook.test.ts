@@ -10,17 +10,18 @@ describe('camera look clamping', () => {
     expect(clampLook(120, -50, VIEW_W, VIEW_H)).toEqual({ x: 120, y: -50 });
   });
 
-  it('bounds the full aim-pad push to a share of the view', () => {
+  it('bounds an extreme lead to a share of the view', () => {
     const capped = clampLook(0, 193, VIEW_W, VIEW_H);
     expect(capped.y).toBeCloseTo(VIEW_H * 0.27, 5);
     expect(clampLook(0, -193, VIEW_W, VIEW_H).y).toBeCloseTo(-VIEW_H * 0.27, 5);
     expect(clampLook(400, 0, VIEW_W, VIEW_H).x).toBeCloseTo(VIEW_W * 0.35, 5);
   });
 
-  it('still lets the aim pad push further than plain aiming', () => {
-    const plain = clampLook(0, 96 * 0.55, VIEW_W, VIEW_H).y;
-    const dragged = clampLook(0, 193, VIEW_W, VIEW_H).y;
-    expect(dragged).toBeGreaterThan(plain + 20);
+  it('leaves the fixed aim lead well inside the band at every drag length', () => {
+    // The lead never grows with the aim pad, so the same 53 px lead is used
+    // whether the thumb sits past the dead zone or past the fire ring.
+    const lead = 96 * 0.55;
+    expect(clampLook(0, lead, VIEW_W, VIEW_H).y).toBeCloseTo(lead, 5);
   });
 
   it('scales the band with the view instead of using fixed pixels', () => {

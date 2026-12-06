@@ -1,4 +1,4 @@
-import { ENT, makeEnt } from '@shared';
+import { ENT, PVP_INTERP_DELAY_MS, makeEnt } from '@shared';
 import { Interpolator } from '../src/net/Interpolator';
 
 function player(id: number, x: number, y: number, aim = 0): ReturnType<typeof makeEnt> {
@@ -27,6 +27,24 @@ describe('Interpolator', () => {
     // 66 ms behind server time 1082 lands halfway between the two frames.
     const e = it.sample(1082, 66).get(2)!;
     expect(e[2]).toBeCloseTo(116, 5);
+  });
+
+  it('always has a future frame at the PvP delay, so players never hold still', () => {
+    const it = new Interpolator();
+    const step = 1000 / 30;
+    let t = 1000;
+    for (let i = 0; i < 10; i++) {
+      // Every frame arrives 3 ms after the server stamped it.
+      it.push({ tick: i, time: t, ents: [player(2, i * 33, 0)] }, t + 3);
+      t += step;
+    }
+    const serverNow = t;
+    const delay = it.delayFor(PVP_INTERP_DELAY_MS);
+    expect(delay).toBe(PVP_INTERP_DELAY_MS);
+    // The render time is strictly behind the newest frame, which is what stops
+    // a player from being held at its last known spot between packets.
+    expect(serverNow - delay).toBeLessThan(t - step);
+    expect(serverNow - delay).toBeGreaterThan(t - step * 3);
   });
 
   it('interpolates aim across the ±π seam', () => {

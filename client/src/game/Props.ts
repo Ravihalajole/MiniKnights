@@ -252,27 +252,6 @@ export class PropSystem {
     return best;
   }
 
-  /** Nearest damageable target for auto-aim. */
-  findTarget(x: number, y: number, range: number, aimAngle: number, cone: number): { x: number; y: number } | null {
-    let best: { x: number; y: number } | null = null;
-    let bestD = range;
-    for (const e of this.entries) {
-      if (e.dead) continue;
-      if (e.def.kind !== 'dummy' && e.def.kind !== 'barrel' && e.def.kind !== 'crate') continue;
-      const cx = e.def.x + e.def.w / 2;
-      const cy = e.def.y + e.def.h / 2;
-      const d = Math.hypot(cx - x, cy - y);
-      if (d > bestD) continue;
-      const angle = Math.atan2(cy - y, cx - x);
-      let diff = Math.abs(((angle - aimAngle + Math.PI) % (Math.PI * 2)) - Math.PI);
-      if (diff > Math.PI) diff = Math.PI * 2 - diff;
-      if (diff > cone) continue;
-      bestD = d;
-      best = { x: cx, y: cy };
-    }
-    return best;
-  }
-
   get radarDots(): { x: number; y: number; color: number }[] {
     const dots: { x: number; y: number; color: number }[] = [];
     for (const e of this.entries) {

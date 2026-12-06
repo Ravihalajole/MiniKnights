@@ -1,9 +1,5 @@
 import Phaser from 'phaser';
 import {
-  AIM_ASSIST_ANGLE,
-  AUTO_AIM_CONE,
-  AUTO_AIM_RANGE,
-  AUTO_AIM_STICKY_MS,
   PLAYER_RADIUS,
   TILE_SIZE,
   Tile,
@@ -32,7 +28,6 @@ import { World } from '../game/World';
 import { InputRouter } from '../input/InputRouter';
 import { qualityConfig } from '../quality';
 import { loadProfile } from '../profile';
-import { loadSettings } from '../settings';
 import type { PlayerHooks } from '../game/Player';
 
 /** PvP spawns sit in a lane against the top wall; let the camera rise to them. */
@@ -54,8 +49,6 @@ export class SandboxScene extends Phaser.Scene {
   private pickups!: Pickups;
   private controls!: InputRouter;
   private ambient!: Ambient;
-  private autoTarget: { x: number; y: number } | null = null;
-  private autoUntil = 0;
   private leaveGuard = false;
 
   constructor() {
@@ -202,49 +195,10 @@ export class SandboxScene extends Phaser.Scene {
     this.ambient.update(dt, time);
     if (this.juice.frozen) return;
 
+    // Aim is manual here too: the pad heading is used verbatim and the last
+    // facing is kept when the thumb lifts. Practice teaches the same aim the
+    // match expects.
     const frame = this.controls.read(this.player.body.x, this.player.body.y, this.cameras.main);
-    if (frame.aimActive && loadSettings().aimAssist) {
-      const target = this.world.props.findTarget(
-        this.player.body.x,
-        this.player.body.y,
-        AUTO_AIM_RANGE,
-        frame.aimAngle,
-        AIM_ASSIST_ANGLE,
-      );
-      if (target) {
-        frame.aimAngle = Math.atan2(
-          target.y - this.player.body.y,
-          target.x - this.player.body.x,
-        );
-      }
-    }
-    if (!frame.aimActive) {
-      const now = this.time.now;
-      if (this.autoTarget && now < this.autoUntil) {
-        frame.aimAngle = Math.atan2(
-          this.autoTarget.y - this.player.body.y,
-          this.autoTarget.x - this.player.body.x,
-        );
-      } else {
-        const target = this.world.props.findTarget(
-          this.player.body.x,
-          this.player.body.y,
-          AUTO_AIM_RANGE,
-          this.player.aimAngle,
-          AUTO_AIM_CONE,
-        );
-        if (target) {
-          this.autoTarget = target;
-          this.autoUntil = now + AUTO_AIM_STICKY_MS;
-          frame.aimAngle = Math.atan2(
-            target.y - this.player.body.y,
-            target.x - this.player.body.x,
-          );
-        } else {
-          this.autoTarget = null;
-        }
-      }
-    }
 
     this.player.update(dt, frame, this.world.canOccupy, this);
     this.world.update(time, dt, this.player, frame.firing);
@@ -268,7 +222,6 @@ export class SandboxScene extends Phaser.Scene {
       this.player.body.vx,
       this.player.body.vy,
       this.player.aimAngle,
-      frame.aimLook,
     );
     this.lighting.update(time, this.player.body.x, this.player.body.y, this.cameras.main);
   }

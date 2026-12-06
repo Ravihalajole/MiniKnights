@@ -1,4 +1,10 @@
-import { CAM_DEADZONE_H, CAM_DEADZONE_W, CAM_ZOOM, RENDER_SCALE } from '@shared';
+import {
+  CAM_DEADZONE_H,
+  CAM_DEADZONE_W,
+  CAM_LOOKAHEAD_PX,
+  CAM_ZOOM,
+  RENDER_SCALE,
+} from '@shared';
 import { CameraRig } from '../src/game/CameraRig';
 
 /**
@@ -39,8 +45,8 @@ function makeRig(mapW = 1536, mapH = 1152): { cam: FakeCamera; rig: CameraRig } 
   return { cam, rig };
 }
 
-function settle(rig: CameraRig, x: number, y: number, aim = 0, frames = 300, look = 0): void {
-  for (let i = 0; i < frames; i++) rig.update(1 / 60, x, y, 0, 0, aim, look);
+function settle(rig: CameraRig, x: number, y: number, aim = 0, frames = 300): void {
+  for (let i = 0; i < frames; i++) rig.update(1 / 60, x, y, 0, 0, aim);
 }
 
 /** Where the hero lands on screen, using Phaser's worldView formula. */
@@ -127,30 +133,32 @@ describe('camera rig', () => {
     expect(drift).toBeLessThanOrEqual((CAM_DEADZONE_H / 2) * cam.zoom + 1);
   });
 
-  it('pushes the look-ahead further when the aim pad is dragged', () => {
-    const normal = makeRig();
-    normal.rig.snapTo(768, 500);
-    settle(normal.rig, 768, 500, -Math.PI / 2);
-    const normalHeroY = heroScreen(normal.cam, 768, 500).y;
-
-    const pushed = makeRig();
-    pushed.rig.snapTo(768, 500);
-    settle(pushed.rig, 768, 500, -Math.PI / 2, 300, 1);
-    const pushedHeroY = heroScreen(pushed.cam, 768, 500).y;
-
-    // More world above the hero: the hero sits lower on screen.
-    expect(pushedHeroY).toBeGreaterThan(normalHeroY + 30);
-    // The push is vertical only, so the hero stays horizontally centred.
-    expect(heroScreen(pushed.cam, 768, 500).x).toBeCloseTo(pushed.cam.width / 2, 4);
+  it('leads the view by a fixed amount in the aim direction', () => {
+    const { cam, rig } = makeRig();
+    rig.snapTo(768, 500);
+    settle(rig, 768, 500);
+    const centred = heroScreen(cam, 768, 500).y;
+    settle(rig, 768, 500, -Math.PI / 2);
+    const aimingUp = heroScreen(cam, 768, 500).y;
+    // The lead is the fixed 0.55 x CAM_LOOKAHEAD_PX in world pixels, less the
+    // half deadzone the rig settles inside; there is no drag-distance term any
+    // more, so the frame cannot slide under a thumb pushed out to fire.
+    const lead = (CAM_LOOKAHEAD_PX * 0.55 - CAM_DEADZONE_H / 2) * cam.zoom;
+    expect(aimingUp - centred).toBeCloseTo(lead, 0);
+    // Only the facing's horizontal component may move the frame, and the
+    // deadzone keeps that within half a deadzone of centre.
+    const heroX = heroScreen(cam, 768, 500).x;
+    expect(Math.abs(heroX - cam.width / 2)).toBeLessThanOrEqual(
+      (CAM_DEADZONE_W / 2) * cam.zoom + 1,
+    );
   });
 
-  it('clamps the aim-pad look strength', () => {
-    const full = makeRig();
-    full.rig.snapTo(768, 500);
-    settle(full.rig, 768, 500, 0, 300, 1);
-    const capped = makeRig();
-    capped.rig.snapTo(768, 500);
-    settle(capped.rig, 768, 500, 0, 300, 5);
-    expect(capped.cam.scrollX).toBeCloseTo(full.cam.scrollX, 4);
+  it('keeps an extreme sprint lead inside the visible band', () => {
+    const { cam, rig } = makeRig();
+    rig.snapTo(768, 576);
+    for (let i = 0; i < 300; i++) rig.update(1 / 60, 768, 576, 0, -4000, 0);
+    const p = heroScreen(cam, 768, 576).y;
+    expect(p).toBeGreaterThan(0);
+    expect(p).toBeLessThan(cam.height);
   });
 });

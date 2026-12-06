@@ -29,12 +29,15 @@ export const SNAPSHOT_RATE = 15;
 export const DT = 1 / TICK_RATE;
 /**
  * Remote-entity render delay. Co-op snapshots arrive at 15 Hz, so a 100 ms
- * buffer keeps one future frame in hand. PvP snapshots arrive at 30 Hz, so
- * 83 ms is two and a half frames; the interpolator grows this automatically
- * when snapshots arrive late, so jitter never turns into extrapolation.
+ * buffer keeps one future frame in hand. PvP snapshots arrive at 30 Hz
+ * (33.3 ms apart), so 50 ms is one and a half frames: enough to always have
+ * two samples to lerp between, and the least delay a shooter can be asked to
+ * lead a strafing target by. The interpolator raises it automatically when
+ * snapshots arrive late (`age + 24 ms`, or `base + measured jitter`), so a
+ * shaky link buys buffer instead of extrapolating.
  */
 export const INTERP_DELAY_MS = 100;
-export const PVP_INTERP_DELAY_MS = 83;
+export const PVP_INTERP_DELAY_MS = 50;
 /** Hard ceiling for the adaptive buffer. */
 export const INTERP_DELAY_MAX_MS = 160;
 /** Longest rewind the server applies when resolving a shot. */
@@ -51,12 +54,6 @@ export const DASH_DISTANCE = 150;
 export const DASH_SPEED = DASH_DISTANCE / DASH_TIME;
 export const DASH_IFRAMES = 0.22;
 export const DASH_COOLDOWN = 1.4;
-
-export const AUTO_AIM_RANGE = 420;
-export const AUTO_AIM_CONE = (55 * Math.PI) / 180;
-export const AUTO_AIM_STICKY_MS = 150;
-/** Slight manual-aim snap: targets within this half-angle are hit exactly. */
-export const AIM_ASSIST_ANGLE = (5 * Math.PI) / 180;
 
 export const LAVA_DPS = 12;
 export const LAVA_SLOW = 0.7;
@@ -93,8 +90,6 @@ export const MAX_DAMAGE_NUMBERS = 48;
 export const CAM_ZOOM = 1.6;
 export const CAM_LERP = 0.12;
 export const CAM_LOOKAHEAD_PX = 96;
-/** Extra look-ahead at full aim-pad drag, on top of the default aim look. */
-export const CAM_LOOKAHEAD_PUSH_PX = 140;
 /** Total dead-zone in world pixels (half is used on each side of the target). */
 export const CAM_DEADZONE_W = 96;
 export const CAM_DEADZONE_H = 64;

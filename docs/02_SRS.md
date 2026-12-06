@@ -119,7 +119,7 @@ over LAN via `ws://<ip>:8080/ws` and load the client from `http://<ip>:8080`.
 | FR-NET-06 | Server MUST run at a fixed 30 Hz tick and send snapshots at 30 Hz in PvP and 15 Hz in co-op. | Server telemetry logs actual Hz within ±2 |
 | FR-NET-07 | Client MUST send inputs at 30 Hz with the last 3 inputs redundantly for loss tolerance. | Packet loss simulation at 10% still moves smoothly |
 | FR-NET-08 | Client MUST predict local movement/dash and reconcile against server `ack` without visible snapping. | Max correction < 6 px visually; logged corrections |
-| FR-NET-09 | Remote entities MUST be interpolated with a 66 ms buffer in PvP (30 Hz snapshots) and 100 ms in co-op (15 Hz snapshots); no teleporting. | Smooth motion at both snapshot rates |
+| FR-NET-09 | Remote entities MUST be interpolated with a 50 ms buffer in PvP (30 Hz snapshots) and 100 ms in co-op (15 Hz snapshots); mobs and bullets MAY be projected forward onto the local predicted clock; no teleporting. | Smooth motion at both snapshot rates, and your own shots leave your own muzzle |
 | FR-NET-10 | Client MUST display live ping (RTT) and connection quality (Good <60 ms, Fair <120 ms, Poor ≥120 ms). | Values update every 1 s |
 | FR-NET-11 | On disconnect, the client MUST show a reconnect overlay and attempt reconnection for 20 s with the same player slot if the match is <90 s old. | Wi-Fi toggle test: reconnect restores control |
 | FR-NET-12 | Server MUST drop a player after 10 s without input heartbeats and mark them disconnected; co-op continues, PvP round continues. | Kill client process; server logs timeout |
@@ -134,7 +134,7 @@ over LAN via `ws://<ip>:8080/ws` and load the client from `http://<ip>:8080`.
 |---|---|---|
 | FR-GAME-01 | Player movement MUST be 8-directional with acceleration/friction, at the shared base speed modified by the chosen skill, on both input schemes. | Same distance covered on touch and keyboard |
 | FR-GAME-02 | Dash MUST travel ~150 px over 0.18 s, grant 0.22 s i-frames, cost a 1.4 s cooldown, and be blocked by walls. | Dash through a bullet takes no damage |
-| FR-GAME-03 | Firing MUST support auto-aim (nearest target in cone) and manual twin-stick aim; desktop uses mouse. | Auto-aim locks; manual overrides |
+| FR-GAME-03 | Firing MUST be manual: the projectile follows the commanded aim axis exactly, with no auto-aim or target snapping, on touch and desktop. | Shot angle equals the aim axis for every shot |
 | FR-GAME-04 | Weapons MUST implement all stats in `01_GDD.md` §4 and be data-driven from `/shared/weapons.ts`. | Stat table test harness passes for all 14 |
 | FR-GAME-05 | Weapon swap MUST take 0.25 s and cancel reload; reload MUST be interruptible by dash. | Observed state transitions |
 | FR-GAME-06 | Projectiles MUST collide with walls, solid props, players/enemies per faction, and be despawned on lifetime/range expiry. | No projectile passes a wall |

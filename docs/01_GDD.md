@@ -136,8 +136,9 @@ never change the silhouette enough to hide the outline.
   regenerates (no pickups).
 - **Rarity:** Common / Rare / Epic, shown by a colored chest glow and card border. Rarity
   multiplies damage ×1.0 / ×1.15 / ×1.3 and adds one modifier.
-- **Auto-aim:** Fires at the nearest enemy within 55° of aim and 420 px, with a 0.15 s target
-  stickiness. Twin-stick overrides auto-aim while the aim stick is displaced >20%.
+- **Aim:** Fully manual, with no target snapping or auto-aim. The shot follows the aim pad
+  heading exactly; releasing the pad keeps the last heading. Auto-aim was removed so the muzzle,
+  the reticle and the bullet can never disagree.
 
 ### 4.1 Weapon roster (14)
 
@@ -310,8 +311,9 @@ projectile trails capped at 6 px. When >50 projectiles, trails disable automatic
 
 - **Left thumb (floating):** appears where the thumb lands in the left 45% of the screen,
   radius 56 px, deadzone 12%, 8-directional analog.
-- **Right side:** large **FIRE** button (radius 44) with auto-aim; drag from it to aim manually
-  (twin-stick). **DASH** button (radius 36) with radial cooldown sweep. **SWAP** (28),
+- **Right side:** floating aim/fire pad. Drag to aim (measured from where the thumb lands), push
+  past the fire ring (60 px by default) to shoot. There is no auto-aim: the weapon fires along
+  the drag vector. **DASH** button (radius 36) with radial cooldown sweep. **SWAP** (28),
   **SKILL** (32), **INTERACT** (context, 34, only visible when near a target).
 - **HUD:** top-left party HP bars (co-op) or scoreboard (PvP); top-right mini-map + ping;
   bottom-center weapon name + ammo; bottom-left dash ring. Safe-area insets respected.

@@ -1,7 +1,5 @@
 import Phaser from 'phaser';
 import {
-  AIM_ASSIST_ANGLE,
-  AUTO_AIM_RANGE,
   BTN,
   DT,
   ENT,
@@ -12,7 +10,6 @@ import {
   RENDER_SCALE,
   Tile,
   VIEW_H,
-  assistAim,
   buildArena,
   buildDungeon,
   roomName,
@@ -31,7 +28,6 @@ import { PARK_BG_URL, PARK_BG_W } from '../art/park';
 import { PARK_PROPS_URL } from '../art/parkProps';
 import { C } from '../art/palette';
 import { loadProfile, recordMatch } from '../profile';
-import { loadSettings } from '../settings';
 import { Sfx } from '../audio/sfx';
 import { Ambient } from '../game/Ambient';
 import { ArenaView } from '../game/ArenaView';
@@ -44,6 +40,7 @@ import { InputRouter } from '../input/InputRouter';
 import { ArenaEntities } from '../net/ArenaEntities';
 import { Interpolator } from '../net/Interpolator';
 import { enqueueEventBatch, takeDueEventBatches, type TimedEventBatch } from '../net/eventClock';
+import { leadOwnBullets } from '../net/bulletLead';
 import { CoopView } from '../net/CoopView';
 import { NetView } from '../net/NetView';
 import { Predictor } from '../net/Predictor';
@@ -135,7 +132,6 @@ export class NetGameScene extends Phaser.Scene {
   private acc = 0;
   private lastRound = 0;
   private aim = 0;
-  private serverAim = 0;
   private exiting = false;
   private outcomeRecorded = false;
   private matchStartedAt = Date.now();
@@ -265,7 +261,6 @@ export class NetGameScene extends Phaser.Scene {
     }
     this.predictor = new Predictor(this.map, spawn.x, spawn.y, skillStats(this.skill).speed);
     this.aim = 0;
-    this.serverAim = 0;
 
     this.setStatus('', C.gold, 1);
 
@@ -331,7 +326,6 @@ export class NetGameScene extends Phaser.Scene {
       }
       const local = msg.ents.find((e) => e[0] === this.playerId && e[1] === ENT.Player);
       if (local) {
-        this.serverAim = local[6];
         this.predError = Math.hypot(this.predictor.body.x - local[2], this.predictor.body.y - local[3]);
         // Apply the server's speed factor before replaying, so perks, blessings
         // and hazard slows predict at the same pace as the authoritative body.
@@ -382,7 +376,10 @@ export class NetGameScene extends Phaser.Scene {
   }
 
   private handleEvents(evs: Ev[]): void {
-    this.netView.events(evs, this.playerId, this.juice);
+    // Your own muzzle and tracer are drawn from the live knight, not from the
+    // position the server had when the shot was resolved: by then the render
+    // clock is a buffer behind and a strafing shot would flash behind you.
+    this.netView.events(evs, this.playerId, this.juice, this.localPose());
     this.arenaEntities?.events(evs, this.playerId, this.juice);
     this.coopView?.events(evs, this.playerId, this.juice);
     for (const e of evs) {
@@ -532,42 +529,21 @@ export class NetGameScene extends Phaser.Scene {
       desired,
       delta,
       slow ? 0.25 : 1,
+      // While the effect runs, let the clock genuinely crawl (that is the
+      // effect). The moment it ends the clock snaps back onto the target, so
+      // the next second is not played against a stale world.
+      slow ? Infinity : undefined,
     );
     const ents = this.interpolator.sampleAt(this.visualClock);
     this.sampled = ents;
     const due = takeDueEventBatches(this.eventQueue, this.visualClock);
     if (due.length > 0) this.handleEvents(due);
 
-    let targetAim = this.aim;
-    if (frame.aimActive) {
-      targetAim = frame.aimAngle;
-      if (loadSettings().aimAssist) {
-        const targets: { x: number; y: number }[] = [];
-        for (const [id, e] of ents) {
-          if (id === this.playerId || e[7] <= 0) continue;
-          if (e[10] & ENT_FLAG.Hidden) continue;
-          const kind = e[1];
-          if (
-            kind !== ENT.Player &&
-            kind !== ENT.Enemy &&
-            kind !== ENT.Boss &&
-            kind !== ENT.Sentry &&
-            kind !== ENT.Invader
-          ) {
-            continue;
-          }
-          targets.push({ x: e[2], y: e[3] });
-        }
-        targetAim = assistAim(targetAim, body.x, body.y, targets, AIM_ASSIST_ANGLE, AUTO_AIM_RANGE);
-      }
-    } else {
-      targetAim = this.serverAim;
-    }
-    const k = 1 - Math.exp(-dt * 16);
-    let diff = targetAim - this.aim;
-    while (diff > Math.PI) diff -= Math.PI * 2;
-    while (diff < -Math.PI) diff += Math.PI * 2;
-    this.aim += diff * (frame.aimActive ? 1 : k);
+    // Aim is manual only: take the pad heading verbatim while the thumb is
+    // outside the dead zone, otherwise keep the last facing. No snap assist and
+    // no server-side re-aim, so the muzzle, the reticle and the bullet can never
+    // disagree.
+    if (frame.aimActive) this.aim = frame.aimAngle;
 
     let btn = 0;
     if (frame.firing) btn |= BTN.FIRE;
@@ -600,8 +576,13 @@ export class NetGameScene extends Phaser.Scene {
     let steps = 0;
     // The server rewinds targets by this much when resolving a shot, so the
     // bullet checks the world the shooter actually saw: half the round trip
-    // plus the interpolation buffer.
-    const lagMs = Math.round(session.net.rtt / 2 + delay);
+    // plus the *real* offset between "now" and the frame on screen. Using the
+    // nominal delay here instead would miss by however far the render clock is
+    // still catching up (up to a tick), and shots aimed at a moving target
+    // would land behind it.
+    const lagMs = Math.round(
+      session.net.rtt / 2 + Math.max(0, serverNowTarget - this.visualClock),
+    );
     while (this.acc >= DT && steps < 4) {
       this.acc -= DT;
       steps++;
@@ -623,6 +604,12 @@ export class NetGameScene extends Phaser.Scene {
     this.predictor.afterSteps(steps);
     this.predictor.setRenderAlpha(this.acc / DT);
     this.predictor.decayVisual(dt);
+
+    // Your bullets come off the delayed render clock while your knight is
+    // drawn at "now", so strafing made every shot look like it left from
+    // behind you. Move them onto your clock, minus the part of a tick the
+    // drawn knight itself is still smoothing through.
+    leadOwnBullets(ents, this.playerId, serverNowTarget - this.visualClock - (DT - this.acc) * 1000);
 
     const local = (ents.get(this.playerId) ?? this.fallbackEnt()).slice() as Ent;
     const b = this.predictor.body;
@@ -666,14 +653,14 @@ export class NetGameScene extends Phaser.Scene {
       const follow = this.you.downed || !this.you.alive
         ? (this.spectatePos ?? this.matePos)
         : null;
-      if (follow) this.rig.update(dt, follow.x, follow.y, 0, 0, this.aim, 0);
-      else this.rig.update(dt, rx, ry, b.vx, b.vy, this.aim, frame.aimLook);
+      if (follow) this.rig.update(dt, follow.x, follow.y, 0, 0, this.aim);
+      else this.rig.update(dt, rx, ry, b.vx, b.vy, this.aim);
       this.interactHint = this.hintAt(b.x, b.y);
       this.coopView?.sync(ents, dt, time);
       this.coopView?.update(time);
       this.dungeon?.update(time, this.run?.roomId ?? 0);
     } else {
-      this.rig.update(dt, rx, ry, b.vx, b.vy, this.aim, frame.aimLook);
+      this.rig.update(dt, rx, ry, b.vx, b.vy, this.aim);
       this.arena.update(time);
       this.arenaEntities?.sync(ents, dt);
     }

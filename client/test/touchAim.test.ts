@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   AIM_DEADZONE,
-  AIM_LOOK_FULL_PX,
   AUTO_FIRE_RANGE,
-  aimLookStrength,
   aimPadDrag,
   aimPadPress,
   aimPadRelease,
@@ -31,7 +29,6 @@ describe('right-side aim and fire pad', () => {
     expect(s.aimActive).toBe(false);
     expect(s.aimPadActive).toBe(false);
     expect(s.firing).toBe(false);
-    expect(s.aimLook).toBe(0);
   });
 
   it('aims but does not fire between the dead zone and the ring', () => {
@@ -41,7 +38,6 @@ describe('right-side aim and fire pad', () => {
     expect(s.aimActive).toBe(true);
     expect(s.aimPadActive).toBe(true);
     expect(s.aimAngle).toBeCloseTo(0);
-    expect(s.aimLook).toBeGreaterThan(0);
     expect(s.firing).toBe(false);
   });
 
@@ -86,10 +82,9 @@ describe('right-side aim and fire pad', () => {
     expect(s.firing).toBe(false);
     expect(s.aimActive).toBe(false);
     expect(s.aimPadActive).toBe(false);
-    expect(s.aimLook).toBe(0);
   });
 
-  it('stops firing on release and keeps the last angle as the auto-aim base', () => {
+  it('stops firing on release and keeps the last angle as the resting facing', () => {
     const s = createTouchAim();
     aimPadPress(s);
     aimPadDrag(s, 0, -AUTO_FIRE_RANGE);
@@ -97,7 +92,6 @@ describe('right-side aim and fire pad', () => {
     expect(s.firing).toBe(false);
     expect(s.aimActive).toBe(false);
     expect(s.aimPadActive).toBe(false);
-    expect(s.aimLook).toBe(0);
     expect(s.aimAngle).toBeCloseTo(-Math.PI / 2);
   });
 
@@ -127,16 +121,20 @@ describe('right-side aim and fire pad', () => {
       firing: false,
       aimActive: false,
       aimAngle: 0,
-      aimLook: 0,
       aimPadActive: false,
     });
   });
 
-  it('maps drag distance to a clamped look strength', () => {
-    expect(aimLookStrength(AIM_DEADZONE, 0)).toBe(0);
-    expect(aimLookStrength(AIM_LOOK_FULL_PX, 0)).toBeCloseTo(1);
-    expect(aimLookStrength(AIM_LOOK_FULL_PX * 4, 0)).toBe(1);
-    expect(aimLookStrength(60, 0)).toBeGreaterThan(0);
-    expect(aimLookStrength(60, 0)).toBeLessThan(1);
+  it('uses the drag heading verbatim at every distance', () => {
+    const far = createTouchAim();
+    aimPadPress(far);
+    aimPadDrag(far, 0, AUTO_FIRE_RANGE * 2);
+    const near = createTouchAim();
+    aimPadPress(near);
+    aimPadDrag(near, 0, AIM_DEADZONE + 1);
+    // Pushing further out to fire must not bend the shot: the angle is the
+    // same as a short aim drag in the same direction.
+    expect(far.aimAngle).toBeCloseTo(near.aimAngle, 9);
+    expect(far.aimAngle).toBeCloseTo(Math.PI / 2, 9);
   });
 });

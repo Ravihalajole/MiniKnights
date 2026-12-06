@@ -2,7 +2,6 @@ import type Phaser from 'phaser';
 import {
   CAM_DEADZONE_H,
   CAM_DEADZONE_W,
-  CAM_LOOKAHEAD_PUSH_PX,
   CAM_LOOKAHEAD_PX,
   CAM_ZOOM,
   MAP_PX_H,
@@ -73,6 +72,12 @@ export class CameraRig {
     this.holdUntil = this.scene.time.now + ms;
   }
 
+  /**
+   * Follow the body. The aim look-ahead is a fixed lead in the facing
+   * direction: it never grows with how far the aim pad is dragged, so pushing
+   * the thumb out to fire cannot slide the world (and the target) under the
+   * reticle.
+   */
   update(
     dt: number,
     x: number,
@@ -80,12 +85,11 @@ export class CameraRig {
     vx: number,
     vy: number,
     aimAngle: number,
-    look = 0,
   ): void {
     const cam = this.cam;
-    const push = CAM_LOOKAHEAD_PUSH_PX * Math.max(0, Math.min(1, look));
-    const wantLookX = Math.cos(aimAngle) * (CAM_LOOKAHEAD_PX * 0.55 + push) + vx * 0.06;
-    const wantLookY = Math.sin(aimAngle) * (CAM_LOOKAHEAD_PX * 0.55 + push) + vy * 0.06;
+    const lead = CAM_LOOKAHEAD_PX * 0.55;
+    const wantLookX = Math.cos(aimAngle) * lead + vx * 0.06;
+    const wantLookY = Math.sin(aimAngle) * lead + vy * 0.06;
     const k = 1 - Math.exp(-dt * 5);
     this.look.x += (wantLookX - this.look.x) * k;
     this.look.y += (wantLookY - this.look.y) * k;

@@ -89,6 +89,12 @@ export class NetClient {
     this.match = null;
     this.lastSnap = null;
     this.snaps = [];
+    // A new connection may be a different host with its own monotonic origin,
+    // so the offset samples from the previous one are worthless.
+    this.rtt = 0;
+    this.rttSamples = [];
+    this.offset = 0;
+    this.serverOffsetSamples = [];
     this.setStatus('connecting');
     return this.open(false);
   }
@@ -175,6 +181,12 @@ export class NetClient {
         this.close();
         return;
       }
+      // The render clock is derived from this offset, and the first ping is
+      // 400 ms away: seed it from the welcome frame so the first snapshots are
+      // placed correctly instead of being rendered at a bogus time.
+      if (this.serverOffsetSamples.length === 0) {
+        this.offset = msg.serverTime - performance.now();
+      }
       this.setStatus('open');
       this.startPing();
       settle();
@@ -196,7 +208,9 @@ export class NetClient {
       if (this.rttSamples.length > 8) this.rttSamples.shift();
       const sorted = [...this.rttSamples].sort((a, b) => a - b);
       this.rtt = Math.round(sorted[Math.floor(sorted.length / 2)] ?? sample);
-      this.serverOffsetSamples.push(msg.serverTime - Date.now() + sample / 2);
+      // `performance.now()` is monotonic: a wall-clock step on either phone
+      // cannot move the render clock and freeze every remote body.
+      this.serverOffsetSamples.push(msg.serverTime - performance.now() + sample / 2);
       if (this.serverOffsetSamples.length > 8) this.serverOffsetSamples.shift();
       const off = [...this.serverOffsetSamples].sort((a, b) => a - b);
       this.offset = Math.round(off[Math.floor(off.length / 2)] ?? 0);

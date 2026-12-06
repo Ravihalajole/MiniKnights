@@ -477,6 +477,57 @@ describe('ArenaMatch — input fairness', () => {
     match.step(0.2);
     expect(shots()).toBe(2);
   });
+
+  it('does not re-aim a held burst on a tick without a command', () => {
+    const { match, ps } = four();
+    const f = match.fighterById(1)!;
+    const target = match.fighterById(2)!;
+    f.weaponId = 'hornet_smg';
+    f.ammo = 40;
+    // The enemy sits ~20° off the crosshair, inside the 55° auto-aim cone. It
+    // must not steal the aim just because one tick arrives without a command.
+    target.p.body.x = f.p.body.x + Math.cos(0.35) * 100;
+    target.p.body.y = f.p.body.y + Math.sin(0.35) * 100;
+
+    const angles: number[] = [];
+    const seen = new Set<number>();
+    const collect = (): void => {
+      for (const b of match.bullets) {
+        if (seen.has(b.id)) continue;
+        seen.add(b.id);
+        angles.push(Math.atan2(b.vy, b.vx));
+      }
+    };
+    // 30 Hz input on a display whose frame time is not a whole number of
+    // ticks: every other tick arrives empty while the trigger stays held.
+    for (let i = 0; i < 12; i++) {
+      if (i % 2 === 0) match.queueInput(ps[0]!, input(i + 1, BTN.FIRE | BTN.AIM_ACTIVE));
+      match.step(DT);
+      collect();
+    }
+    expect(angles.length).toBeGreaterThan(2);
+    // Every shot stays inside the SMG's ±3.5° spread of the requested heading.
+    for (const a of angles) expect(Math.abs(a)).toBeLessThan(0.08);
+  });
+
+  it('never bends the facing toward an enemy without an aim command', () => {
+    const { match } = four();
+    const f = match.fighterById(1)!;
+    const enemy = match.fighterById(2)!;
+    // Enemy straight above, well inside the old auto-aim cone and range.
+    enemy.p.body.x = f.p.body.x;
+    enemy.p.body.y = f.p.body.y - 100;
+
+    match.queueInput(f.p, input(1, BTN.AIM_ACTIVE));
+    match.step(DT);
+    expect(f.p.aim).toBeCloseTo(0, 6);
+
+    // A command that is moving but not aiming must leave the gun where it was,
+    // even though its aim axis now points at the enemy.
+    match.queueInput(f.p, { ...input(2), ax: 0, ay: -1 });
+    match.step(DT);
+    expect(f.p.aim).toBeCloseTo(0, 6);
+  });
 });
 
 describe('ArenaMatch — sudden death', () => {

@@ -1,8 +1,6 @@
 import {
   ARENA,
   ARENA_CENTER,
-  AUTO_AIM_CONE,
-  AUTO_AIM_RANGE,
   BTN,
   BUSH_REVEAL_TIME,
   ENT,
@@ -62,6 +60,13 @@ import { makeFighter, resetBody, resetProps, spawnPoint } from './setup';
 import type { ArenaHost, Bullet, CrateState, Fighter, FirePatch, Invader, PropState, WeaponDrop } from './types';
 
 const PISTOL = WEAPONS['pistol']!;
+
+/**
+ * How long a held trigger keeps firing across input gaps. One 30 Hz tick is
+ * 33 ms, so 70 ms bridges two dropped commands without ever firing long after
+ * the thumb lifts.
+ */
+const FIRE_HOLD_SECONDS = 0.07;
 
 interface Grenade {
   x: number;
@@ -368,13 +373,18 @@ export class ArenaMatch implements GameMatch, ArenaHost {
     if (cmd && fresh && !frozen) {
       f.p.aim = this.resolveAim(f, cmd);
       firing = (cmd.btn & BTN.FIRE) !== 0;
-      f.fireHeldUntil = firing ? this.time + 0.1 : 0;
+      f.fireHeldUntil = firing ? this.time + FIRE_HOLD_SECONDS : 0;
     } else {
       // No command this tick (Wi-Fi jitter, or a burst that drained the
       // queue). Keep a held trigger alive briefly instead of dropping the
       // shot, then stop as soon as the grace expires.
+      //
+      // Do not re-aim here. Auto-aim is a fallback for a command that asks for
+      // it, not for a missing one: re-resolving the facing on a drained tick
+      // rotates a held burst onto whatever enemy is inside the cone for that
+      // tick, so a straight spray fans out by up to half the auto-aim cone
+      // (and reads as bullets curving away from the crosshair).
       firing = !frozen && this.time < f.fireHeldUntil;
-      this.autoAim(f);
     }
     f.p.firing = firing;
     const move = cmd && fresh && !frozen
@@ -483,29 +493,16 @@ export class ArenaMatch implements GameMatch, ArenaHost {
     }
   }
 
+  /**
+   * The facing is whatever the player sent. There is no auto-aim: a command
+   * without `AIM_ACTIVE` keeps the last heading instead of picking a target, so
+   * the gun only ever points where the thumb put it.
+   */
   private resolveAim(f: Fighter, cmd: InputCmd): number {
     if ((cmd.btn & BTN.AIM_ACTIVE) !== 0 && (cmd.ax !== 0 || cmd.ay !== 0)) {
       return Math.atan2(cmd.ay, cmd.ax);
     }
-    this.autoAim(f);
     return f.p.aim;
-  }
-
-  private autoAim(f: Fighter): void {
-    let best: Fighter | null = null;
-    let bestD = AUTO_AIM_RANGE;
-    for (const other of this.fighters) {
-      if (other === f || !other.alive || other.out || this.isHidden(other)) continue;
-      const d = Math.hypot(other.p.body.x - f.p.body.x, other.p.body.y - f.p.body.y);
-      if (d > bestD) continue;
-      const angle = Math.atan2(other.p.body.y - f.p.body.y, other.p.body.x - f.p.body.x);
-      let diff = Math.abs(angle - f.p.aim);
-      while (diff > Math.PI) diff = Math.abs(diff - Math.PI * 2);
-      if (diff > AUTO_AIM_CONE / 2) continue;
-      best = other;
-      bestD = d;
-    }
-    if (best) f.p.aim = Math.atan2(best.p.body.y - f.p.body.y, best.p.body.x - f.p.body.x);
   }
 
   private startReload(f: Fighter): void {

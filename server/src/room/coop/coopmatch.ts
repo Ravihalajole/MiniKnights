@@ -28,14 +28,14 @@ import {
 } from '@shared';
 import { Rng } from '@shared';
 import type { GameMatch } from '../gamematch';
-import { enqueueInput, takeInput, type InputCmd } from '../input';
+import { enqueueInput, type InputCmd } from '../input';
 import type { PlayerEnt } from '../state';
 import { spawnBoss, stepBoss } from './boss';
 import { spawnBullet, stepBullets } from './bullets';
 import { damageEnemy as hurtEnemy, makeEnemy, stepEnemies } from './enemy';
 import { addPickup, applyBlessing, damageMultiplier, dropLoot, moveMultiplier, stepPickups } from './loot';
 import { stepPlayer, type PlayerHost } from './player';
-import type { Boss, Bullet, ChestState, ChoiceState, CoopWorld, Enemy, Pickup, RoomRun } from './types';
+import type { Boss, Bullet, ChestState, ChoiceState, Enemy, Pickup, RoomRun } from './types';
 import { activateRoom, pendingInRoom, stepWaves, type WaveHost } from './waves';
 
 type PendingChoice = { playerId: number; kind: 'weapon' | 'shrine'; items: ChoiceItem[] };
@@ -374,27 +374,6 @@ export class CoopMatch implements GameMatch, PlayerHost, WaveHost {
 
   bossShoot(x: number, y: number, angle: number, speed: number, damage: number, radius: number): void {
     spawnBullet(this, BOSS.id, true, x, y, angle, speed, damage, radius, 0, 'boss');
-  }
-
-  autoAim(p: PlayerEnt): number {
-    let best: { x: number; y: number } | null = null;
-    let bestD = 420;
-    for (const e of this.enemies) {
-      if (e.dead || this.time < e.spawnAt) continue;
-      const d = Math.hypot(e.x - p.body.x, e.y - p.body.y);
-      if (d > bestD) continue;
-      const a = Math.atan2(e.y - p.body.y, e.x - p.body.x);
-      let diff = Math.abs(a - p.aim);
-      while (diff > Math.PI) diff = Math.abs(diff - Math.PI * 2);
-      if (diff > (55 * Math.PI) / 180 / 2) continue;
-      best = { x: e.x, y: e.y };
-      bestD = d;
-    }
-    if (this.boss && this.boss.hp > 0) {
-      const d = Math.hypot(this.boss.x - p.body.x, this.boss.y - p.body.y);
-      if (d < bestD) best = { x: this.boss.x, y: this.boss.y };
-    }
-    return best ? Math.atan2(best.y - p.body.y, best.x - p.body.x) : p.aim;
   }
 
   tryFire(p: PlayerEnt): void {

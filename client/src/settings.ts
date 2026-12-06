@@ -14,8 +14,6 @@ export interface Settings {
   leftHanded: boolean;
   /** Drag distance (design px) where the aim pad starts firing. */
   fireRadius: number;
-  /** Slight 5° snap onto a nearby enemy while aiming manually. */
-  aimAssist: boolean;
   /** Short vibration pulses on fire, dash and damage. */
   haptics: boolean;
   /** Per-button nudge from its default slot, in design pixels. */
@@ -38,7 +36,6 @@ const DEFAULTS: Settings = {
   controlOpacity: 0.9,
   leftHanded: false,
   fireRadius: AUTO_FIRE_RANGE,
-  aimAssist: true,
   haptics: true,
   controlOffsets: {},
   devRevealed: false,
@@ -60,7 +57,6 @@ export function sanitizeSettings(input: Partial<Settings>): Settings {
   merged.volume = clamp(merged.volume, 0, 1);
   merged.leftHanded = Boolean(merged.leftHanded);
   merged.fireRadius = clamp(merged.fireRadius, MIN_FIRE_RANGE, MAX_FIRE_RANGE);
-  merged.aimAssist = Boolean(merged.aimAssist);
   merged.haptics = Boolean(merged.haptics);
   merged.devRevealed = Boolean(merged.devRevealed);
   merged.devUnlock = Boolean(merged.devUnlock);
