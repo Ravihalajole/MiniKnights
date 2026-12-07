@@ -2,8 +2,8 @@ import {
   DASH_COOLDOWN,
   DASH_IFRAMES,
   DASH_SPEED,
-  DASH_TIME,
   PLAYER_ACCEL,
+  PLAYER_DASH_TIME,
   PLAYER_FRICTION,
 } from '../constants';
 import { moveCircle } from '../collision';
@@ -105,8 +105,38 @@ export function stepBody(
   const dir = clampVec(input.mx, input.my);
   const hasInput = Math.abs(dir.x) + Math.abs(dir.y) > 0.001;
 
-  if (b.dashTime > 0) {
-    const step = DASH_SPEED * dt;
+  if (b.dashTime > 0 || (input.dash && b.dashCd <= 0)) {
+    if (b.dashTime <= 0) {
+      let dx = dir.x;
+      let dy = dir.y;
+      if (!hasInput) {
+        const vlen = Math.hypot(b.vx, b.vy);
+        if (vlen > 1) {
+          dx = b.vx / vlen;
+          dy = b.vy / vlen;
+        } else {
+          dx = b.dashDirX;
+          dy = b.dashDirY;
+        }
+      }
+      if (Math.abs(dx) + Math.abs(dy) < 0.001) {
+        dx = 1;
+        dy = 0;
+      }
+      const len = Math.hypot(dx, dy);
+      b.dashDirX = dx / len;
+      b.dashDirY = dy / len;
+      b.dashTime = PLAYER_DASH_TIME;
+      b.iframe = DASH_IFRAMES;
+      b.dashCd = DASH_COOLDOWN;
+      result.dashStarted = true;
+    }
+
+    // Consume only the dash time left, so the distance is exactly
+    // DASH_SPEED * PLAYER_DASH_TIME regardless of the frame rate; finishing a
+    // whole tick at full speed used to overshoot the timer by up to one tick.
+    const moveTime = Math.min(dt, b.dashTime);
+    const step = DASH_SPEED * moveTime;
     const moved = moveCircle(b, b.dashDirX * step, b.dashDirY * step, canOccupy);
     result.blockedX = moved.blockedX;
     result.blockedY = moved.blockedY;
@@ -118,40 +148,6 @@ export function stepBody(
       b.vx = b.dashDirX * speed * 0.55;
       b.vy = b.dashDirY * speed * 0.55;
     }
-    return result;
-  }
-
-  if (input.dash && b.dashCd <= 0) {
-    let dx = dir.x;
-    let dy = dir.y;
-    if (!hasInput) {
-      const vlen = Math.hypot(b.vx, b.vy);
-      if (vlen > 1) {
-        dx = b.vx / vlen;
-        dy = b.vy / vlen;
-      } else {
-        dx = b.dashDirX;
-        dy = b.dashDirY;
-      }
-    }
-    if (Math.abs(dx) + Math.abs(dy) < 0.001) {
-      dx = 1;
-      dy = 0;
-    }
-    const len = Math.hypot(dx, dy);
-    b.dashDirX = dx / len;
-    b.dashDirY = dy / len;
-    b.dashTime = DASH_TIME;
-    b.iframe = DASH_IFRAMES;
-    b.dashCd = DASH_COOLDOWN;
-    result.dashStarted = true;
-
-    const step = DASH_SPEED * dt;
-    const moved = moveCircle(b, b.dashDirX * step, b.dashDirY * step, canOccupy);
-    result.blockedX = moved.blockedX;
-    result.blockedY = moved.blockedY;
-    b.vx = b.dashDirX * DASH_SPEED;
-    b.vy = b.dashDirY * DASH_SPEED;
     return result;
   }
 

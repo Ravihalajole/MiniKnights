@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import {
   DASH_COOLDOWN,
+  DASH_TIME,
   makeBody,
   skillStats,
   stepBody,
@@ -234,7 +235,7 @@ export class Player {
   launch(angle: number): void {
     this.body.dashDirX = Math.cos(angle);
     this.body.dashDirY = Math.sin(angle);
-    this.body.dashTime = 0.18;
+    this.body.dashTime = DASH_TIME;
     this.body.iframe = 0.18;
     this.juice.dust(this.body.x, this.body.y, 6);
   }

@@ -184,7 +184,7 @@ http://127.0.0.1:5173/?scene=sandbox
 
 - [x] `shared/src/sim/movement.ts`: acceleration 2400, friction 1800, class speeds, diagonal
       normalization, wall sliding.
-- [x] Dash: 150 px / 0.18 s, 0.22 s i-frames, 1.4 s cooldown, blocked by walls, afterimages.
+- [x] Dash: 100 px / 0.12 s (pads 150 px), 0.22 s i-frames, 1.4 s cooldown, blocked by walls, afterimages.
 - [x] Aim: manual twin-stick only (auto-aim added later, then removed in 0.13.3).
 - [x] Firing: data-driven from `shared/src/weapons.ts`; all 14 weapons reachable (T cycles).
 - [x] Projectiles: swept collision, pierce/bounce/homing/grenade/flame/grapple/laser, wall FX.

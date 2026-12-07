@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   DASH_IFRAMES,
+  DASH_SPEED,
   DASH_TIME,
+  PLAYER_DASH_DISTANCE,
+  PLAYER_DASH_TIME,
   stepBody,
   makeBody,
   circleHitsGrid,
@@ -20,16 +23,40 @@ describe('movement', () => {
     expect(b.y).toBeCloseTo(100, 4);
   });
 
-  it('dashes ~150 px and grants i-frames', () => {
+  it('dashes exactly 100 px and grants i-frames', () => {
     const b = makeBody(0, 0);
-    const ticks = Math.round(DASH_TIME * 30);
     const first = stepBody(b, { mx: 1, my: 0, dash: true }, 1 / 30, 150, alwaysFree);
     expect(first.dashStarted).toBe(true);
     expect(b.iframe).toBeGreaterThan(0);
-    for (let i = 1; i < ticks; i++) stepBody(b, { mx: 1, my: 0, dash: false }, 1 / 30, 150, alwaysFree);
-    expect(b.x).toBeGreaterThan(120);
-    expect(b.x).toBeLessThan(170);
+    while (b.dashTime > 0) {
+      stepBody(b, { mx: 0, my: 0, dash: false }, 1 / 30, 150, alwaysFree);
+    }
+    expect(b.x).toBeCloseTo(100, 1);
+    expect(PLAYER_DASH_DISTANCE).toBe(100);
     expect(b.iframe).toBeLessThanOrEqual(DASH_IFRAMES);
+  });
+
+  it('dashes the same distance at any frame rate', () => {
+    const travel = (dt: number): number => {
+      const b = makeBody(0, 0);
+      stepBody(b, { mx: 1, my: 0, dash: true }, dt, 150, alwaysFree);
+      while (b.dashTime > 0) stepBody(b, { mx: 0, my: 0, dash: false }, dt, 150, alwaysFree);
+      return b.x;
+    };
+    expect(travel(1 / 30)).toBeCloseTo(100, 1);
+    expect(travel(1 / 60)).toBeCloseTo(100, 1);
+    expect(travel(1 / 120)).toBeCloseTo(100, 1);
+  });
+
+  it('keeps a bounce-pad launch at the full dash length', () => {
+    const b = makeBody(0, 0);
+    b.dashTime = DASH_TIME;
+    b.dashDirX = 1;
+    b.dashDirY = 0;
+    while (b.dashTime > 0) {
+      stepBody(b, { mx: 0, my: 0, dash: false }, 1 / 30, 150, alwaysFree);
+    }
+    expect(b.x).toBeCloseTo(DASH_SPEED * DASH_TIME, 1);
   });
 
   it('stops at a wall instead of tunnelling', () => {
