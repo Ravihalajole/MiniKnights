@@ -10,7 +10,7 @@ import {
   decodeLook,
   isValidLook,
 } from '@shared';
-import { BOT_NAMES, BOT_WEAPONS, randomBotName, randomLook, randomWeapon } from '../src/game/botLooks';
+import { BOT_NAMES, randomBotName, randomLook } from '../src/game/botLooks';
 
 describe('battle-royale bot cosmetics', () => {
   it('rolls looks that are valid packed values from every catalog', () => {
@@ -26,10 +26,6 @@ describe('battle-royale bot cosmetics', () => {
       expect(look.accessory).toBeLessThan(ACCESSORIES.length);
       expect(look.trail).toBeLessThan(TRAILS.length);
     }
-  });
-
-  it('keeps every bot weapon inside the balanced pool', () => {
-    for (let i = 0; i < 100; i++) expect(BOT_WEAPONS).toContain(randomWeapon());
   });
 
   it('never hands two bots the same name until the pool runs out', () => {

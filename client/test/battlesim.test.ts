@@ -252,6 +252,10 @@ describe('solo battle royale, end to end', () => {
       }
 
       expect(battle.total).toBe(8);
+      // No spawn advantage: every knight starts on the same Rusty Pistol.
+      for (const c of battle.contenders) {
+        expect(c.player.slots[0].id).toBe('pistol');
+      }
       // A real fight has to take real time; raw PvP HP ended it in ~10 s.
       expect(seconds).toBeGreaterThan(15);
       battle.destroy();

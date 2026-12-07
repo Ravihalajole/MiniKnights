@@ -23,7 +23,7 @@ import type { Juice } from './Juice';
 import type { Projectiles, ProjectileTarget } from './Projectiles';
 import type { World } from './World';
 import { BotBrain } from './BotBrain';
-import { randomBotName, randomLook, randomWeapon } from './botLooks';
+import { randomBotName, randomLook } from './botLooks';
 
 /** Player + seven rivals. Enough for a full rotation of duels on a phone. */
 export const BOT_COUNT = 7;
@@ -215,11 +215,12 @@ export class BattleRoyale {
         skill,
         { id, respawns: false, feedback: false, hpScale: BR_HP_SCALE },
       );
-      const weapon = randomWeapon(this.rng);
-      const def = WEAPONS[weapon];
-      if (def) {
-        contender.player.loadout.slots[0].id = weapon;
-        contender.player.loadout.slots[0].ammo = def.mag;
+      // Everyone drops in on the same Rusty Pistol; better guns are not a
+      // spawn advantage for either side.
+      const pistol = WEAPONS['pistol'];
+      if (pistol) {
+        contender.player.loadout.slots[0].id = pistol.id;
+        contender.player.loadout.slots[0].ammo = pistol.mag;
       }
       contender.brain = new BotBrain(this.world, contender.player, {
         id,
