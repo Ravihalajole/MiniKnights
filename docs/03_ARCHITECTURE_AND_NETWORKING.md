@@ -275,7 +275,7 @@ function frame() {
 BootScene (generate art/audio, audit textures)
    → MenuScene → HostScene / JoinScene → LobbyScene → NetGameScene (+ PvpHud)
    → PauseScene (back button / ESC, overlays the live match)
-   → SandboxScene (dev only, no network)
+   → SandboxScene (solo battle royale, no network)
 ```
 
 `NetGameScene` never owns gameplay truth. It owns `NetView` / `ArenaEntities`, `CameraRig`,

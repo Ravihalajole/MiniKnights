@@ -174,8 +174,8 @@ export class MenuScene extends Phaser.Scene {
 
     iconButton(this, x, 132, w, 122, 'swords', () => this.openMaps(), {
       accent: C.gold,
-      label: 'PRACTICE',
-      sub: 'SOLO  ·  CHOOSE A MAP',
+      label: 'BATTLE ROYALE',
+      sub: 'SOLO  ·  LAST KNIGHT STANDING',
       iconSize: 54,
       size: 30,
     });
@@ -225,7 +225,7 @@ export class MenuScene extends Phaser.Scene {
     Sfx.play('ui_confirm');
     this.cameras.main.fadeOut(180, 11, 14, 20);
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
-      this.scene.start('Maps', { mode: 'practice', from: 'Menu' });
+      this.scene.start('Maps', { mode: 'solo', from: 'Menu' });
     });
   }
 }

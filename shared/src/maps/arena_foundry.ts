@@ -104,7 +104,7 @@ export function buildFoundry(): MapDef {
   ];
   for (const [bx, by] of barrels) addProp('barrel', bx, by, 1, 1, { hp: 30, solid: true });
 
-  // ── Training dummies (sandbox targets, auto-aim practice) ────────────────
+  // ── Training dummies (breakable cover, no AI) ─────────────────────────────
   for (const [dx, dy] of [[12, 18], [35, 18], [24, 7], [24, 28]] as [number, number][]) {
     addProp('dummy', dx, dy, 1, 1, { hp: 120, solid: true });
   }

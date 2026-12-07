@@ -4,10 +4,10 @@ import { C, css } from '../art/palette';
 import { PLAYER_ORIGIN_Y, PLAYER_UI_SCALE, ensurePlayerLook, playerKey } from '../art/sprites';
 import { Minimap } from '../game/Minimap';
 import { TouchControls } from '../input/TouchControls';
-import { label, panel, textStyle } from '../ui/theme';
+import { button, label, panel, textStyle } from '../ui/theme';
 import { touchHint } from '../ui/hints';
 import type { SandboxScene } from './SandboxScene';
-import { centerUiCamera, uiWidth } from '../view';
+import { centerUiCamera, uiLeft, uiWidth } from '../view';
 
 export class HudScene extends Phaser.Scene {
   private sandbox!: SandboxScene;
@@ -29,13 +29,22 @@ export class HudScene extends Phaser.Scene {
   private lastWeapon = '';
   private lastSlots = '';
   private lastCounter = '';
+  private resultShown = false;
 
   constructor() {
     super('Hud');
   }
 
   create(): void {
+    // Stop/launch keeps the scene instance, so per-match state must be reset or
+    // a rematch inherits the previous result card and stale bars.
     this.slotTexts = [];
+    this.lastHp = 1;
+    this.lastAmmo = -1;
+    this.lastWeapon = '';
+    this.lastSlots = '';
+    this.lastCounter = '';
+    this.resultShown = false;
     this.sandbox = this.scene.get('Sandbox') as SandboxScene;
     if (!this.sandbox?.player) {
       console.error('[MK] HUD started before sandbox player existed');
@@ -72,6 +81,28 @@ export class HudScene extends Phaser.Scene {
 
     this.counterText = label(this, VIEW_W - 162, 150, '', { size: 9, color: C.silver });
 
+    const roster = this.sandbox.battle?.total ?? 0;
+    if (roster > 0) {
+      const intro = label(this, VIEW_W / 2, 116, `BATTLE ROYALE · ${roster} KNIGHTS`, {
+        size: 18,
+        color: C.gold,
+        bold: true,
+        align: 'center',
+        letterSpacing: 3,
+        stroke: C.void,
+        strokeThickness: 4,
+      })
+        .setOrigin(0.5)
+        .setDepth(900);
+      this.tweens.add({
+        targets: intro,
+        alpha: 0,
+        delay: 2600,
+        duration: 700,
+        onComplete: () => intro.destroy(),
+      });
+    }
+
     const hint = touchHint('DASH / SWAP / GRAB');
     const hintText = label(this, VIEW_W / 2, VIEW_H - 14, hint, {
       size: 9,
@@ -91,7 +122,7 @@ export class HudScene extends Phaser.Scene {
       .rectangle(VIEW_W / 2, VIEW_H / 2, uiWidth(), VIEW_H, C.blood, 1)
       .setDepth(895)
       .setAlpha(0);
-    this.deathText = label(this, VIEW_W / 2, VIEW_H / 2 - 40, 'DOWN — RESPAWNING', {
+    this.deathText = label(this, VIEW_W / 2, VIEW_H / 2 - 40, 'ELIMINATED', {
       size: 22,
       color: C.blood,
       bold: true,
@@ -182,7 +213,13 @@ export class HudScene extends Phaser.Scene {
       });
     }
 
-    this.minimap.update(time, p, sandbox.world.props, sandbox.cameras.main);
+    this.minimap.update(
+      time,
+      p,
+      sandbox.world.props,
+      sandbox.cameras.main,
+      () => sandbox.battle?.rivals() ?? [],
+    );
 
     const low = hpPct < 0.3 ? (0.3 - hpPct) / 0.3 : 0;
     const pulse = 0.75 + 0.25 * Math.sin(time * 0.006);
@@ -194,15 +231,94 @@ export class HudScene extends Phaser.Scene {
     }
     this.lastHp = p.hp;
 
-    this.deathText.setVisible(p.dead);
+    this.deathText.setVisible(p.dead && !this.resultShown);
     if (p.dead) this.deathText.setAlpha(0.7 + 0.3 * Math.sin(time * 0.01));
 
-    const counter = `BROKEN ${sandbox.destroyed}   DEATHS ${sandbox.deaths}`;
+    const battle = sandbox.battle;
+    const counter = battle
+      ? `ALIVE ${battle.aliveCount} / ${battle.total}   KILLS ${battle.humanKills}`
+      : `BROKEN ${sandbox.destroyed}`;
     if (counter !== this.lastCounter) {
       this.lastCounter = counter;
       this.counterText.setText(counter);
     }
 
+    if (battle && battle.result !== 'playing' && !this.resultShown) this.showResult();
+
     this.touch.setDashRatio(1 - dashReady);
+  }
+
+  /** End-of-match card: placement, eliminations, rematch and menu. */
+  private showResult(): void {
+    const battle = this.sandbox.battle;
+    if (!battle || this.resultShown) return;
+    this.resultShown = true;
+    this.deathText.setVisible(false);
+    this.touch.setHidden(true);
+
+    const win = battle.result === 'victory';
+    const w = 448;
+    const h = 222;
+    const x = (VIEW_W - w) / 2;
+    const y = 148;
+    const card = this.add.container(0, 0).setDepth(940);
+
+    const blocker = this.add
+      .rectangle(uiLeft(), 0, uiWidth(), VIEW_H, C.void, 0.62)
+      .setOrigin(0, 0)
+      .setInteractive();
+
+    const sheet = panel(this, x, y, w, h, C.ink, 0.95, win ? C.gold : C.blood);
+    const title = label(this, VIEW_W / 2, y + 26, win ? 'VICTORY' : 'ELIMINATED', {
+      size: win ? 30 : 26,
+      color: win ? C.gold : C.blood,
+      bold: true,
+      align: 'center',
+      letterSpacing: 4,
+      stroke: C.void,
+      strokeThickness: 4,
+    }).setOrigin(0.5, 0);
+    const subtitle = label(
+      this,
+      VIEW_W / 2,
+      y + 68,
+      win ? 'LAST KNIGHT STANDING' : `PLACED #${battle.placement} OF ${battle.total}`,
+      { size: 12, color: C.silver, align: 'center', letterSpacing: 2 },
+    ).setOrigin(0.5, 0);
+    const stats = label(
+      this,
+      VIEW_W / 2,
+      y + 92,
+      `${battle.total} KNIGHTS · ${battle.humanKills} ELIMINATION${battle.humanKills === 1 ? '' : 'S'}`,
+      { size: 10, color: C.steel, align: 'center' },
+    ).setOrigin(0.5, 0);
+
+    const rematch = button(this, x + 46, y + h - 64, 164, 42, 'REMATCH', () =>
+      this.sandbox.restartBattle(),
+    );
+    const menu = button(
+      this,
+      x + w - 46 - 164,
+      y + h - 64,
+      164,
+      42,
+      'MENU',
+      () => this.sandbox.exitToMenu(),
+      C.silver,
+    );
+
+    card.add([
+      blocker,
+      sheet,
+      title,
+      subtitle,
+      stats,
+      rematch.bg,
+      rematch.text,
+      rematch.zone,
+      menu.bg,
+      menu.text,
+      menu.zone,
+    ]);
   }
 }

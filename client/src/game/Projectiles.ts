@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import {
   MAX_PROJECTILES,
+  PLAYER_RADIUS,
   type ProjectileKind,
   type WeaponDef,
 } from '@shared';
@@ -13,10 +14,20 @@ import type { PropSystem } from './Props';
 import type { Player } from './Player';
 import type { World } from './World';
 
+export interface ProjectileTarget {
+  id: number;
+  player: Player;
+}
+
 export interface ProjectileHooks {
   explode: (x: number, y: number, radius: number, damage: number, source: string) => void;
   grapple: (x: number, y: number, angle: number) => void;
+  /** Fired for every knight a bullet damages, for battle-royale kill credit. */
+  onPlayerHit?: (targetId: number, killed: boolean, ownerId: number) => void;
 }
+
+/** Entity hits share `Shot.hit` with prop ids, so offset them out of that range. */
+const PLAYER_HIT_KEY = 100_000;
 
 interface Shot {
   active: boolean;
@@ -34,6 +45,7 @@ interface Shot {
   radius: number;
   hit: Set<number>;
   kind: ProjectileKind;
+  owner: number;
 }
 
 const RADIUS: Record<ProjectileKind, number> = {
@@ -92,6 +104,7 @@ export class Projectiles {
         radius: 3,
         hit: new Set<number>(),
         kind: 'bullet',
+        owner: 0,
       });
     }
   }
@@ -102,8 +115,8 @@ export class Projectiles {
     return n;
   }
 
-  fire(def: WeaponDef, x: number, y: number, angles: number[]): void {
-    for (const angle of angles) this.spawn(def, x, y, angle);
+  fire(def: WeaponDef, x: number, y: number, angles: number[], owner = 0): void {
+    for (const angle of angles) this.spawn(def, x, y, angle, owner);
     Sfx.play(weaponSfx(def.id), {
       pan: 0,
       pitch: 0.94 + Math.random() * 0.12,
@@ -111,10 +124,11 @@ export class Projectiles {
     });
   }
 
-  private spawn(def: WeaponDef, x: number, y: number, angle: number): void {
+  private spawn(def: WeaponDef, x: number, y: number, angle: number, owner: number): void {
     const shot = this.shots.find((s) => !s.active);
     if (!shot) return;
     shot.active = true;
+    shot.owner = owner;
     shot.def = def;
     shot.kind = def.kind;
     shot.x = x;
@@ -141,7 +155,12 @@ export class Projectiles {
       .setVisible(true);
   }
 
-  update(dt: number, world: World, props: PropSystem, player: Player): void {
+  update(
+    dt: number,
+    world: World,
+    props: PropSystem,
+    targets: readonly ProjectileTarget[] = [],
+  ): void {
     for (const s of this.shots) {
       if (!s.active) continue;
       s.life -= dt;
@@ -213,6 +232,36 @@ export class Projectiles {
           s.pierce--;
         }
 
+        // Knights are checked after props and ducks (so cover still works) but
+        // before walls, so a body standing against stone can be hit.
+        for (const target of targets) {
+          if (target.player.dead || target.id === s.owner) continue;
+          const key = PLAYER_HIT_KEY + target.id;
+          if (s.hit.has(key)) continue;
+          if (
+            Math.hypot(s.x - target.player.body.x, s.y - target.player.body.y) >
+            PLAYER_RADIUS + s.radius
+          ) {
+            continue;
+          }
+          s.hit.add(key);
+          if (s.kind === 'grenade') {
+            this.hooks.explode(s.x, s.y, s.def.explodeRadius ?? 70, s.damage, 'player');
+            dead = true;
+            break;
+          }
+          const killed = target.player.takeDamage(s.damage, s.x, s.y);
+          this.hooks.onPlayerHit?.(target.id, killed, s.owner);
+          this.juice.hitStop(s.damage >= 25 ? 28 : 10);
+          this.juice.burst(s.x, s.y, 4, s.def.color, 130, 0.25, 'fx_spark', 2);
+          if (s.pierce <= 0) {
+            dead = true;
+            break;
+          }
+          s.pierce--;
+        }
+        if (dead) break;
+
         if (world.isSolidAt(s.x, s.y)) {
           if (s.kind === 'grenade') {
             this.hooks.explode(s.x, s.y, s.def.explodeRadius ?? 70, s.damage, 'player');
@@ -241,7 +290,6 @@ export class Projectiles {
         s.img.setVisible(false);
       }
     }
-    void player;
   }
 
   private steer(s: Shot, props: PropSystem, dt: number): void {
@@ -289,8 +337,31 @@ export class Projectiles {
   }
 
   /** Instant hitscan beam: visual line plus damage along the ray. */
-  laser(def: WeaponDef, x: number, y: number, angle: number, world: World, props: PropSystem): void {
-    fireLaser(this.scene, this.juice, def, x, y, angle, world, props);
+  laser(
+    def: WeaponDef,
+    x: number,
+    y: number,
+    angle: number,
+    world: World,
+    props: PropSystem,
+    targets: readonly ProjectileTarget[] = [],
+    owner = 0,
+  ): void {
+    fireLaser(this.scene, this.juice, def, x, y, angle, world, props, targets, owner, (targetId, killed) =>
+      this.hooks.onPlayerHit?.(targetId, killed, owner),
+    );
+  }
+
+  /** True when a live shot is about to cross `x,y`; bots use it to dodge. */
+  threatNear(x: number, y: number, radius: number, ignoreOwner = -1): boolean {
+    for (const s of this.shots) {
+      if (!s.active || s.owner === ignoreOwner) continue;
+      const dx = x - s.x;
+      const dy = y - s.y;
+      if (Math.hypot(dx, dy) > radius) continue;
+      if (s.vx * dx + s.vy * dy > 0) return true;
+    }
+    return false;
   }
 
   clear(): void {

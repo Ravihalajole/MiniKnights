@@ -15,7 +15,7 @@ import { session } from '../net/Session';
 import { button, label, panel } from '../ui/theme';
 import { centerUiCamera, uiLeft, uiWidth } from '../view';
 
-export type MapsMode = 'practice' | 'pvp';
+export type MapsMode = 'solo' | 'pvp';
 
 interface MapsData {
   mode?: MapsMode;
@@ -48,12 +48,12 @@ const CARD_H = 100;
 const CARD_GAP = 10;
 
 /**
- * One reusable map browser. Solo practice uses it to pick an arena; the PvP
- * lobby opens the same screen to cast a vote. It reads the real `MapDef` so
- * previews cannot drift from the maps the server builds.
+ * One reusable map browser. Solo battle royale uses it to pick the arena; the
+ * PvP lobby opens the same screen to cast a vote. It reads the real `MapDef`
+ * so previews cannot drift from the maps the server builds.
  */
 export class MapsScene extends Phaser.Scene {
-  private mode: MapsMode = 'practice';
+  private mode: MapsMode = 'solo';
   private from = 'Menu';
   private selected: ArenaId = 'foundry';
   private current = '';
@@ -71,7 +71,7 @@ export class MapsScene extends Phaser.Scene {
   }
 
   init(data: MapsData = {}): void {
-    this.mode = data.mode === 'pvp' ? 'pvp' : 'practice';
+    this.mode = data.mode === 'pvp' ? 'pvp' : 'solo';
     this.from = data.from ?? 'Menu';
     this.current = isArenaId(data.current) ? data.current : '';
     this.hostPick = isArenaId(data.hostPick) ? data.hostPick : '';
@@ -127,14 +127,14 @@ export class MapsScene extends Phaser.Scene {
       align: 'center',
       letterSpacing: 5,
     }).setOrigin(0.5);
-    label(this, 480, 54, this.mode === 'pvp' ? 'VOTE FOR THE NEXT ARENA' : 'CHOOSE A PRACTICE ARENA', {
+    label(this, 480, 54, this.mode === 'pvp' ? 'VOTE FOR THE NEXT ARENA' : 'CHOOSE YOUR BATTLEGROUND', {
       size: 9,
       color: C.steel,
       align: 'center',
       letterSpacing: 2,
     }).setOrigin(0.5);
 
-    label(this, 936, 24, this.mode === 'pvp' ? 'PVP' : 'SOLO', {
+    label(this, 936, 24, this.mode === 'pvp' ? 'PVP' : 'BATTLE ROYALE', {
       size: 10,
       color: this.mode === 'pvp' ? C.ember : C.gold,
       bold: true,
@@ -215,7 +215,7 @@ export class MapsScene extends Phaser.Scene {
       464,
       300,
       40,
-      this.mode === 'pvp' ? 'VOTE FOR THIS MAP' : 'PLAY ON THIS MAP',
+      this.mode === 'pvp' ? 'VOTE FOR THIS MAP' : 'DROP INTO THIS ARENA',
       () => this.confirm(),
       C.gold,
     );
@@ -246,7 +246,7 @@ export class MapsScene extends Phaser.Scene {
     this.selected = id;
     this.paintCards();
     this.drawPreview();
-    this.action.text.setText(this.mode === 'pvp' ? 'VOTE FOR THIS MAP' : 'PLAY ON THIS MAP');
+    this.action.text.setText(this.mode === 'pvp' ? 'VOTE FOR THIS MAP' : 'DROP INTO THIS ARENA');
     this.action.setActive(id === this.current);
   }
 

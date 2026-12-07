@@ -102,7 +102,13 @@ export class Minimap {
     return scene.add.image(x, y, key).setOrigin(0, 0).setScale(ART_INV).setDepth(10);
   }
 
-  update(time: number, player: Player, props: PropSystem, cam: Phaser.Cameras.Scene2D.Camera): void {
+  update(
+    time: number,
+    player: Player,
+    props: PropSystem,
+    cam: Phaser.Cameras.Scene2D.Camera,
+    rivals: () => readonly { x: number; y: number }[] = () => [],
+  ): void {
     if (time < this.next) return;
     this.next = time + 100;
 
@@ -112,6 +118,17 @@ export class Minimap {
     for (const p of props.radarDots) {
       g.fillStyle(p.color, 0.9);
       g.fillRect(this.x + (p.x / TILE_SIZE) * CELL - 1, this.y + (p.y / TILE_SIZE) * CELL - 1, 2, 2);
+    }
+
+    // Battle-royale rivals: red dots show how many fights are left and roughly
+    // where, without revealing their aim. The player's dot stays white.
+    for (const r of rivals()) {
+      const rx = this.x + (r.x / MAP_PX_W) * this.width;
+      const ry = this.y + (r.y / MAP_PX_H) * this.height;
+      g.fillStyle(C.void, 0.9);
+      g.fillCircle(rx, ry, 3.2);
+      g.fillStyle(C.blood, 1);
+      g.fillCircle(rx, ry, 2);
     }
 
     const px = this.x + (player.body.x / MAP_PX_W) * this.width;

@@ -1,14 +1,10 @@
 import Phaser from 'phaser';
 import {
-  PLAYER_RADIUS,
-  TILE_SIZE,
-  Tile,
   buildArena,
   getSkill,
   isArenaId,
   validateMap,
   type ArenaId,
-  type MapDef,
   type SkillDef,
   type WeaponDef,
 } from '@shared';
@@ -18,6 +14,7 @@ import { C } from '../art/palette';
 import { playerKey } from '../art/sprites';
 import { Sfx } from '../audio/sfx';
 import { Ambient } from '../game/Ambient';
+import { BR_HP_SCALE, BattleRoyale } from '../game/BattleRoyale';
 import { CameraRig } from '../game/CameraRig';
 import { Juice } from '../game/Juice';
 import { Lighting } from '../game/Lighting';
@@ -29,9 +26,25 @@ import { InputRouter } from '../input/InputRouter';
 import { qualityConfig } from '../quality';
 import { loadProfile } from '../profile';
 import type { PlayerHooks } from '../game/Player';
+import type { InputFrame } from '../input/InputRouter';
 
 /** PvP spawns sit in a lane against the top wall; let the camera rise to them. */
 const ARENA_TOP_PAD = 52;
+
+const PLAYER_ID = 1;
+
+const IDLE_INPUT: InputFrame = {
+  moveX: 0,
+  moveY: 0,
+  aimAngle: 0,
+  aimActive: false,
+  firing: false,
+  dashPressed: false,
+  swapPressed: false,
+  reloadPressed: false,
+  interactPressed: false,
+  interact: false,
+};
 
 export class SandboxScene extends Phaser.Scene {
   skill = 0;
@@ -40,6 +53,7 @@ export class SandboxScene extends Phaser.Scene {
   player!: Player;
   world!: World;
   juice!: Juice;
+  battle!: BattleRoyale;
   deaths = 0;
   destroyed = 0;
   startedAt = 0;
@@ -61,9 +75,9 @@ export class SandboxScene extends Phaser.Scene {
   }
 
   preload(): void {
-    // Practice can run on the Park now, so it needs the same baked backdrop as
-    // PvP. Skip the image when the GPU cannot hold it; World draws the
-    // procedural fallback instead.
+    // Solo battle royale can run on the Park, so it needs the same baked
+    // backdrop as PvP. Skip the image when the GPU cannot hold it; World draws
+    // the procedural fallback instead.
     if (this.arenaId !== 'park') return;
     const renderer = this.game.renderer as { getMaxTextureSize?: () => number };
     const max = renderer.getMaxTextureSize?.() ?? 4096;
@@ -102,7 +116,6 @@ export class SandboxScene extends Phaser.Scene {
       map.id === 'park'
         ? new Lighting(this, map, qualityConfig().quality, 'rgba(8, 10, 16, 0)')
         : new Lighting(this, map, qualityConfig().quality);
-    this.addPracticeTargets(map);
     this.world = new World(this, map, this.juice, this.lighting, {
       onCrateBreak: (x, y) => {
         this.destroyed++;
@@ -112,17 +125,15 @@ export class SandboxScene extends Phaser.Scene {
       },
       onExplosion: (x, y, radius, damage) => {
         this.destroyed++;
-        const d = Math.hypot(this.player.body.x - x, this.player.body.y - y);
-        if (d < radius + PLAYER_RADIUS) {
-          const falloff = 1 - (d / (radius + PLAYER_RADIUS)) * 0.5;
-          this.player.takeDamage(damage * falloff, x, y, false);
-        }
+        this.battle?.damageArea(x, y, radius, damage);
       },
     });
     this.projectiles = new Projectiles(this, this.juice, {
       explode: (x, y, radius, damage) => {
         this.world.props.explode(x, y, radius, damage, -1);
       },
+      onPlayerHit: (targetId, killed, ownerId) =>
+        this.battle?.notePlayerHit(targetId, killed, ownerId),
       grapple: (x, y, angle) => {
         this.player.launch(angle);
         this.juice.ring(x, y, C.ice, 1);
@@ -170,6 +181,7 @@ export class SandboxScene extends Phaser.Scene {
       this.juice,
       this.look,
       this.skill,
+      { id: PLAYER_ID, respawns: false, hpScale: BR_HP_SCALE },
     );
     this.rig.snapTo(spawn.x, spawn.y);
     this.ambient = new Ambient(this, cam, qualityConfig().ambientParticles);
@@ -178,15 +190,26 @@ export class SandboxScene extends Phaser.Scene {
     this.pickups.spawn('ammo', spawn.x - 48, spawn.y + 22);
     this.pickups.spawn('gold', spawn.x + 8, spawn.y - 52);
 
+    this.battle = new BattleRoyale({
+      scene: this,
+      world: this.world,
+      juice: this.juice,
+      projectiles: this.projectiles,
+      player: this.player,
+    });
+
     this.scene.launch('Hud');
     this.scene.bringToTop('Hud');
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.battle.destroy();
       this.lighting.destroy();
       this.world.destroy();
     });
     cam.fadeIn(260, 11, 14, 20);
-    console.log(`[MK] sandbox ready — skill=${getSkill(this.skill).name} map=${map.name} props=${map.props.length}`);
+    console.log(
+      `[MK] battle royale ready — skill=${getSkill(this.skill).name} map=${map.name} knights=${this.battle.total}`,
+    );
   }
 
   override update(time: number, delta: number): void {
@@ -196,23 +219,30 @@ export class SandboxScene extends Phaser.Scene {
     if (this.juice.frozen) return;
 
     // Aim is manual here too: the pad heading is used verbatim and the last
-    // facing is kept when the thumb lifts. Practice teaches the same aim the
-    // match expects.
-    const frame = this.controls.read(this.player.body.x, this.player.body.y, this.cameras.main);
+    // facing is kept when the thumb lifts. Solo play teaches the same aim the
+    // PvP match expects.
+    const live = this.battle.result === 'playing';
+    const frame = live
+      ? this.controls.read(this.player.body.x, this.player.body.y, this.cameras.main)
+      : IDLE_INPUT;
 
-    this.player.update(dt, frame, this.world.canOccupy, this);
-    this.world.update(time, dt, this.player, frame.firing);
-    this.projectiles.update(dt, this.world, this.world.props, this.player);
-    this.pickups.update(dt, this.player, this.juice);
+    if (live) {
+      this.player.update(dt, frame, this.world.canOccupy, this);
+      this.battle.update(dt, time);
+      this.world.update(time, dt, this.player, frame.firing);
+      this.battle.checkDeaths();
+      this.projectiles.update(dt, this.world, this.world.props, this.battle.targets());
+      this.pickups.update(dt, this.player, this.juice);
 
-    if (frame.interactPressed && !this.player.dead) {
-      const got = this.pickups.collectNearest(
-        this.player.body.x,
-        this.player.body.y,
-        this.player,
-        this.juice,
-      );
-      if (!got) Sfx.play('ui_error', { volume: 0.4 });
+      if (frame.interactPressed && !this.player.dead) {
+        const got = this.pickups.collectNearest(
+          this.player.body.x,
+          this.player.body.y,
+          this.player,
+          this.juice,
+        );
+        if (!got) Sfx.play('ui_error', { volume: 0.4 });
+      }
     }
 
     this.rig.update(
@@ -226,38 +256,8 @@ export class SandboxScene extends Phaser.Scene {
     this.lighting.update(time, this.player.body.x, this.player.body.y, this.cameras.main);
   }
 
-  /**
-   * Foundry ships training dummies; the PvP-built Park and Ruins do not. In
-   * practice, add a few on open floor near the centre so those maps still have
-   * something to shoot.
-   */
-  private addPracticeTargets(map: MapDef): void {
-    if (map.props.some((p) => p.kind === 'dummy')) return;
-    const spots = [
-      [24, 18],
-      [21, 18],
-      [27, 18],
-      [24, 15],
-      [24, 21],
-    ] as const;
-    let id = map.props.reduce((max, p) => Math.max(max, p.id), 0) + 1;
-    for (const [tx, ty] of spots) {
-      if (map.tiles[ty * map.width + tx] !== Tile.Floor) continue;
-      map.props.push({
-        id: id++,
-        kind: 'dummy',
-        x: tx * TILE_SIZE,
-        y: ty * TILE_SIZE,
-        w: TILE_SIZE,
-        h: TILE_SIZE,
-        hp: 120,
-        solid: true,
-      });
-    }
-  }
-
   private onShot(def: WeaponDef, x: number, y: number, angles: number[]): void {
-    this.projectiles.fire(def, x, y, angles);
+    this.projectiles.fire(def, x, y, angles, PLAYER_ID);
     const angle = angles[0] ?? this.player.aimAngle;
     this.juice.muzzle(x, y, angle, def.glow, def.kind === 'pellet' ? 1.2 : 1);
     this.juice.casing(x, y, angle);
@@ -269,7 +269,16 @@ export class SandboxScene extends Phaser.Scene {
   }
 
   private onLaser(def: WeaponDef, x: number, y: number, angle: number): void {
-    this.projectiles.laser(def, x, y, angle, this.world, this.world.props);
+    this.projectiles.laser(
+      def,
+      x,
+      y,
+      angle,
+      this.world,
+      this.world.props,
+      this.battle?.targets() ?? [],
+      PLAYER_ID,
+    );
   }
 
   private onDash(x: number, y: number, angle: number): void {
@@ -299,6 +308,14 @@ export class SandboxScene extends Phaser.Scene {
 
   exitToMenu(): void {
     this.leave();
+  }
+
+  /** HUD REMATCH: rebuild the arena and a fresh set of rivals. */
+  restartBattle(): void {
+    if (this.leaveGuard) return;
+    this.leaveGuard = true;
+    this.scene.stop('Hud');
+    this.scene.restart({ arenaId: this.arenaId });
   }
 
   handleBack(): boolean {

@@ -13,6 +13,17 @@ import type { Juice } from './Juice';
 import { Loadout, type Slot } from './Loadout';
 import { PlayerView } from './PlayerView';
 
+export interface PlayerOptions {
+  /** Stable id used by battle-royale bullets and scoring. */
+  id?: number;
+  /** Battle-royale contenders stay down; the old sandbox respawned. */
+  respawns?: boolean;
+  /** Bots must not vibrate the human's phone. */
+  feedback?: boolean;
+  /** Battle-royale armour: scales max HP (and healing) for a longer fight. */
+  hpScale?: number;
+}
+
 export interface PlayerHooks {
   onShot: (def: WeaponDef, x: number, y: number, angles: number[]) => void;
   onLaser: (def: WeaponDef, x: number, y: number, angle: number) => void;
@@ -25,8 +36,12 @@ export interface PlayerHooks {
 }
 
 export class Player {
+  readonly id: number;
   readonly look: number;
   readonly skill: number;
+  readonly respawns: boolean;
+  readonly feedback: boolean;
+  readonly hpScale: number;
   readonly body: BodyState;
   readonly spawn: Phaser.Math.Vector2;
   readonly loadout: Loadout;
@@ -51,14 +66,19 @@ export class Player {
     juice: Juice,
     look = 0,
     skill = 0,
+    opts: PlayerOptions = {},
   ) {
+    this.id = opts.id ?? 0;
     this.look = look;
     this.skill = skill;
+    this.respawns = opts.respawns ?? true;
+    this.feedback = opts.feedback ?? true;
+    this.hpScale = opts.hpScale ?? 1;
     this.spawn = new Phaser.Math.Vector2(x, y);
     this.body = makeBody(x, y);
     this.hooks = hooks;
     this.juice = juice;
-    this.maxHp = skillStats(skill).maxHp;
+    this.maxHp = Math.round(skillStats(skill).maxHp * this.hpScale);
     this.hp = this.maxHp;
     this.loadout = new Loadout({ onSwap: hooks.onSwap, onReload: hooks.onReload });
     this.view = new PlayerView(scene, x, y, look);
@@ -107,6 +127,7 @@ export class Player {
     scene: Phaser.Scene,
   ): void {
     if (this.dead) {
+      if (!this.respawns) return;
       this.respawnTimer -= dt;
       if (this.respawnTimer <= 0) this.respawn();
       return;
@@ -127,7 +148,7 @@ export class Player {
     if (moved.dashStarted) {
       this.hooks.onDash(this.body.x, this.body.y, this.aimAngle);
       this.juice.dust(this.body.x, this.body.y, 5);
-      buzz(12, 120);
+      if (this.feedback) buzz(12, 120);
     }
 
     this.aimAngle = input.aimAngle;
@@ -156,7 +177,7 @@ export class Player {
     L.slot.ammo--;
     L.cooldown = 1 / def.fireRate;
     this.recoil = 1;
-    buzz(7);
+    if (this.feedback) buzz(7);
     this.fireOnce();
     if (def.burst && def.burst > 1) {
       L.burstLeft = def.burst - 1;
@@ -189,7 +210,7 @@ export class Player {
     if (this.dead) return false;
     if (!ignoreIframes && this.body.iframe > 0) return false;
     this.hp = Math.max(0, this.hp - amount);
-    buzz(18, 90);
+    if (this.feedback) buzz(18, 90);
     this.juice.damageNumber(this.body.x, this.body.y - 8, amount, 0xe0445c);
     this.hooks.onDamage(amount, sourceX, sourceY);
     this.view.flash();
@@ -201,8 +222,9 @@ export class Player {
   }
 
   heal(amount: number): void {
-    this.hp = Math.min(this.maxHp, this.hp + amount);
-    this.juice.damageNumber(this.body.x, this.body.y - 10, amount, 0x3be08c);
+    const gain = Math.round(amount * this.hpScale);
+    this.hp = Math.min(this.maxHp, this.hp + gain);
+    this.juice.damageNumber(this.body.x, this.body.y - 10, gain, 0x3be08c);
   }
 
   refillAmmo(): void {
@@ -229,7 +251,7 @@ export class Player {
   private die(): void {
     this.dead = true;
     this.hp = 0;
-    this.respawnTimer = 1.4;
+    this.respawnTimer = this.respawns ? 1.4 : 0;
     this.view.setVisible(false);
     this.juice.burst(this.body.x, this.body.y, 14, 0xe0445c, 220, 0.5, 'fx_spark', 2);
     this.juice.ring(this.body.x, this.body.y, 0xe0445c, 1);

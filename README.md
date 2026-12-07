@@ -11,6 +11,9 @@ backdrop (`client/public/art/menu-hall.jpg`).
 
 - **PvP arena** — first to 5 rounds, no passive perks, crates, hazards, sudden
   death, dash knockback and a slow-motion final kill.
+- **Solo battle royale** — drop into any arena against seven AI knights with
+  random looks and kits; they fight each other and you, and the last knight
+  standing wins. Offline, no server or room needed.
 - **One body, many looks** — seven cosmetic slots, 107 cosmetics (39 skins and 39 faces) and four skill loadouts.
 - **Player profile** — name, skill loadout, XP levels, lifetime stats and recent match
   history. The separate inventory previews every skin, face and accessory, and only equips

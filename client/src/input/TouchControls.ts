@@ -83,6 +83,7 @@ export class TouchControls {
   private radius = 58;
   private dashRatio = 0;
   private visible: boolean;
+  private hidden = false;
   private world = new Phaser.Math.Vector2();
   private scale = 1;
   private opacity = 0.9;
@@ -396,6 +397,7 @@ export class TouchControls {
     if (img) {
       img.setTexture(iconKey);
       this.sizeIcon(img, b);
+      img.setVisible(!this.hidden && b.visible);
     }
   }
 
@@ -404,8 +406,21 @@ export class TouchControls {
     if (!b || b.visible === visible) return;
     b.visible = visible;
     const idx = this.buttons.indexOf(b);
-    this.icons[idx]?.setVisible(visible);
+    this.icons[idx]?.setVisible(visible && !this.hidden);
     this.draw();
+  }
+
+  /**
+   * Hide the whole overlay for the end-of-match card. Touches still reach the
+   * sandbox (which ignores them once the result is in), but nothing is drawn
+   * over the result buttons.
+   */
+  setHidden(hidden: boolean): void {
+    if (this.hidden === hidden) return;
+    this.hidden = hidden;
+    this.g.setVisible(this.visible && !hidden);
+    this.buttons.forEach((b, i) => this.icons[i]?.setVisible(!hidden && b.visible));
+    if (hidden) resetTouchAim(touchState);
   }
 
   setEnabled(key: string, enabled: boolean): void {
