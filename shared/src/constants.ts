@@ -46,20 +46,20 @@ export const PLAYER_FRICTION = 1800;
 
 /**
  * Full dash length: 150 px over 0.18 s, then 0.22 s of invulnerability and a
- * 1.4 s cooldown. Bounce pads use this whole launch.
+ * 3 s cooldown. Bounce pads use this whole launch.
  */
 export const DASH_TIME = 0.18;
 export const DASH_DISTANCE = 150;
 export const DASH_SPEED = DASH_DISTANCE / DASH_TIME;
 /**
- * The player's own dash covers exactly 100 px (0.12 s at `DASH_SPEED`).
+ * The player's own dash covers exactly 60 px (0.072 s at `DASH_SPEED`).
  * Pads keep `DASH_TIME` for a full 150 px launch, so shortening the dash does
  * not weaken map traversal.
  */
-export const PLAYER_DASH_DISTANCE = 100;
+export const PLAYER_DASH_DISTANCE = 60;
 export const PLAYER_DASH_TIME = PLAYER_DASH_DISTANCE / DASH_SPEED;
 export const DASH_IFRAMES = 0.22;
-export const DASH_COOLDOWN = 1.4;
+export const DASH_COOLDOWN = 3;
 
 export const LAVA_DPS = 12;
 export const LAVA_SLOW = 0.7;

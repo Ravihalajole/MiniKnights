@@ -446,7 +446,7 @@ Events are sent once and are safe to drop. The client must never derive HP from 
 ### 5.1 Simulation contract
 
 Both sides run `stepMovement(state, input, dt)` from `/shared/sim/movement.ts` with `dt = 1/30`.
-Constants (accel 2400 px/s², friction 1800 px/s², max speed per class, dash 100 px over 0.12 s (pads 150 px),
+Constants (accel 2400 px/s², friction 1800 px/s², max speed per class, dash 60 px over 0.072 s (pads 150 px),
 i-frames 0.22 s) live in `shared/constants.ts`. No client-only tuning.
 
 ### 5.2 Client-side prediction

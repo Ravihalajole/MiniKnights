@@ -131,7 +131,7 @@ over LAN via `ws://<ip>:8080/ws` and load the client from `http://<ip>:8080`.
 | ID | Requirement | Acceptance |
 |---|---|---|
 | FR-GAME-01 | Player movement MUST be 8-directional with acceleration/friction, at the shared base speed modified by the chosen skill, on both input schemes. | Same distance covered on touch and keyboard |
-| FR-GAME-02 | Dash MUST travel exactly 100 px over 0.12 s, grant 0.22 s i-frames, cost a 1.4 s cooldown, and be blocked by walls. Bounce pads keep a full ~150 px launch. | Dash through a bullet takes no damage |
+| FR-GAME-02 | Dash MUST travel exactly 60 px over 0.072 s, grant 0.22 s i-frames, cost a 3 s cooldown, and be blocked by walls. Bounce pads keep a full ~150 px launch. | Dash through a bullet takes no damage |
 | FR-GAME-03 | Firing MUST be manual: the projectile follows the commanded aim axis exactly, with no auto-aim or target snapping, on touch and desktop. | Shot angle equals the aim axis for every shot |
 | FR-GAME-04 | Weapons MUST implement all stats in `01_GDD.md` §4 and be data-driven from `/shared/weapons.ts`. | Stat table test harness passes for all 14 |
 | FR-GAME-05 | Weapon swap MUST take 0.25 s and cancel reload; reload MUST be interruptible by dash. | Observed state transitions |

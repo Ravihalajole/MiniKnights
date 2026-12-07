@@ -23,7 +23,7 @@ describe('movement', () => {
     expect(b.y).toBeCloseTo(100, 4);
   });
 
-  it('dashes exactly 100 px and grants i-frames', () => {
+  it('dashes exactly 60 px and grants i-frames', () => {
     const b = makeBody(0, 0);
     const first = stepBody(b, { mx: 1, my: 0, dash: true }, 1 / 30, 150, alwaysFree);
     expect(first.dashStarted).toBe(true);
@@ -31,8 +31,8 @@ describe('movement', () => {
     while (b.dashTime > 0) {
       stepBody(b, { mx: 0, my: 0, dash: false }, 1 / 30, 150, alwaysFree);
     }
-    expect(b.x).toBeCloseTo(100, 1);
-    expect(PLAYER_DASH_DISTANCE).toBe(100);
+    expect(b.x).toBeCloseTo(60, 1);
+    expect(PLAYER_DASH_DISTANCE).toBe(60);
     expect(b.iframe).toBeLessThanOrEqual(DASH_IFRAMES);
   });
 
@@ -43,9 +43,9 @@ describe('movement', () => {
       while (b.dashTime > 0) stepBody(b, { mx: 0, my: 0, dash: false }, dt, 150, alwaysFree);
       return b.x;
     };
-    expect(travel(1 / 30)).toBeCloseTo(100, 1);
-    expect(travel(1 / 60)).toBeCloseTo(100, 1);
-    expect(travel(1 / 120)).toBeCloseTo(100, 1);
+    expect(travel(1 / 30)).toBeCloseTo(60, 1);
+    expect(travel(1 / 60)).toBeCloseTo(60, 1);
+    expect(travel(1 / 120)).toBeCloseTo(60, 1);
   });
 
   it('keeps a bounce-pad launch at the full dash length', () => {
