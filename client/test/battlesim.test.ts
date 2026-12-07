@@ -150,6 +150,8 @@ function fakeWorld(map: MapDef): World {
 interface MatchOutcome {
   result: string;
   seconds: number;
+  /** When the opening countdown ended and the fight actually began. */
+  countdown: number;
   eliminations: number;
   battle: BattleRoyale;
 }
@@ -200,13 +202,16 @@ function simulate(arenaId: 'foundry' | 'ruins' | 'park', seed: number): MatchOut
 
   const dt = 1 / 30;
   let t = 0;
+  let countdown = 0;
   let eliminations = 0;
   let lastAlive = battle.aliveCount;
   const seenDead = new Set<number>();
   for (let i = 0; i < 30 * 150 && battle.result === 'playing'; i++) {
     t += dt;
-    human.update(dt, humanBrain.update(dt, t * 1000, battle.targets()), world.canOccupy, scene);
     battle.update(dt, t * 1000);
+    if (!battle.started) continue;
+    if (countdown === 0) countdown = t;
+    human.update(dt, humanBrain.update(dt, t * 1000, battle.targets()), world.canOccupy, scene);
     projectiles.update(dt, world, world.props, battle.targets());
     battle.checkDeaths();
     if (battle.aliveCount < lastAlive) {
@@ -218,15 +223,17 @@ function simulate(arenaId: 'foundry' | 'ruins' | 'park', seed: number): MatchOut
       }
     }
   }
-  return { result: battle.result, seconds: t, eliminations, battle };
+  return { result: battle.result, seconds: t, countdown, eliminations, battle };
 }
 
 describe('solo battle royale, end to end', () => {
   it.each(['foundry', 'ruins', 'park'] as const)(
     'runs a real match on %s until one side is decided',
     (arenaId) => {
-      const { battle, result, seconds, eliminations } = simulate(arenaId, 0xb47b1e);
+      const { battle, result, seconds, countdown, eliminations } = simulate(arenaId, 0xb47b1e);
 
+      // The lobby holds for three seconds before anyone may move or shoot.
+      expect(countdown).toBeCloseTo(3, 1);
       expect(result).not.toBe('playing');
       expect(eliminations).toBeGreaterThan(0);
 

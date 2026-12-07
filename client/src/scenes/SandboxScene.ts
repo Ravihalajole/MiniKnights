@@ -221,27 +221,35 @@ export class SandboxScene extends Phaser.Scene {
     // Aim is manual here too: the pad heading is used verbatim and the last
     // facing is kept when the thumb lifts. Solo play teaches the same aim the
     // PvP match expects.
-    const live = this.battle.result === 'playing';
-    const frame = live
+    const running = this.battle.result === 'playing';
+    const input = running
       ? this.controls.read(this.player.body.x, this.player.body.y, this.cameras.main)
       : IDLE_INPUT;
+    // During the opening countdown the knights may turn to face a rival but
+    // may not walk, fire or use a skill.
+    const live = running && this.battle.started;
+    const frame = live
+      ? input
+      : { ...IDLE_INPUT, aimAngle: input.aimAngle, aimActive: input.aimActive };
 
-    if (live) {
+    if (running) {
       this.player.update(dt, frame, this.world.canOccupy, this);
       this.battle.update(dt, time);
-      this.world.update(time, dt, this.player, frame.firing);
-      this.battle.checkDeaths();
-      this.projectiles.update(dt, this.world, this.world.props, this.battle.targets());
-      this.pickups.update(dt, this.player, this.juice);
+      if (live) {
+        this.world.update(time, dt, this.player, frame.firing);
+        this.battle.checkDeaths();
+        this.projectiles.update(dt, this.world, this.world.props, this.battle.targets());
+        this.pickups.update(dt, this.player, this.juice);
 
-      if (frame.interactPressed && !this.player.dead) {
-        const got = this.pickups.collectNearest(
-          this.player.body.x,
-          this.player.body.y,
-          this.player,
-          this.juice,
-        );
-        if (!got) Sfx.play('ui_error', { volume: 0.4 });
+        if (frame.interactPressed && !this.player.dead) {
+          const got = this.pickups.collectNearest(
+            this.player.body.x,
+            this.player.body.y,
+            this.player,
+            this.juice,
+          );
+          if (!got) Sfx.play('ui_error', { volume: 0.4 });
+        }
       }
     }
 

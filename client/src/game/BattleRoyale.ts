@@ -28,6 +28,9 @@ import { randomBotName, randomLook, randomWeapon } from './botLooks';
 /** Player + seven rivals. Enough for a full rotation of duels on a phone. */
 export const BOT_COUNT = 7;
 
+/** Freeze the lobby for this long before anyone may move or fire. */
+export const BR_INTRO_TIME = 3;
+
 /**
  * Battle-royale armour. A duel at raw PvP HP lasts about a second, which turns
  * eight knights into a mosh pit; tripling HP gives each fight long enough to
@@ -140,6 +143,8 @@ export class BattleRoyale {
   aliveCount: number;
   result: BattleResult = 'playing';
   placement = 0;
+  /** Seconds left on the pre-match countdown; 0 once the fight is live. */
+  startIn = BR_INTRO_TIME;
 
   private readonly scene: Phaser.Scene;
   private readonly world: World;
@@ -242,7 +247,17 @@ export class BattleRoyale {
       .map((c) => ({ x: c.player.body.x, y: c.player.body.y }));
   }
 
+  /** False during the opening countdown, when nobody may act. */
+  get started(): boolean {
+    return this.startIn <= 0;
+  }
+
   update(dt: number, timeMs: number): void {
+    if (this.startIn > 0) {
+      this.startIn = Math.max(0, this.startIn - dt);
+      this.updateTags();
+      return;
+    }
     if (this.result === 'playing') {
       const targets = this.targets();
       for (const c of this.contenders) {

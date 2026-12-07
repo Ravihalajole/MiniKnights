@@ -47,9 +47,10 @@ phone hosts. Single root `package.json` — no workspaces, no lint/format step.
   entities' positions. Tick and snapshots are both 30 Hz.
 - Solo battle royale is client-only: `scenes/SandboxScene.ts` owns the arena and
   `game/BattleRoyale.ts` spawns seven `BotBrain` rivals with real `Player`
-  bodies, then tracks eliminations, placement and the result card. Bots use the
-  same movement, weapons and hazards as the human (`BR_HP_SCALE` armour applies
-  to everyone) and never touch the wire protocol.
+  bodies after a three-second `BR_INTRO_TIME` freeze, then tracks eliminations,
+  placement and the result card. Bots use the same movement, weapons and hazards
+  as the human (`BR_HP_SCALE` armour applies to everyone) and never touch the
+  wire protocol.
 - Logical design is 960×540 at `RENDER_SCALE=2`, but phones get a wider canvas.
   Use `client/src/view.ts` (`uiLeft`, `uiWidth`, `sideInset`, …) for full-bleed
   UI instead of hardcoding 960.

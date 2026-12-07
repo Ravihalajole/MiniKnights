@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { DASH_COOLDOWN, VIEW_H, VIEW_W, WEAPONS, getSkill } from '@shared';
 import { C, css } from '../art/palette';
+import { Sfx } from '../audio/sfx';
 import { PLAYER_ORIGIN_Y, PLAYER_UI_SCALE, ensurePlayerLook, playerKey } from '../art/sprites';
 import { Minimap } from '../game/Minimap';
 import { TouchControls } from '../input/TouchControls';
@@ -29,6 +30,8 @@ export class HudScene extends Phaser.Scene {
   private lastWeapon = '';
   private lastSlots = '';
   private lastCounter = '';
+  private countdownText!: Phaser.GameObjects.Text;
+  private lastCount = -1;
   private resultShown = false;
 
   constructor() {
@@ -44,6 +47,7 @@ export class HudScene extends Phaser.Scene {
     this.lastWeapon = '';
     this.lastSlots = '';
     this.lastCounter = '';
+    this.lastCount = -1;
     this.resultShown = false;
     this.sandbox = this.scene.get('Sandbox') as SandboxScene;
     if (!this.sandbox?.player) {
@@ -97,11 +101,24 @@ export class HudScene extends Phaser.Scene {
       this.tweens.add({
         targets: intro,
         alpha: 0,
-        delay: 2600,
-        duration: 700,
+        delay: 1400,
+        duration: 500,
         onComplete: () => intro.destroy(),
       });
     }
+
+    this.countdownText = label(this, VIEW_W / 2, VIEW_H / 2 - 24, '', {
+      size: 64,
+      color: C.gold,
+      bold: true,
+      align: 'center',
+      letterSpacing: 2,
+      stroke: C.void,
+      strokeThickness: 7,
+    })
+      .setOrigin(0.5)
+      .setDepth(920)
+      .setVisible(false);
 
     const hint = touchHint('DASH / SWAP / GRAB');
     const hintText = label(this, VIEW_W / 2, VIEW_H - 14, hint, {
@@ -235,6 +252,13 @@ export class HudScene extends Phaser.Scene {
     if (p.dead) this.deathText.setAlpha(0.7 + 0.3 * Math.sin(time * 0.01));
 
     const battle = sandbox.battle;
+    if (battle && battle.result === 'playing') {
+      const count = Math.ceil(battle.startIn);
+      if (count !== this.lastCount) {
+        this.lastCount = count;
+        this.showCount(count);
+      }
+    }
     const counter = battle
       ? `ALIVE ${battle.aliveCount} / ${battle.total}   KILLS ${battle.humanKills}`
       : `BROKEN ${sandbox.destroyed}`;
@@ -246,6 +270,32 @@ export class HudScene extends Phaser.Scene {
     if (battle && battle.result !== 'playing' && !this.resultShown) this.showResult();
 
     this.touch.setDashRatio(1 - dashReady);
+  }
+
+  /** Big 3-2-1-FIGHT overlay for the opening freeze. */
+  private showCount(count: number): void {
+    const t = this.countdownText;
+    const fight = count <= 0;
+    this.tweens.killTweensOf(t);
+    t.setText(fight ? 'FIGHT!' : String(count))
+      .setColor(css(fight ? C.leaf : C.gold))
+      .setVisible(true)
+      .setAlpha(1)
+      .setScale(fight ? 1.15 : 1.35);
+    this.tweens.add({ targets: t, scale: 1, duration: 220, ease: 'Cubic.easeOut' });
+    Sfx.play(fight ? 'ui_confirm' : 'ui_click', {
+      pitch: fight ? 1.1 : 1 + (3 - count) * 0.08,
+      volume: fight ? 0.6 : 0.4,
+    });
+    if (fight) {
+      this.tweens.add({
+        targets: t,
+        alpha: 0,
+        delay: 700,
+        duration: 400,
+        onComplete: () => t.setVisible(false),
+      });
+    }
   }
 
   /** End-of-match card: placement, eliminations, rematch and menu. */
